@@ -9,10 +9,10 @@ D:\初中\后端
 │  ├─ app\config.py            路径、数据目录配置（XIAOJU_DATA_DIR / XIAOJU_DB）、.env 加载与微信参数（WECHAT_APP_ID / WECHAT_APP_SECRET / WECHAT_REDIRECT_URI）
 │  ├─ app\db.py                SQLite 表结构、连接与旧库自动迁移
 │  ├─ app\auth.py              账号：微信 OAuth2 / 测试模式模拟登录、一次性 state 与 ticket、密码哈希（仅管理员）、会话 token、随机用户名、改名
-│  ├─ app\core.py              导入、组卷乱序、判分、错题/收藏、审核上架、日志
-│  ├─ app\main.py              路由、鉴权、静态托管（/ 学生端、/admin 后台、/wechat/callback 回调落地页）
+│  ├─ app\core.py              导入、组卷乱序、判分、错题/收藏、审核上架、日志、首页概览（get_overview）
+│  ├─ app\main.py              路由、鉴权（含只读 /api/overview）、静态托管（/ 学生端、/admin 后台、/wechat/callback 回调落地页）
 │  ├─ app\import_bank.py       题库导入命令行
-│  ├─ tests\test_api.py        接口测试（22 项，使用临时数据目录，不碰真实库）
+│  ├─ tests\test_api.py        接口测试（23 项，使用临时数据目录，不碰真实库）
 │  ├─ seed\                    种子题库 bank.json、notes.json
 │  ├─ .env.example             微信登录参数模板（复制为 .env 后填写真实值；.env 不要外发）
 │  ├─ requirements.txt
@@ -52,6 +52,21 @@ $env:PYTHONUTF8 = "1"
 
 `admin\index.html` 是唯一源码文件，HTML、CSS、JS 都在里面，改完直接刷新浏览器即可，无需构建或重启后端。
 页面通过 `/api/admin/*` 接口工作，请求头统一带 `Authorization: Bearer <token>`（登录后 token 保存在当前标签页的 sessionStorage，键名 `xiaoju_admin_token`；任何接口返回 401 就清掉会话回到登录页）。
+
+布局与交互（本轮 UI / 交互优化后）：
+
+- **整体框架**：深绿渐变侧栏（230px，品牌 mark +「小橘练习 · 管理后台 · 测试版」、四个导航项与数量徽标、底部管理员账号菜单）+ 白色顶栏（面包屑「管理后台 / 当前视图」、「查看学生端 ↗」、「账号设置」）+ 主区。四个视图用 hash 路由切换，不整页刷新：`#/overview` 概览、`#/review` 题目审核、`#/subjects` 学科与上架、`#/logs` 操作日志；刷新后保留当前视图，未知 hash 由 `hashchange` 统一规范回 `#/overview`。未登录或非管理员仍回到登录 / 创建管理员页。
+- **概览**：4 个可点击 KPI 卡（题库总数 / 待审核 / 已上架 / 已驳回）+「各年级学科上架进度」表（年级分段、默认前 8 行、行内通过并上架 / 下架、「查看全部 N 个学科」）+「审核待办」卡（待审核数、去审核题目、按学科批量处理、待审核最多的前 3 个学科）+「最近操作」时间线（`/api/admin/logs?limit=5`）。数据取 `/api/admin/summary` 的 `totals` 与 `groups`，不新增后台接口。
+- **题目审核**：状态标签（全部 / 待审核 / 已通过 / 已驳回 / 已上架，数量来自 summary）+ 年级 / 学科联动下拉 + 搜索 + 查询 / 重置；批量操作行沿用 `POST /api/admin/batch`（approve_publish / approve / unpublish / reset / reject）；左侧题目列表（每页 20）+ 右侧 440px 题目详情抽屉。
+- **题目详情抽屉**：展示年级·学科、审核 / 上架状态、题目 ID、知识点与题型、题干、4 个选项（题库原始顺序，正确选项高亮）、解析、学习提示、审核备注框；底部 4 个等宽按钮「通过并上架 / 仅通过 / 驳回 / 下架」，分别调用 `POST /api/admin/questions/{id}/review`（approve / reject，带备注）与 `POST /api/admin/questions/{id}/publish`；操作后刷新列表、计数与徽标，当前页被清空时回退到上一页并保留当前筛选。
+- **学科与上架**：年级分段 + 搜索学科，展示全部学科行（题数、待审核、已通过未上架、已驳回、已上架、上架进度条、行内通过并上架 / 下架）。
+- **操作日志**：动作筛选 chips（全部 / 上架 / 下架 / 审核通过 / 驳回 / 批量操作 / 其他）+「刷新」，表格显示本地时间（精确到分钟）、操作人、动作标签、题目 ID、备注 / 详情，取 `/api/admin/logs?limit=100`。
+- **响应式断点**：1180px（概览两列收窄）、1080px（侧栏收起为顶部横向导航条）、900px（题目详情抽屉改为全屏覆盖层，带关闭按钮）、640px（KPI 与表格的窄屏排布）。
+
+学生端首页用的只读接口 `GET /api/overview`（`server\app\main.py` + `core.get_overview`）：
+
+- 只读，不改动任何已有接口与数据结构；学生登录 Bearer 必需（未登录 401，管理员 token 返回 403「请使用学生账号登录」）。
+- 返回字段：`today`（`attempts` / `correct` 为本地日期今天的答题数与答对数，`goal` 固定 15 = `DAILY_GOAL`）、`streakDays`（按本地日期去重从今天往前数连续答题天数，今天未练则从昨天开始数）、`totals` / `mistakeCount` / `favoriteCount`（与 `/api/stats` 同口径）、`subjects`（只列已上架题目数 > 0 的年级 + 学科：`total` 已上架题数、`attempted` 该生答过的不同已上架题数）、`recent`（最近 5 条答题记录，含年级 / 学科 / 知识点 / 对错 / 时间，题目已下架也返回）。
 
 ## 登录与账号（学生端微信登录，管理后台用户名或手机号 + 密码）
 
@@ -103,5 +118,5 @@ $env:PYTHONUTF8 = "1"
 - 本目录是**测试版实现**：SQLite 单库、FastAPI 单体、原生 HTML 后台；`初中后台开发包\` 里的 PostgreSQL 双端 + worker + AI 审题方案**尚未实现**，仅作为正式版参考保留。
 - 当前库中 348 题是批量上架的，**没有逐题人工审核**（审核备注已写明），正式使用前请在后台逐题复核。
 - 学生端微信登录已按微信开放平台「网站应用」OAuth2 流程实现，但**尚未用真实微信参数联调**（单元测试里用 mock 替换了换码函数，E2E 里只验证了授权 URL 与测试模式；未实际访问微信服务器）。未配置 `WECHAT_APP_ID / WECHAT_APP_SECRET` 时运行在「测试模式·模拟微信登录」，只适合本地演示与内部测试；正式对外前需配置真实参数、部署到已备案的 HTTPS 公网域名（`127.0.0.1` 收不到微信回调）并完成联调。
-- 真实库 `data\xiaoju.db` 已完成迁移：原有 348 题、78 条速记、84 条答题、10 条收藏、2 条错题、33 条操作日志保持不变，`users` / `sessions` 为空（没有管理员账号），首次打开 `/admin` 按引导创建即可；接口测试和端到端测试都使用隔离的临时数据目录，不会写入真实库。
+- 真实库 `data\xiaoju.db` 现状（收尾时只读核对）：questions 348（全部 `approved` 且 `published = 1`）、notes 78、attempts 84、favorites 10、mistakes 2、review_log 33、users 2（学生 `小橘679980` 与管理员 `Admin`）、sessions 2、wechat_states 0、wechat_tickets 0。接口测试与端到端测试都使用隔离的临时数据目录，不会写入真实库。
 - 旧的匿名学生记录（`attempts` 等表里 `student_id` 为旧设备 ID 的数据）仍保留在库中，但不会归到新注册的账号名下。

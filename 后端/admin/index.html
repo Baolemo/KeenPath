@@ -1598,7 +1598,13 @@
   $('pwdForm2').addEventListener('submit', onPwdSave)
 
   document.addEventListener('click', onClick)
-  window.addEventListener('hashchange', function () { if (state.token && !$('app').hidden) enterView(viewFromHash()) })
+  window.addEventListener('hashchange', function () {
+    if (!state.token || $('app').hidden) return
+    var v = viewFromHash(), h = '#/' + v
+    // 未知或多余的 hash 统一规范为合法视图（回落 #/overview），再进入视图
+    if (location.hash !== h && history.replaceState) history.replaceState(null, '', h)
+    enterView(v)
+  })
 
   $('fQ').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); applyFilter() } })
   $('fGrade').addEventListener('change', function () { state.filter.grade = $('fGrade').value; fillSubjectSelects(); applyFilter() })
