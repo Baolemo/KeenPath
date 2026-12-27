@@ -1,0 +1,27 @@
+# Python
+后端/server/.venv/
+__pycache__/
+*.py[cod]
+
+# 运行数据：数据库、管理口令、日志（绝不入库）
+后端/data/
+
+# Node
+web/node_modules/
+
+# 系统文件
+.DS_Store
+Thumbs.db
+
+# 说明：web/dist 是构建产物但由后端直接托管，保留入库以便免构建启动；修改 src 后请重新 npm run build。
+
+# 本地环境变量（微信 AppID / AppSecret 等密钥，绝不入库；.env.example 模板保留入库）
+.env
+*.env
+!.env.example
+
+# 依赖与本地工具（根 node_modules 是舞台用的 junction，不入库）
+node_modules/
+
+# 舞台看板的本地事件流（仅本机）
+.stage/

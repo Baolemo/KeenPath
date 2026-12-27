@@ -1,0 +1,283 @@
+export interface Choice {
+  id: string
+  text: string
+}
+
+export interface PublicQuestion {
+  id: string
+  grade: number
+  subject: string
+  topic: string
+  prompt: string
+  choices: Choice[]
+  contentVersion: string
+}
+
+export interface TopicInfo {
+  topic: string
+  count: number
+}
+
+export interface SubjectInfo {
+  subject: string
+  count: number
+  topics: TopicInfo[]
+}
+
+export interface GradeInfo {
+  grade: number
+  subjects: SubjectInfo[]
+}
+
+export interface MetaResponse {
+  grades: GradeInfo[]
+  totalPublished: number
+}
+
+export interface AttemptResult {
+  questionId: string
+  correct: boolean
+  chosenOptionId: string
+  answerOptionId: string
+  explanation: string
+  studyNote: string
+  contentVersion: string
+}
+
+export interface NoteItem {
+  grade: number
+  subject: string
+  topic: string
+  note: string
+  count: number
+}
+
+export interface Stats {
+  totalAttempts: number
+  correctAttempts: number
+  accuracy: number
+  mistakeCount: number
+  favoriteCount: number
+}
+
+export interface MistakeQuestion extends PublicQuestion {
+  wrongCount: number
+}
+
+export interface User {
+  id: number
+  username: string
+  role: 'student' | 'admin'
+  /** 微信头像地址；微信未返回或测试模式时为 null */
+  avatarUrl: string | null
+  createdAt: string
+}
+
+export interface AuthResponse {
+  token: string
+  expiresAt: string
+  user: User
+  isNew?: boolean
+  mode?: 'mock' | 'oauth'
+}
+
+/** 微信登录配置：enabled = 已配置微信开放平台参数；未配置时 mock = true（测试模式） */
+export interface WechatConfig {
+  enabled: boolean
+  mock: boolean
+  appId?: string
+}
+
+/** authorize 响应：已配置时返回微信扫码授权 URL；测试模式只返回一次性 state */
+export interface WechatAuthorizeResponse {
+  enabled: boolean
+  mock: boolean
+  state: string
+  expiresIn: number
+  authorizeUrl?: string
+}
+
+export class ApiError extends Error {
+  status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+  }
+}
+
+/** 登录会话 token（Bearer）。只存在本机 localStorage；登出或 401 时清除。 */
+const TOKEN_KEY = 'xiaoju_token'
+
+export function getToken(): string {
+  try {
+    return localStorage.getItem(TOKEN_KEY) || ''
+  } catch {
+    return ''
+  }
+}
+
+export function setToken(token: string): void {
+  try {
+    localStorage.setItem(TOKEN_KEY, token)
+  } catch {
+    /* 隐私模式下 localStorage 不可用时仅本次会话有效 */
+  }
+}
+
+export function clearToken(): void {
+  try {
+    localStorage.removeItem(TOKEN_KEY)
+  } catch {
+    /* ignore */
+  }
+}
+
+/** 生成一次答题提交的幂等键，网络重试时复用同一个值，避免重复记分。 */
+export function newAttemptId(): string {
+  const raw = typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : 'a-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12)
+  return raw.replace(/[^A-Za-z0-9_-]/g, '')
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers: Record<string, string> = {
+    ...((init.headers as Record<string, string> | undefined) ?? {}),
+  }
+  const token = getToken()
+  if (token) headers.Authorization = 'Bearer ' + token
+  if (init.body) headers['Content-Type'] = 'application/json'
+  let res: Response
+  try {
+    res = await fetch('/api' + path, { ...init, headers })
+  } catch {
+    throw new ApiError(0, '网络连接失败，请检查网络后重试')
+  }
+  const text = await res.text()
+  let data: unknown = null
+  try {
+    data = text ? JSON.parse(text) : null
+  } catch {
+    data = null
+  }
+  if (!res.ok) {
+    let detail = (data as { detail?: unknown } | null)?.detail
+    if (Array.isArray(detail)) detail = '请求参数有误'
+    const message = typeof detail === 'string' && detail ? detail : '服务暂时不可用，请稍后重试'
+    // 已登录状态下会话失效（过期 / 被注销 / 改密后其他设备）：清 token 并通知 App 回到登录页。
+    // 登录接口自身的 401 是账号密码错误，不在此列。
+    if (res.status === 401 && token && !path.startsWith('/auth/')) {
+      clearToken()
+      if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('xiaoju:logout'))
+    }
+    throw new ApiError(res.status, message)
+  }
+  return data as T
+}
+
+// ---------------------------------------------------------------- 认证与账号
+
+// 学生端只保留微信登录：测试模式（模拟微信身份）/ 已配置时跳转微信开放平台扫码授权页。
+
+export const getWechatConfig = () => request<WechatConfig>('/auth/wechat/config')
+
+/** 获取一次性 state（5 分钟有效）；已配置微信参数时同时返回扫码授权 URL */
+export const wechatAuthorize = () => request<WechatAuthorizeResponse>('/auth/wechat/authorize', { method: 'POST' })
+
+/** 测试模式专用：用模拟微信身份登录 / 自动注册（配置了微信参数后服务端返回 404） */
+export const wechatMockLogin = (state: string, wxid: string) =>
+  request<AuthResponse>('/auth/wechat/mock-login', { method: 'POST', body: JSON.stringify({ state, wxid }) })
+
+/** 微信扫码回调落地页：用一次性 ticket 换取会话 token（token 不进入 URL） */
+export const wechatExchange = (ticket: string) =>
+  request<AuthResponse>('/auth/wechat/exchange', { method: 'POST', body: JSON.stringify({ ticket }) })
+
+export const getMe = () => request<{ user: User }>('/auth/me')
+
+export async function logout(): Promise<void> {
+  try {
+    await request<{ ok: boolean }>('/auth/logout', { method: 'POST' })
+  } catch {
+    /* 网络失败也照常清理本地会话 */
+  } finally {
+    clearToken()
+  }
+}
+
+export const updateUsername = (username: string) =>
+  request<{ user: User }>('/me/username', { method: 'PUT', body: JSON.stringify({ username }) })
+
+// ---------------------------------------------------------------- 学习数据
+
+export const getMeta = () => request<MetaResponse>('/meta')
+
+export const getQuestions = (grade: number, subject: string, topic: string) => {
+  const params = new URLSearchParams({ grade: String(grade), subject })
+  if (topic) params.set('topic', topic)
+  return request<{ items: PublicQuestion[]; total: number }>('/questions?' + params.toString())
+}
+
+export const submitAttempt = (payload: {
+  questionId: string
+  optionId: string
+  contentVersion: string
+  clientAttemptId: string
+}) => request<AttemptResult>('/attempts', { method: 'POST', body: JSON.stringify(payload) })
+
+export const getMistakes = (grade?: number) => {
+  const params = new URLSearchParams()
+  if (grade) params.set('grade', String(grade))
+  const qs = params.toString()
+  return request<{ items: MistakeQuestion[]; total: number }>('/mistakes' + (qs ? '?' + qs : ''))
+}
+
+export const removeMistake = (questionId: string) =>
+  request<{ ok: boolean }>('/mistakes/' + encodeURIComponent(questionId), { method: 'DELETE' })
+
+export const getFavorites = () => request<{ items: PublicQuestion[]; total: number }>('/favorites')
+
+export const addFavorite = (questionId: string) =>
+  request<{ ok: boolean; favorited: boolean }>('/favorites/' + encodeURIComponent(questionId), { method: 'PUT' })
+
+export const removeFavorite = (questionId: string) =>
+  request<{ ok: boolean; favorited: boolean }>('/favorites/' + encodeURIComponent(questionId), { method: 'DELETE' })
+
+export const getNotes = (grade?: number, subject?: string) => {
+  const params = new URLSearchParams()
+  if (grade) params.set('grade', String(grade))
+  if (subject) params.set('subject', subject)
+  const qs = params.toString()
+  return request<{ items: NoteItem[]; total: number }>('/notes' + (qs ? '?' + qs : ''))
+}
+
+export const getStats = () => request<Stats>('/stats')
+
+/** 首页只读汇总（GET /api/overview） */
+export interface OverviewSubject {
+  grade: number
+  subject: string
+  total: number
+  attempted: number
+}
+
+export interface OverviewRecent {
+  questionId: string
+  grade: number
+  subject: string
+  topic: string
+  isCorrect: boolean
+  createdAt: string
+}
+
+export interface Overview {
+  today: { attempts: number; correct: number; goal: number }
+  streakDays: number
+  totals: { attempts: number; correct: number; accuracy: number }
+  mistakeCount: number
+  favoriteCount: number
+  subjects: OverviewSubject[]
+  recent: OverviewRecent[]
+}
+
+export const getOverview = () => request<Overview>('/overview')

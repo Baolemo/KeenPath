@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>小橘练习 · 管理后台效果图（概览）</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --ink: #12332c; --ink-2: #3d5750; --muted: #6a807a; --line: #e2ebe6; --line-strong: #cddbd5;
+    --green-800: #065a49; --green-700: #00795f; --green-600: #0a8f74; --green-50: #e6f5ef;
+    --orange-500: #ff9d2e; --orange-600: #ee8614; --orange-100: #fff1da;
+    --red-600: #c8492f; --red-50: #fff0ea; --blue-600: #3a6ed6; --blue-50: #eef4ff;
+    --font: "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+  }
+  body { width: 1440px; height: 900px; overflow: hidden; background: #f3f6f4; font-family: var(--font); color: var(--ink); -webkit-font-smoothing: antialiased; }
+  svg { display: block; }
+  .app { display: flex; width: 1440px; height: 900px; }
+
+  /* 侧边栏 */
+  .side { width: 230px; flex: none; background: linear-gradient(180deg, #0d5b4c 0%, #0a463a 58%, #083a31 100%); color: #fff; padding: 20px 14px 16px; display: flex; flex-direction: column; }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 0 6px 18px; border-bottom: 1px solid rgba(255,255,255,.1); }
+  .mark { width: 36px; height: 36px; border-radius: 50%; flex: none; position: relative; background: radial-gradient(circle at 34% 30%, #ffc56b, #ff9a1f 72%); box-shadow: 0 6px 14px -6px rgba(0,0,0,.4); }
+  .mark::after { content: ""; position: absolute; top: -4px; right: 3px; width: 15px; height: 9px; border-radius: 100% 0 100% 0; background: linear-gradient(135deg, #59c98f, #1f8a5e); transform: rotate(12deg); }
+  .brand b { display: block; font-size: 17px; font-weight: 800; letter-spacing: .3px; line-height: 1.25; }
+  .brand small { display: block; font-size: 11.5px; color: rgba(255,255,255,.62); margin-top: 1px; }
+  .nav { margin-top: 16px; display: flex; flex-direction: column; gap: 4px; }
+  .nav a { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 12px; border-radius: 12px; color: rgba(255,255,255,.8); font-size: 14px; font-weight: 600; text-decoration: none; position: relative; }
+  .nav a.on { background: rgba(255,255,255,.14); color: #fff; font-weight: 800; }
+  .nav a.on::before { content: ""; position: absolute; left: 0; top: 11px; bottom: 11px; width: 3px; border-radius: 3px; background: var(--orange-500); }
+  .nav .num { margin-left: auto; font-size: 11.5px; font-weight: 800; background: var(--orange-500); color: #4a2c05; padding: 1px 8px; border-radius: 999px; font-variant-numeric: tabular-nums; }
+  .nav .dim { margin-left: auto; font-size: 11.5px; color: rgba(255,255,255,.5); font-variant-numeric: tabular-nums; }
+  .side-foot { margin-top: auto; border-top: 1px solid rgba(255,255,255,.1); padding-top: 14px; }
+  .me { display: flex; align-items: center; gap: 10px; padding: 0 4px; }
+  .avatar { width: 34px; height: 34px; border-radius: 50%; flex: none; display: grid; place-items: center; font-weight: 800; font-size: 14px; color: #4a2c05; background: linear-gradient(135deg, #ffc06a, #f59a2a); }
+  .me b { display: block; font-size: 13.5px; font-weight: 700; }
+  .me small { display: block; font-size: 11.5px; color: rgba(255,255,255,.58); }
+  .side-foot .out { margin-top: 10px; width: 100%; height: 34px; border-radius: 10px; border: 1px solid rgba(255,255,255,.2); color: rgba(255,255,255,.82); font-size: 12.5px; font-weight: 600; display: grid; place-items: center; }
+
+  /* 主区 */
+  .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .topbar { height: 60px; flex: none; background: #fff; border-bottom: 1px solid #e6ede9; display: flex; align-items: center; justify-content: space-between; padding: 0 28px; }
+  .crumb { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .crumb b { color: var(--ink); font-weight: 700; }
+  .top-actions { display: flex; align-items: center; gap: 10px; }
+  .btn { height: 34px; padding: 0 13px; border-radius: 10px; border: 1px solid var(--line-strong); background: #fff; color: var(--ink-2); font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .btn.primary { background: var(--green-700); border-color: var(--green-700); color: #fff; }
+  .btn.soft { background: var(--green-50); border-color: transparent; color: var(--green-800); }
+  .btn.sm { height: 28px; padding: 0 10px; border-radius: 8px; font-size: 12px; }
+  .btn.dim { color: #9db0aa; border-color: var(--line); background: #f8faf9; }
+
+  .content { flex: 1; padding: 18px 28px 22px; overflow: hidden; }
+  .pagehead { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 14px; }
+  .pagehead h1 { font-size: 22px; font-weight: 800; line-height: 1.25; letter-spacing: .2px; }
+  .pagehead p { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .kpi { background: #fff; border: 1px solid #e6ede9; border-radius: 16px; padding: 14px 16px 13px; box-shadow: 0 10px 24px -22px rgba(18,51,44,.35); }
+  .kpi-top { display: flex; align-items: center; justify-content: space-between; }
+  .kpi-top span { font-size: 13px; font-weight: 600; color: var(--muted); }
+  .kpi-ico { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; }
+  .kpi b { display: block; font-size: 30px; font-weight: 800; line-height: 1.2; margin-top: 6px; font-variant-numeric: tabular-nums; letter-spacing: -.5px; }
+  .kpi small { display: block; font-size: 12px; color: var(--muted); margin-top: 3px; }
+  .kpi small em { font-style: normal; color: var(--green-700); font-weight: 700; }
+  .kpi.warn b { color: #d97a0c; } .kpi.warn small em { color: #d97a0c; }
+  .kpi.ok b { color: var(--green-700); }
+  .kpi.bad b { color: var(--red-600); }
+
+  .cols { display: grid; grid-template-columns: 1fr 336px; gap: 14px; margin-top: 14px; align-items: start; }
+  .panel { background: #fff; border: 1px solid #e6ede9; border-radius: 18px; box-shadow: 0 12px 28px -26px rgba(18,51,44,.4); overflow: hidden; }
+  .panel-head { padding: 15px 18px 11px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .panel-head h2 { font-size: 15.5px; font-weight: 800; }
+  .panel-head p { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .tabs { display: flex; gap: 4px; padding: 3px; background: #eef3f0; border-radius: 10px; }
+  .tabs div { height: 28px; padding: 0 11px; border-radius: 8px; display: grid; place-items: center; font-size: 12.5px; font-weight: 700; color: var(--ink-2); }
+  .tabs div.on { background: #fff; color: var(--green-800); box-shadow: 0 1px 3px rgba(18,51,44,.1); }
+
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 12px; font-weight: 700; color: var(--muted); padding: 8px 14px; background: #f8faf9; border-top: 1px solid #eef3f0; border-bottom: 1px solid #eef3f0; white-space: nowrap; }
+  td { padding: 9px 14px; font-size: 13.5px; border-bottom: 1px solid #f0f4f2; vertical-align: middle; white-space: nowrap; }
+  tr:last-child td { border-bottom: 0; }
+  td .sub { display: block; font-size: 11.5px; color: var(--muted); margin-top: 1px; }
+  .prog { display: flex; align-items: center; gap: 8px; }
+  .prog .bar { width: 96px; height: 6px; border-radius: 99px; background: #e9f0ec; overflow: hidden; }
+  .prog .bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #0a8f74, #3fbd9a); }
+  .prog .bar i.zero { width: 0; }
+  .prog span { font-size: 12.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .tag { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; }
+  .tag.ok { background: var(--green-50); color: var(--green-700); }
+  .tag.todo { background: var(--orange-100); color: #a65f07; }
+  .tag.idle { background: #eef2f0; color: #7b8f89; }
+  .tag.red { background: var(--red-50); color: var(--red-600); }
+  .foot-link { padding: 10px 16px; font-size: 12.5px; font-weight: 700; color: var(--green-700); border-top: 1px solid #f0f4f2; display: flex; justify-content: space-between; align-items: center; }
+
+  .sidecol { display: flex; flex-direction: column; gap: 14px; }
+  .todo { padding: 15px 16px 14px; }
+  .todo h2 { font-size: 15.5px; font-weight: 800; }
+  .todo .big { display: flex; align-items: baseline; gap: 8px; margin-top: 8px; }
+  .todo .big b { font-size: 30px; font-weight: 800; color: #d97a0c; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .todo .big span { font-size: 12.5px; color: var(--muted); }
+  .todo .go { display: flex; gap: 8px; margin-top: 11px; }
+  .todo .go .btn { flex: 1; justify-content: center; height: 34px; }
+  .todo-list { margin-top: 12px; border-top: 1px dashed var(--line); padding-top: 9px; display: flex; flex-direction: column; gap: 7px; }
+  .todo-list a { display: flex; align-items: center; justify-content: space-between; text-decoration: none; color: var(--ink-2); font-size: 12.5px; }
+  .todo-list a b { font-weight: 700; color: var(--ink); }
+  .todo-list a span { color: var(--green-700); font-weight: 700; font-size: 12px; }
+
+  .feed { padding: 14px 16px 6px; }
+  .feed h2 { font-size: 15.5px; font-weight: 800; margin-bottom: 9px; }
+  .feed-item { display: flex; gap: 9px; padding: 7px 0; position: relative; }
+  .feed-item .dot { width: 7px; height: 7px; border-radius: 50%; margin-top: 6px; flex: none; }
+  .feed-item p { font-size: 12.5px; line-height: 1.5; color: var(--ink-2); }
+  .feed-item p b { color: var(--ink); font-weight: 700; }
+  .feed-item small { display: block; font-size: 11.5px; color: var(--muted); margin-top: 1px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand">
+      <span class="mark"></span>
+      <div><b>小橘练习</b><small>管理后台 · 测试版</small></div>
+    </div>
+    <nav class="nav">
+      <a class="on" href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>概览</a>
+      <a href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5h9a3 3 0 0 1 3 3V21H8a3 3 0 0 1-3-3z"/><path d="m8.5 11 2 2 4-4"/></svg>题目审核 <span class="num">287</span></a>
+      <a href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5C4 4.7 4.7 4 5.5 4H19v16H5.5C4.7 20 4 19.3 4 18.5z"/><path d="M4 9h15M4 14h15"/></svg>学科与上架 <span class="dim">22</span></a>
+      <a href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="8.5"/></svg>操作日志 <span class="dim">33</span></a>
+    </nav>
+    <div class="side-foot">
+      <div class="me">
+        <span class="avatar">王</span>
+        <div style="flex:1;min-width:0"><b>王老师</b><small>管理员</small></div>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.7)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+      </div>
+      <div class="out">退出登录</div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <div class="topbar">
+      <div class="crumb">管理后台 <span>/</span> <b>概览</b></div>
+      <div class="top-actions">
+        <span class="btn soft"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9"/><path d="M19 14v5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19V7.5A1.5 1.5 0 0 1 6.5 6H11"/></svg>查看学生端</span>
+        <span class="btn">账号设置</span>
+      </div>
+    </div>
+
+    <div class="content">
+      <div class="pagehead">
+        <div>
+          <h1>概览</h1>
+          <p>题库审核与上架进度一目了然 · 2026 年 12 月 27 日 周日</p>
+        </div>
+        <span class="tag todo" style="height:26px;padding:0 11px">当前账号：王老师</span>
+      </div>
+
+      <div class="kpis">
+        <div class="kpi">
+          <div class="kpi-top"><span>题库总数</span><span class="kpi-ico" style="background:var(--blue-50);color:var(--blue-600)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5h9a3 3 0 0 1 3 3V21H8a3 3 0 0 1-3-3z"/><path d="M17 7.5h2a2 2 0 0 1 2 2V21"/></svg></span></div>
+          <b>348</b>
+          <small>覆盖 3 个年级 · 22 个学科</small>
+        </div>
+        <div class="kpi warn">
+          <div class="kpi-top"><span>待审核</span><span class="kpi-ico" style="background:var(--orange-100);color:#c66f0b"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l2.5 1.5"/><circle cx="12" cy="12" r="8.5"/></svg></span></div>
+          <b>287</b>
+          <small><em>去审核 →</em> 其中 60 题已通过待上架</small>
+        </div>
+        <div class="kpi ok">
+          <div class="kpi-top"><span>已上架</span><span class="kpi-ico" style="background:var(--green-50);color:var(--green-700)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span></div>
+          <b>60</b>
+          <small>七年级数学已全部上架</small>
+        </div>
+        <div class="kpi bad">
+          <div class="kpi-top"><span>已驳回</span><span class="kpi-ico" style="background:var(--red-50);color:var(--red-600)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10M17 7 7 17"/></svg></span></div>
+          <b>0</b>
+          <small>暂无驳回题目</small>
+        </div>
+      </div>
+
+      <div class="cols">
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>各年级学科上架进度</h2>
+              <p>批量操作前请先确认已抽查题目；按学科整组通过并上架</p>
+            </div>
+            <div class="tabs"><div class="on">全部</div><div>七年级</div><div>八年级</div><div>九年级</div></div>
+          </div>
+          <table>
+            <thead>
+              <tr><th>年级 · 学科</th><th>题数</th><th>上架进度</th><th>状态</th><th style="text-align:right">快捷操作</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><b>七年级 · 数学</b></td><td>60</td>
+                <td><div class="prog"><div class="bar"><i style="width:100%"></i></div><span>60 / 60</span></div></td>
+                <td><span class="tag ok">已全部上架</span></td>
+                <td style="text-align:right"><span class="btn dim sm">已上架</span> <span class="btn sm">下架</span></td>
+              </tr>
+              <tr>
+                <td><b>七年级 · 语文</b><span class="sub">3 题待审核</span></td><td>3</td>
+                <td><div class="prog"><div class="bar"><i class="zero"></i></div><span>0 / 3</span></div></td>
+                <td><span class="tag todo">待审核</span></td>
+                <td style="text-align:right"><span class="btn primary sm">通过并上架</span> <span class="btn dim sm">下架</span></td>
+              </tr>
+              <tr>
+                <td><b>七年级 · 英语</b><span class="sub">3 题待审核</span></td><td>3</td>
+                <td><div class="prog"><div class="bar"><i class="zero"></i></div><span>0 / 3</span></div></td>
+                <td><span class="tag todo">待审核</span></td>
+                <td style="text-align:right"><span class="btn primary sm">通过并上架</span> <span class="btn dim sm">下架</span></td>
+              </tr>
+              <tr>
+                <td><b>七年级 · 历史</b><span class="sub">2 题待审核 · 1 题已通过</span></td><td>3</td>
+                <td><div class="prog"><div class="bar"><i class="zero"></i></div><span>0 / 3</span></div></td>
+                <td><span class="tag todo">待上架</span></td>
+                <td style="text-align:right"><span class="btn primary sm">通过并上架</span> <span class="btn dim sm">下架</span></td>
+              </tr>
+              <tr>
+                <td><b>七年级 · 道德与法治</b></td><td>3</td>
+                <td><div class="prog"><div class="bar"><i class="zero"></i></div><span>0 / 3</span></div></td>
+                <td><span class="tag todo">待审核</span></td>
+                <td style="text-align:right"><span class="btn primary sm">通过并上架</span> <span class="btn dim sm">下架</span></td>
+              </tr>
+              <tr>
+                <td><b>七年级 · 地理</b></td><td>3</td>
+                <td><div class="prog"><div class="bar"><i class="zero"></i></div><span>0 / 3</span></div></td>
+                <td><span class="tag todo">待审核</span></td>
+                <td style="text-align:right"><span class="btn primary sm">通过并上架</span> <span class="btn dim sm">下架</span></td>
+              </tr>
+              <tr>
+                <td><b>七年级 · 生物学</b></td><td>3</td>
+                <td><div class="prog"><div class="bar"><i class="zero"></i></div><span>0 / 3</span></div></td>
+                <td><span class="tag todo">待审核</span></td>
+                <td style="text-align:right"><span class="btn primary sm">通过并上架</span> <span class="btn dim sm">下架</span></td>
+              </tr>
+              <tr>
+                <td><b>八年级 · 数学</b><span class="sub">60 题待审核</span></td><td>60</td>
+                <td><div class="prog"><div class="bar"><i class="zero"></i></div><span>0 / 60</span></div></td>
+                <td><span class="tag todo">待审核</span></td>
+                <td style="text-align:right"><span class="btn primary sm">通过并上架</span> <span class="btn dim sm">下架</span></td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="foot-link"><span>查看全部 22 个学科</span><span>→</span></div>
+        </section>
+
+        <div class="sidecol">
+          <section class="panel todo">
+            <h2>审核待办</h2>
+            <div class="big"><b>287</b><span>题等待审核，已通过待上架 0 题</span></div>
+            <div class="go"><span class="btn primary">去审核题目</span><span class="btn">按学科批量处理</span></div>
+            <div class="todo-list">
+              <a href="#"><span><b>八年级数学</b> · 60 题待审核</span><span>去处理 →</span></a>
+              <a href="#"><span><b>九年级数学</b> · 60 题待审核</span><span>去处理 →</span></a>
+              <a href="#"><span><b>八年级物理</b> · 40 题待审核</span><span>去处理 →</span></a>
+            </div>
+          </section>
+
+          <section class="panel feed">
+            <h2>最近操作</h2>
+            <div class="feed-item"><span class="dot" style="background:#0a8f74"></span><div><p><b>通过并上架</b> · 七年级数学 60 题</p><small>王老师 · 2 分钟前</small></div></div>
+            <div class="feed-item"><span class="dot" style="background:#0a8f74"></span><div><p><b>审核通过</b> · J7-m02-01 一元一次方程</p><small>王老师 · 15 分钟前</small></div></div>
+            <div class="feed-item"><span class="dot" style="background:#ee8614"></span><div><p><b>批量通过并上架</b> · 七年级数学 60 题</p><small>王老师 · 1 小时前</small></div></div>
+            <div class="feed-item"><span class="dot" style="background:#c8492f"></span><div><p><b>驳回</b> · J8-p01-03（解析有误）</p><small>王老师 · 2 小时前</small></div></div>
+            <div class="feed-item"><span class="dot" style="background:#9db0aa"></span><div><p><b>导入题库</b> · 348 题、78 条速记</p><small>系统 · 昨天</small></div></div>
+            <div class="foot-link" style="margin:4px -16px 0"><span>查看全部日志</span><span>→</span></div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

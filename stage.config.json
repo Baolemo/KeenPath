@@ -1,0 +1,34 @@
+{
+  "title": "小橘练习",
+  "home": "app",
+  "entry": "/",
+  "srcDir": "web/src",
+  "alias": "@",
+  "routes": "auto",
+  "skipDirs": [
+    "node_modules",
+    "dist",
+    "release",
+    "out",
+    "test-results",
+    "playwright-report",
+    "coverage",
+    ".git",
+    ".venv",
+    "venv",
+    "__pycache__",
+    ".pytest_cache",
+    "data",
+    "tmp-data-ui"
+  ],
+  "stageDirs": [
+    "_stage",
+    "__stage",
+    ".stage"
+  ],
+  "agents": {
+    "mode": "auto",
+    "events": ".stage/events.jsonl",
+    "fallback": "DeepSeek 4.1 Flash"
+  }
+}

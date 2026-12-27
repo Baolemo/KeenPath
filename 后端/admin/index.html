@@ -1,0 +1,1625 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>小橘练习 · 管理后台</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='30' cy='38' r='22' fill='%23ff9f2e'/%3E%3Cpath d='M38 16c8-6 16-4 18 0-8 6-14 6-18 0z' fill='%231e8a5f'/%3E%3C/svg%3E" />
+<style>
+  * { box-sizing: border-box; }
+  :root {
+    --ink:#12332c; --ink-2:#3d5750; --muted:#6a807a; --line:#e2ebe6; --line-soft:#eef3f0; --line-strong:#cddbd5;
+    --bg:#f3f6f4; --card-line:#e6ede9;
+    --green-800:#065a49; --green-700:#00795f; --green-600:#0a8f74; --green-50:#e6f5ef;
+    --orange-500:#ff9d2e; --orange-600:#ee8614; --orange-100:#fff1da;
+    --red-600:#c8492f; --red-50:#fff0ea; --blue-600:#3a6ed6; --blue-50:#eef4ff;
+    --font:"PingFang SC","HarmonyOS Sans SC","MiSans","Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif;
+  }
+  [hidden] { display:none !important; }
+  html { -webkit-text-size-adjust:100%; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.6 var(--font); -webkit-font-smoothing:antialiased; }
+  button, select, input, textarea { font:inherit; color:inherit; }
+  button { cursor:pointer; border:0; background:none; padding:0; }
+  h1,h2,h3,h4,p { margin:0; }
+  a { color:inherit; }
+  svg { display:block; flex:none; }
+  :focus-visible { outline:2px solid var(--green-600); outline-offset:2px; }
+
+  /* ---------- 按钮 / 标签 / 通用 ---------- */
+  .btn { height:34px; padding:0 13px; border-radius:10px; border:1px solid var(--line-strong); background:#fff; color:var(--ink-2); font-size:13px; font-weight:700; display:inline-flex; align-items:center; justify-content:center; gap:6px; white-space:nowrap; text-decoration:none; transition:background .15s, border-color .15s, transform .1s; }
+  .btn:hover { background:#f5f9f7; }
+  .btn:active { transform:scale(.97); }
+  .btn.primary { background:var(--green-700); border-color:var(--green-700); color:#fff; }
+  .btn.primary:hover { background:var(--green-800); border-color:var(--green-800); }
+  .btn.soft { background:var(--green-50); border-color:transparent; color:var(--green-800); }
+  .btn.soft:hover { background:#d6efe6; }
+  .btn.danger { background:#fff; border-color:#f0c5b9; color:var(--red-600); }
+  .btn.danger:hover { background:var(--red-50); }
+  .btn.sm { height:28px; padding:0 10px; border-radius:8px; font-size:12px; }
+  .btn:disabled { opacity:.5; cursor:not-allowed; }
+  .btn:disabled:hover { background:#fff; }
+  .btn.primary:disabled:hover { background:var(--green-700); }
+  .btn.soft:disabled:hover { background:var(--green-50); }
+
+  .tag { display:inline-flex; align-items:center; height:22px; padding:0 8px; border-radius:999px; font-size:11.5px; font-weight:700; white-space:nowrap; }
+  .tag.ok { background:var(--green-50); color:var(--green-700); }
+  .tag.todo { background:var(--orange-100); color:#a65f07; }
+  .tag.idle { background:#eef2f0; color:#7b8f89; }
+  .tag.red { background:var(--red-50); color:var(--red-600); }
+  .chip { display:inline-block; height:22px; line-height:22px; padding:0 8px; border-radius:999px; font-size:11.5px; font-weight:700; background:var(--line-soft); color:var(--ink-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; vertical-align:middle; }
+  .chip.g { background:var(--green-50); color:var(--green-700); }
+  .chip.o { background:var(--orange-100); color:#a65f07; }
+  .chip.r { background:var(--red-50); color:var(--red-600); }
+  .chip.live { background:var(--green-700); color:#fff; }
+  .num, .tnum { font-variant-numeric:tabular-nums; }
+  .spinner { width:16px; height:16px; border-radius:50%; border:2px solid #cfe0d9; border-top-color:var(--green-600); display:inline-block; animation:spin .8s linear infinite; flex:none; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+
+  /* ---------- 整体框架 ---------- */
+  .app { display:flex; min-height:100vh; }
+  .side { position:sticky; top:0; height:100vh; width:230px; flex:none; background:linear-gradient(180deg,#0d5b4c 0%,#0a463a 58%,#083a31 100%); color:#fff; padding:20px 14px 16px; display:flex; flex-direction:column; z-index:40; }
+  .brand { display:flex; align-items:center; gap:10px; padding:0 6px 18px; border-bottom:1px solid rgba(255,255,255,.1); }
+  .mark { position:relative; width:36px; height:36px; border-radius:50%; flex:none; background:radial-gradient(circle at 34% 30%,#ffc56b,#ff9a1f 72%); box-shadow:0 6px 14px -6px rgba(0,0,0,.4); }
+  .mark::after { content:""; position:absolute; top:-4px; right:3px; width:15px; height:9px; border-radius:100% 0 100% 0; background:linear-gradient(135deg,#59c98f,#1f8a5e); transform:rotate(12deg); }
+  .brand b { display:block; font-size:17px; font-weight:800; letter-spacing:.3px; line-height:1.25; }
+  .brand small { display:block; font-size:11.5px; color:rgba(255,255,255,.62); margin-top:1px; }
+  .nav { margin-top:16px; display:flex; flex-direction:column; gap:4px; }
+  .nav a { display:flex; align-items:center; gap:10px; height:44px; padding:0 12px; border-radius:12px; color:rgba(255,255,255,.8); font-size:14px; font-weight:600; text-decoration:none; position:relative; white-space:nowrap; transition:background .15s, color .15s; }
+  .nav a:hover { background:rgba(255,255,255,.07); color:#fff; }
+  .nav a.on { background:rgba(255,255,255,.14); color:#fff; font-weight:800; }
+  .nav a.on::before { content:""; position:absolute; left:0; top:11px; bottom:11px; width:3px; border-radius:3px; background:var(--orange-500); }
+  .nav .num { margin-left:auto; font-size:11.5px; font-weight:800; background:var(--orange-500); color:#4a2c05; padding:1px 8px; border-radius:999px; font-variant-numeric:tabular-nums; }
+  .nav .dim { margin-left:auto; font-size:11.5px; color:rgba(255,255,255,.55); font-variant-numeric:tabular-nums; }
+  .side-foot { margin-top:auto; border-top:1px solid rgba(255,255,255,.1); padding-top:12px; position:relative; }
+  .me { display:flex; align-items:center; gap:10px; width:100%; padding:6px; border-radius:12px; text-align:left; transition:background .15s; }
+  .me:hover { background:rgba(255,255,255,.08); }
+  .avatar { width:34px; height:34px; border-radius:50%; flex:none; display:grid; place-items:center; font-weight:800; font-size:14px; color:#4a2c05; background:linear-gradient(135deg,#ffc06a,#f59a2a); }
+  .me-text { flex:1; min-width:0; }
+  .me-text b { display:block; font-size:13.5px; font-weight:700; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  .me-text small { display:block; font-size:11.5px; color:rgba(255,255,255,.58); }
+  .me-chev { transition:transform .18s; }
+  .me[aria-expanded="true"] .me-chev { transform:rotate(180deg); }
+  .me-menu { position:absolute; left:0; right:0; bottom:calc(100% + 8px); background:#fff; color:var(--ink); border-radius:14px; padding:6px; box-shadow:0 20px 46px -18px rgba(6,40,33,.5); display:flex; flex-direction:column; gap:2px; z-index:45; }
+  .me-menu button { height:38px; padding:0 12px; border-radius:9px; text-align:left; font-size:13.5px; font-weight:700; color:var(--ink-2); display:flex; align-items:center; gap:8px; }
+  .me-menu button:hover { background:#f1f6f4; }
+  .me-menu button.danger { color:var(--red-600); }
+
+  .main { flex:1; min-width:0; display:flex; flex-direction:column; }
+  .topbar { height:60px; flex:none; background:#fff; border-bottom:1px solid var(--card-line); display:flex; align-items:center; justify-content:space-between; gap:12px; padding:0 28px; position:sticky; top:0; z-index:20; }
+  .crumb { font-size:12.5px; color:var(--muted); display:flex; align-items:center; gap:6px; white-space:nowrap; }
+  .crumb b { color:var(--ink); font-weight:700; }
+  .top-actions { display:flex; align-items:center; gap:8px; }
+  .content { flex:1; padding:18px 28px 36px; min-width:0; }
+
+  .pagehead { display:flex; align-items:flex-end; justify-content:space-between; gap:12px; margin-bottom:14px; flex-wrap:wrap; }
+  .pagehead h1 { font-size:22px; font-weight:800; line-height:1.25; letter-spacing:.2px; }
+  .pagehead p { font-size:12.5px; color:var(--muted); margin-top:3px; }
+  .page-count { font-size:12.5px; color:var(--muted); font-variant-numeric:tabular-nums; }
+
+  .panel { background:#fff; border:1px solid var(--card-line); border-radius:18px; box-shadow:0 12px 28px -26px rgba(18,51,44,.4); }
+  .panel-head { padding:15px 18px 11px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+  .panel-head h2 { font-size:15.5px; font-weight:800; }
+  .panel-head p { font-size:12px; color:var(--muted); margin-top:2px; }
+  .tabs { display:flex; gap:4px; padding:3px; background:var(--line-soft); border-radius:10px; max-width:100%; overflow-x:auto; }
+  .tabs button { height:28px; padding:0 11px; border-radius:8px; display:grid; place-items:center; font-size:12.5px; font-weight:700; color:var(--ink-2); white-space:nowrap; flex:none; }
+  .tabs button.on { background:#fff; color:var(--green-800); box-shadow:0 1px 3px rgba(18,51,44,.1); }
+
+  /* ---------- 表格 ---------- */
+  .tbl-wrap { overflow-x:auto; }
+  table.ptable { width:100%; border-collapse:collapse; }
+  .ptable th { text-align:left; font-size:12px; font-weight:700; color:var(--muted); padding:8px 14px; background:#f8faf9; border-top:1px solid var(--line-soft); border-bottom:1px solid var(--line-soft); white-space:nowrap; }
+  .ptable td { padding:9px 14px; font-size:13.5px; border-bottom:1px solid #f0f4f2; vertical-align:middle; white-space:nowrap; }
+  .ptable tr:last-child td { border-bottom:0; }
+  .ptable td .sub { display:block; font-size:11.5px; color:var(--muted); margin-top:1px; }
+  .ptable .tar { text-align:right; }
+  .ptable .ok-num { color:var(--green-700); font-weight:800; }
+  .prog { display:flex; align-items:center; gap:8px; }
+  .prog .bar { width:96px; height:6px; border-radius:99px; background:#e9f0ec; overflow:hidden; flex:none; }
+  .prog .bar i { display:block; height:100%; border-radius:99px; background:linear-gradient(90deg,#0a8f74,#3fbd9a); }
+  .prog span:last-child { font-size:12.5px; color:var(--ink-2); font-variant-numeric:tabular-nums; }
+  .foot-link { width:100%; padding:11px 16px; font-size:12.5px; font-weight:700; color:var(--green-700); border-top:1px solid #f0f4f2; display:flex; justify-content:space-between; align-items:center; border-radius:0 0 18px 18px; }
+  .foot-link:hover { background:#f8fbfa; }
+
+  /* ---------- 概览 ---------- */
+  .kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; }
+  .kpi { display:block; width:100%; text-align:left; background:#fff; border:1px solid var(--card-line); border-radius:16px; padding:14px 16px 13px; box-shadow:0 10px 24px -22px rgba(18,51,44,.35); transition:transform .12s, border-color .15s, box-shadow .15s; }
+  .kpi:hover { border-color:#b9d8cd; transform:translateY(-1px); box-shadow:0 16px 30px -24px rgba(18,51,44,.5); }
+  .kpi-top { display:flex; align-items:center; justify-content:space-between; font-size:13px; font-weight:600; color:var(--muted); }
+  .kpi-ico { width:30px; height:30px; border-radius:9px; display:grid; place-items:center; }
+  .kpi-ico.blue { background:var(--blue-50); color:var(--blue-600); }
+  .kpi-ico.orange { background:var(--orange-100); color:#c66f0b; }
+  .kpi-ico.green { background:var(--green-50); color:var(--green-700); }
+  .kpi-ico.red { background:var(--red-50); color:var(--red-600); }
+  .kpi b { display:block; font-size:30px; font-weight:800; line-height:1.2; margin-top:6px; font-variant-numeric:tabular-nums; letter-spacing:-.5px; }
+  .kpi small { display:block; font-size:12px; color:var(--muted); margin-top:3px; }
+  .kpi small em { font-style:normal; color:var(--green-700); font-weight:700; }
+  .kpi.warn b { color:#d97a0c; }
+  .kpi.warn small em { color:#d97a0c; }
+  .kpi.ok b { color:var(--green-700); }
+  .kpi.bad b { color:var(--red-600); }
+
+  .cols { display:grid; grid-template-columns:1fr 336px; gap:14px; margin-top:14px; align-items:start; }
+  .sidecol { display:flex; flex-direction:column; gap:14px; min-width:0; }
+  .todo { padding:15px 16px 14px; }
+  .todo h2 { font-size:15.5px; font-weight:800; }
+  .todo .big { display:flex; align-items:baseline; gap:8px; margin-top:8px; flex-wrap:wrap; }
+  .todo .big b { font-size:30px; font-weight:800; color:#d97a0c; line-height:1.15; font-variant-numeric:tabular-nums; }
+  .todo .big span { font-size:12.5px; color:var(--muted); }
+  .todo .go { display:flex; gap:8px; margin-top:11px; }
+  .todo .go .btn { flex:1; height:34px; padding:0 8px; }
+  .todo-list { margin-top:12px; border-top:1px dashed var(--line); padding-top:9px; display:flex; flex-direction:column; gap:4px; }
+  .todo-item { display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; padding:5px 6px; margin:0 -6px; border-radius:8px; text-align:left; color:var(--ink-2); font-size:12.5px; }
+  .todo-item:hover { background:#f6faf8; }
+  .todo-item b { font-weight:700; color:var(--ink); }
+  .todo-item span:last-child { color:var(--green-700); font-weight:700; font-size:12px; white-space:nowrap; }
+  .todo-empty { margin-top:10px; border-top:1px dashed var(--line); padding-top:10px; font-size:12.5px; color:var(--muted); }
+
+  .feed { padding:14px 16px 0; overflow:hidden; }
+  .feed h2 { font-size:15.5px; font-weight:800; margin-bottom:9px; }
+  .feed .foot-link { margin:4px -16px 0; width:calc(100% + 32px); }
+  .feed-item { display:flex; gap:9px; padding:7px 0; }
+  .feed-item .dot { width:7px; height:7px; border-radius:50%; margin-top:6px; flex:none; }
+  .feed-item .dot.ok { background:var(--green-600); }
+  .feed-item .dot.todo { background:var(--orange-600); }
+  .feed-item .dot.red { background:var(--red-600); }
+  .feed-item .dot.idle { background:#9db0aa; }
+  .feed-item p { font-size:12.5px; line-height:1.5; color:var(--ink-2); overflow-wrap:anywhere; }
+  .feed-item p b { color:var(--ink); font-weight:700; }
+  .feed-item small { display:block; font-size:11.5px; color:var(--muted); margin-top:1px; }
+
+  /* ---------- 状态占位 ---------- */
+  .state-box { padding:34px 16px; text-align:center; color:var(--muted); font-size:13.5px; display:flex; flex-direction:column; align-items:center; gap:8px; }
+  .state-box b { color:var(--ink); font-size:14.5px; }
+  .state-box p { font-size:12.5px; line-height:1.6; }
+  .empty-inline { padding:18px 12px; text-align:center; color:var(--muted); font-size:13px; }
+  .err-bar { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:9px 14px; background:var(--red-50); color:#8f2f1c; font-size:12.5px; border-radius:12px; margin-bottom:12px; }
+  .load-err { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:14px 16px; color:#8f2f1c; font-size:13px; }
+
+  /* ---------- 题目审核 ---------- */
+  .toolbar { padding:12px 16px; }
+  .tb-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .tb-row + .tb-row { margin-top:10px; padding-top:10px; border-top:1px dashed var(--line); }
+  .status-tabs { display:flex; gap:4px; padding:4px; background:var(--line-soft); border-radius:12px; flex:none; max-width:100%; overflow-x:auto; }
+  .status-tabs .st { height:32px; padding:0 12px; border-radius:9px; display:flex; align-items:center; gap:6px; font-size:13px; font-weight:700; color:var(--ink-2); white-space:nowrap; flex:none; }
+  .status-tabs .st small { font-size:11.5px; font-weight:600; opacity:.65; font-variant-numeric:tabular-nums; }
+  .status-tabs .st.on { background:#fff; color:var(--green-800); box-shadow:0 1px 3px rgba(18,51,44,.1); }
+  .status-tabs .st.on small { opacity:1; color:#d97a0c; }
+  .sel { height:36px; border:1px solid var(--line-strong); border-radius:10px; background:#fff; padding:0 8px; font-size:13px; font-weight:600; color:var(--ink); min-width:96px; max-width:100%; }
+  #fQ { flex:1 1 180px; min-width:150px; height:36px; border:1px solid var(--line-strong); border-radius:10px; padding:0 12px; font-size:13px; background:#fff; }
+  #fQ:focus, .sel:focus, #subjQ:focus, #dwNote:focus { outline:none; border-color:var(--green-600); box-shadow:0 0 0 3px rgba(0,122,95,.12); }
+  .batch-lab { font-size:12.5px; font-weight:800; color:var(--ink-2); display:inline-flex; align-items:center; gap:6px; margin-right:2px; white-space:nowrap; }
+  .batch-lab i { width:6px; height:6px; border-radius:50%; background:var(--orange-500); }
+  .tb-hint { font-size:12px; color:var(--muted); margin-left:auto; }
+
+  .grid { display:grid; grid-template-columns:minmax(0,1fr) 440px; gap:14px; margin-top:12px; align-items:start; }
+  .list { overflow:hidden; min-width:0; }
+  .list-head { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:11px 16px; border-bottom:1px solid var(--line-soft); }
+  .list-head b { font-size:14px; font-weight:800; }
+  .list-head span { font-size:12.5px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .qrow { display:block; width:100%; text-align:left; padding:12px 16px 12px 18px; border-bottom:1px solid #f0f4f2; position:relative; cursor:pointer; transition:background .12s; }
+  .qrow:last-child { border-bottom:0; }
+  .qrow:hover { background:#fafcfb; }
+  .qrow.on { background:#fffaf2; box-shadow:inset 3px 0 0 var(--orange-500); }
+  .row-top { display:flex; align-items:center; gap:6px; font-size:12px; min-width:0; }
+  .row-top .chip { max-width:170px; }
+  .row-id { margin-left:auto; font-size:11.5px; color:#9db0aa; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .row-prompt { margin-top:5px; font-size:14px; font-weight:600; line-height:1.5; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .row-bottom { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:7px; flex-wrap:wrap; }
+  .row-tags, .row-acts { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+  .row-acts.end { justify-content:flex-end; }
+  .pager { display:flex; align-items:center; justify-content:center; gap:12px; padding:12px 16px; border-top:1px solid var(--line-soft); font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .pager:empty { display:none; }
+
+  .drawer { display:flex; flex-direction:column; overflow:hidden; position:sticky; top:76px; max-height:calc(100vh - 96px); min-width:0; }
+  .dw-head { display:flex; align-items:center; justify-content:space-between; padding:13px 16px 11px; border-bottom:1px solid var(--line-soft); flex:none; }
+  .dw-head b { font-size:15px; font-weight:800; }
+  .dw-close { width:28px; height:28px; border-radius:8px; border:1px solid var(--line); display:grid; place-items:center; color:var(--muted); }
+  .dw-close:hover { background:#f3f7f5; color:var(--ink); }
+  .dw-empty { padding:46px 26px; text-align:center; color:var(--muted); display:flex; flex-direction:column; align-items:center; gap:8px; }
+  .dw-empty .ico { width:56px; height:56px; border-radius:16px; background:var(--green-50); color:var(--green-700); display:grid; place-items:center; margin-bottom:4px; }
+  .dw-empty b { font-size:14.5px; color:var(--ink); }
+  .dw-empty p { font-size:12.5px; line-height:1.65; max-width:280px; }
+  .dw-body { padding:12px 16px 4px; overflow-y:auto; flex:1; min-height:0; }
+  .dw-badges { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+  .dw-id { margin-left:auto; font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .dw-topic { margin-top:9px; font-size:12.5px; color:var(--muted); }
+  .dw-topic b { color:var(--ink-2); font-weight:700; }
+  .dw-q { margin-top:7px; font-size:15px; font-weight:800; line-height:1.55; overflow-wrap:anywhere; }
+  .opts { margin-top:9px; display:grid; grid-template-columns:1fr 1fr; gap:7px; }
+  .opt { display:flex; align-items:center; gap:8px; border:1px solid var(--line); border-radius:11px; padding:7px 9px; font-size:13.5px; font-weight:600; min-width:0; }
+  .opt i { width:22px; height:22px; border-radius:7px; background:var(--line-soft); color:var(--ink-2); display:grid; place-items:center; font-style:normal; font-size:11.5px; font-weight:800; flex:none; }
+  .opt span { min-width:0; overflow-wrap:anywhere; }
+  .opt.right { border-color:#7fd0b6; background:#f0fbf6; }
+  .opt.right i { background:var(--green-600); color:#fff; }
+  .opt.right em { margin-left:auto; font-style:normal; font-size:11px; font-weight:800; color:var(--green-700); white-space:nowrap; }
+  .opts-note { margin-top:5px; font-size:11.5px; color:var(--muted); }
+  .block { margin-top:9px; }
+  .block h4 { font-size:12px; font-weight:800; color:var(--muted); letter-spacing:.6px; margin-bottom:3px; }
+  .block p { font-size:12.5px; line-height:1.65; color:var(--ink-2); overflow-wrap:anywhere; }
+  .note { margin-top:10px; }
+  .note-prev { margin-bottom:6px; padding:7px 10px; border-radius:10px; background:#f6faf8; border:1px dashed var(--line); font-size:12px; line-height:1.55; color:var(--ink-2); overflow-wrap:anywhere; }
+  .note-prev b { color:var(--muted); font-weight:700; }
+  .note textarea { width:100%; height:56px; resize:vertical; border:1px solid var(--line-strong); border-radius:11px; padding:8px 10px; font:inherit; font-size:12.5px; color:var(--ink); display:block; }
+  .note textarea::placeholder { color:#9aada7; }
+  .dw-foot { display:flex; gap:7px; padding:11px 16px 13px; border-top:1px solid var(--line-soft); background:#fbfcfb; flex:none; }
+  .dw-foot .btn { flex:1; height:38px; border-radius:11px; font-size:13px; padding:0 6px; }
+
+  /* ---------- 学科与上架 ---------- */
+  .subj-head { padding:13px 18px; }
+  #subjQ { height:36px; border:1px solid var(--line-strong); border-radius:10px; padding:0 12px; font-size:13px; width:220px; max-width:100%; background:#fff; }
+
+  /* ---------- 操作日志 ---------- */
+  .log-panel { padding:14px 16px 4px; }
+  .log-head { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
+  .fchips { display:flex; gap:6px; flex-wrap:wrap; }
+  .fchip { height:30px; padding:0 12px; border-radius:999px; border:1px solid var(--line-strong); background:#fff; font-size:12.5px; font-weight:700; color:var(--ink-2); white-space:nowrap; }
+  .fchip:hover { background:#f5f9f7; }
+  .fchip.on { background:var(--green-700); border-color:var(--green-700); color:#fff; }
+  #logsBody .tbl-wrap { margin:0 -16px; }
+  #logsBody .ptable th:first-child, #logsBody .ptable td:first-child { padding-left:16px; }
+  #logsBody .ptable th:last-child, #logsBody .ptable td:last-child { padding-right:16px; }
+  #logsBody .ptable td { white-space:nowrap; }
+  #logsBody .ptable td.wrap { white-space:normal; overflow-wrap:anywhere; min-width:200px; }
+  #logsBody .ptable td.mid { color:var(--ink-2); font-variant-numeric:tabular-nums; }
+  #logsBody .state-box { padding:34px 16px 40px; }
+  .mono { font-family:Consolas,"SFMono-Regular",Menlo,monospace; font-size:12.5px; }
+
+  /* ---------- 登录 / 创建管理员 / 设置弹窗（沿用原有逻辑） ---------- */
+  .login { min-height:100vh; display:grid; place-items:center; padding:20px; }
+  .login-card { width:100%; max-width:420px; background:#fff; border:1px solid var(--line); border-radius:20px; padding:26px 24px; box-shadow:0 24px 60px -30px rgba(18,51,44,.4); }
+  .login-brand { display:flex; align-items:center; gap:9px; font-size:19px; font-weight:800; }
+  .login-brand .mark { width:30px; height:30px; }
+  .login-brand .mark::after { top:-4px; right:2px; width:13px; height:8px; }
+  .login-brand .sub { font-size:13px; font-weight:600; color:var(--muted); }
+  .login-brand .badge { font-size:12px; font-weight:700; color:#9a5a08; background:var(--orange-100); padding:2px 9px; border-radius:999px; margin-left:2px; }
+  .login-card h1 { font-size:18px; font-weight:800; margin-top:14px; }
+  .login-card .lead { margin-top:6px; font-size:13px; color:var(--muted); line-height:1.7; }
+  .login-card input { width:100%; min-height:44px; margin-top:10px; border:1px solid var(--line-strong); border-radius:12px; padding:0 12px; font-size:15px; background:#fff; }
+  .login-card input:focus { border-color:var(--green-700); outline:none; box-shadow:0 0 0 3px rgba(0,121,95,.14); }
+  .login-card .btn { width:100%; min-height:44px; margin-top:12px; font-size:15px; }
+  .login-card .btn:disabled { opacity:.55; cursor:not-allowed; }
+  .login-err { margin-top:8px; font-size:13px; font-weight:600; color:#a33a22; min-height:20px; line-height:1.55; }
+  .login-err:empty { min-height:0; margin-top:0; }
+  .modal { position:fixed; inset:0; z-index:80; display:grid; place-items:center; padding:16px; background:rgba(18,51,44,.45); overflow:auto; }
+  .modal-card { width:100%; max-width:440px; max-height:92vh; overflow:auto; background:#fff; border-radius:20px; padding:22px 22px 20px; box-shadow:0 30px 70px -30px rgba(18,51,44,.55); }
+  .modal-head { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  .modal-head h2 { font-size:18px; font-weight:800; }
+  .modal-sub { margin-top:6px; font-size:13px; color:var(--muted); overflow-wrap:anywhere; }
+  .modal-sub b { color:var(--ink); }
+  .modal-card form { margin-top:16px; padding-top:14px; border-top:1px dashed var(--line); }
+  .modal-card h3 { font-size:15px; font-weight:800; }
+  .modal-card .tip { margin-top:4px; font-size:12.5px; color:var(--muted); line-height:1.65; }
+  .modal-card input { width:100%; min-height:42px; margin-top:10px; border:1px solid var(--line-strong); border-radius:11px; padding:0 12px; font-size:14.5px; background:#fff; }
+  .modal-card input:focus { border-color:var(--green-700); outline:none; box-shadow:0 0 0 3px rgba(0,121,95,.14); }
+  .modal-card .btn.primary { width:100%; min-height:42px; margin-top:10px; font-size:14.5px; }
+  .modal-card .btn.primary:disabled { opacity:.55; cursor:not-allowed; }
+  .form-err { margin-top:8px; font-size:13px; font-weight:600; color:#a33a22; line-height:1.55; }
+  .form-err:empty, .form-ok:empty { display:none; }
+  .form-ok { margin-top:8px; font-size:13px; font-weight:600; color:var(--green-700); line-height:1.55; }
+  .toast { position:fixed; left:50%; bottom:26px; transform:translateX(-50%); background:rgba(18,51,44,.92); color:#fff; font-size:13.5px; padding:9px 16px; border-radius:999px; z-index:90; max-width:88vw; text-align:center; box-shadow:0 14px 30px -14px rgba(0,0,0,.5); }
+
+  /* ---------- 响应式 ---------- */
+  @media (max-width:1180px) {
+    .cols { grid-template-columns:1fr 300px; }
+    .grid { grid-template-columns:minmax(0,1fr) 400px; }
+  }
+  @media (max-width:1080px) {
+    .app { flex-direction:column; }
+    .side { position:sticky; top:0; height:auto; width:100%; flex-direction:row; align-items:center; flex-wrap:wrap; gap:6px 10px; padding:8px 14px; }
+    .brand { border-bottom:0; padding:0 6px 0 2px; gap:8px; flex:none; }
+    .brand .mark { width:28px; height:28px; }
+    .brand .mark::after { top:-3px; right:2px; width:12px; height:7px; }
+    .brand b { font-size:15px; }
+    .brand small { display:none; }
+    .nav { margin-top:0; flex-direction:row; flex:1 1 240px; min-width:0; overflow-x:auto; gap:2px; order:3; padding-bottom:2px; }
+    .nav a { height:36px; padding:0 10px; font-size:13px; flex:none; gap:7px; }
+    .nav a.on::before { display:none; }
+    .side-foot { margin-top:0; margin-left:auto; border-top:0; padding-top:0; flex:none; }
+    .me { width:auto; padding:4px 6px; }
+    .me-text small { display:none; }
+    .me-menu { bottom:auto; top:calc(100% + 8px); left:auto; right:0; min-width:150px; }
+    .topbar { position:static; padding:0 16px; }
+    .content { padding:16px 16px 32px; }
+    .grid { grid-template-columns:minmax(0,1fr); }
+    .cols { grid-template-columns:1fr; }
+  }
+  @media (max-width:900px) {
+    .kpis { grid-template-columns:repeat(2,1fr); }
+    .drawer { position:fixed; inset:0; top:0; z-index:70; max-height:none; border-radius:0; border:0; display:none; }
+    .drawer.open { display:flex; }
+    .dw-body { padding:14px 18px 8px; }
+    .dw-foot { padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px)); }
+    .tb-hint { margin-left:0; }
+  }
+  @media (max-width:640px) {
+    .content { padding:12px 10px 28px; }
+    .topbar { padding:0 12px; }
+    .crumb { font-size:12px; }
+    .pagehead h1 { font-size:19px; }
+    .kpis { gap:9px; }
+    .kpi { padding:11px 12px; }
+    .kpi b { font-size:24px; }
+    .opts { grid-template-columns:1fr; }
+    .status-tabs .st { padding:0 9px; font-size:12.5px; }
+    .toolbar { padding:10px; }
+    .tb-row { gap:6px; }
+    .todo .go { flex-direction:column; }
+    .brand .sub { display:none; }
+  }
+</style>
+</head>
+<body>
+<div id="login" class="login" hidden>
+  <div class="login-card">
+    <div class="login-brand"><span class="mark" aria-hidden="true"></span>小橘练习 <span class="sub">· 管理后台</span> <span class="badge">测试版</span></div>
+
+    <!-- 首次部署、还没有管理员账号时显示：创建管理员 -->
+    <div id="setupBox" hidden>
+      <h1>创建管理员账号</h1>
+      <p class="lead">当前系统还没有管理员。请设置管理员用户名和密码（可选填手机号），创建第一个管理员账号（只能创建一次）；创建后自动登录。之后管理员用「用户名或手机号 + 密码」登录，账号设置里可以改用户名和密码。</p>
+      <form id="setupForm" novalidate>
+        <input id="setupUsername" type="text" maxlength="16" autocomplete="username" placeholder="管理员用户名（2–16 位中文、字母、数字或下划线）" aria-label="管理员用户名" />
+        <input id="setupPwd" type="password" autocomplete="new-password" placeholder="设置密码（8–64 位，含字母和数字）" aria-label="设置密码" />
+        <input id="setupPwd2" type="password" autocomplete="new-password" placeholder="再次输入密码" aria-label="确认密码" />
+        <input id="setupPhone" type="tel" inputmode="numeric" maxlength="11" autocomplete="tel" placeholder="手机号（可选，用于手机号 + 密码登录）" aria-label="手机号（可选）" />
+        <div class="login-err" id="setupErr" role="alert"></div>
+        <button class="btn primary" id="setupSubmit" type="submit">创建管理员账号</button>
+      </form>
+      <p class="lead" style="margin-top:12px">用户名不能是纯数字，也不能与他人重复；手机号可以不填。密码在服务端加盐哈希后保存，不存明文。</p>
+    </div>
+
+    <!-- 已有管理员时显示：登录 -->
+    <div id="loginBox" hidden>
+      <h1>管理员登录</h1>
+      <p class="lead">使用「用户名或手机号 + 密码」登录管理员账号。登录状态只保存在本标签页，关闭标签页后需重新登录。</p>
+
+      <form id="pwdForm" novalidate>
+        <input id="loginId" type="text" autocomplete="username" placeholder="用户名或手机号" aria-label="用户名或手机号" />
+        <input id="loginPwd" type="password" autocomplete="current-password" placeholder="登录密码" aria-label="密码" />
+        <div class="login-err" id="loginErr" role="alert"></div>
+        <button class="btn primary" id="pwdSubmit" type="submit">登录</button>
+      </form>
+
+      <p class="lead" style="margin-top:12px">学生请到 <a href="/" style="color:var(--green-700);font-weight:600">用户端</a> 使用微信登录。管理员账号与学生账号互不通用。</p>
+    </div>
+  </div>
+</div>
+
+<div id="app" class="app" hidden>
+  <aside class="side">
+    <div class="brand">
+      <span class="mark" aria-hidden="true"></span>
+      <div><b>小橘练习</b><small>管理后台 · 测试版</small></div>
+    </div>
+    <nav class="nav" id="nav" aria-label="后台导航">
+      <a href="#/overview" data-nav="overview"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>概览</a>
+      <a href="#/review" data-nav="review"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5h9a3 3 0 0 1 3 3V21H8a3 3 0 0 1-3-3z"/><path d="m8.5 11 2 2 4-4"/></svg>题目审核<span class="num" id="navPending" hidden>0</span></a>
+      <a href="#/subjects" data-nav="subjects"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5C4 4.7 4.7 4 5.5 4H19v16H5.5C4.7 20 4 19.3 4 18.5z"/><path d="M4 9h15M4 14h15"/></svg>学科与上架<span class="dim" id="navSubjects">—</span></a>
+      <a href="#/logs" data-nav="logs"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg>操作日志<span class="dim" id="navLogs">—</span></a>
+    </nav>
+    <div class="side-foot">
+      <div class="me-menu" id="meMenu" hidden>
+        <button type="button" id="meSettingsBtn" data-act="settings"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.9 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.9l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.9-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.9l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>账号设置</button>
+        <button type="button" id="logoutBtn" class="danger"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H6.5A1.5 1.5 0 0 0 5 5.5v13A1.5 1.5 0 0 0 6.5 20H10"/><path d="M15 8l4 4-4 4M19 12H9"/></svg>退出登录</button>
+      </div>
+      <button type="button" class="me" id="meBtn" aria-haspopup="true" aria-expanded="false" aria-controls="meMenu" title="账号菜单">
+        <span class="avatar" id="adminAvatar" aria-hidden="true">管</span>
+        <span class="me-text"><b id="adminName"></b><small>管理员</small></span>
+        <svg class="me-chev" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.7)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="crumb">管理后台 <span>/</span> <b id="crumbNow">概览</b></div>
+      <div class="top-actions">
+        <a class="btn soft" href="/" target="_blank" rel="noopener">查看学生端 <span aria-hidden="true">↗</span></a>
+        <button class="btn" id="settingsBtn" type="button">账号设置</button>
+      </div>
+    </header>
+
+    <main class="content">
+      <!-- ============ 视图一：概览 ============ -->
+      <section class="view" id="view-overview" hidden aria-label="概览">
+        <div class="pagehead">
+          <div>
+            <h1>概览</h1>
+            <p id="ovSub">题库审核与上架进度一目了然</p>
+          </div>
+          <span class="tag todo" id="ovWho" style="height:26px;padding:0 11px">当前账号：—</span>
+        </div>
+        <div class="err-bar" id="ovErr" hidden></div>
+        <div class="kpis" id="kpis"></div>
+        <div class="cols">
+          <section class="panel" style="overflow:hidden">
+            <div class="panel-head">
+              <div>
+                <h2>各年级学科上架进度</h2>
+                <p>批量操作前请先确认已抽查题目；按学科整组通过并上架</p>
+              </div>
+              <div class="tabs" id="dashGradeTabs" role="tablist" aria-label="年级筛选"></div>
+            </div>
+            <div class="tbl-wrap"><table class="ptable" id="dashTable"></table></div>
+            <button class="foot-link" type="button" data-act="go" data-view="subjects"><span>查看全部学科</span><span aria-hidden="true">→</span></button>
+          </section>
+          <div class="sidecol">
+            <section class="panel todo" id="todoCard" aria-label="审核待办"></section>
+            <section class="panel feed" aria-label="最近操作">
+              <h2>最近操作</h2>
+              <div id="feedList"></div>
+              <button class="foot-link" type="button" data-act="go" data-view="logs"><span>查看全部日志</span><span aria-hidden="true">→</span></button>
+            </section>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 视图二：题目审核 ============ -->
+      <section class="view" id="view-review" hidden aria-label="题目审核">
+        <div class="pagehead">
+          <div>
+            <h1>题目审核</h1>
+            <p>逐题查看题干、选项、答案与解析，再决定通过、驳回或上架；点击题目在右侧查看详情</p>
+          </div>
+        </div>
+        <div class="panel toolbar">
+          <div class="tb-row">
+            <div class="status-tabs" id="statusTabs" role="tablist" aria-label="审核状态"></div>
+            <select class="sel" id="fGrade" aria-label="年级筛选">
+              <option value="">全部年级</option><option value="7">七年级</option><option value="8">八年级</option><option value="9">九年级</option>
+            </select>
+            <select class="sel" id="fSubject" aria-label="学科筛选"><option value="">全部学科</option></select>
+            <input id="fQ" type="search" placeholder="搜索题目 ID / 题干 / 知识点" aria-label="搜索题目" />
+            <button class="btn primary" id="searchBtn" type="button" data-act="search">查询</button>
+            <button class="btn" id="clearBtn" type="button" data-act="reset-filter">重置</button>
+          </div>
+          <div class="tb-row">
+            <span class="batch-lab"><i aria-hidden="true"></i>批量操作</span>
+            <select class="sel" id="bGrade" aria-label="批量操作年级">
+              <option value="">全部年级</option><option value="7">七年级</option><option value="8">八年级</option><option value="9">九年级</option>
+            </select>
+            <select class="sel" id="bSubject" aria-label="批量操作学科"><option value="">全部学科</option></select>
+            <button class="btn primary" type="button" data-batch="approve_publish" title="仅影响未驳回的题">通过并上架</button>
+            <button class="btn" type="button" data-batch="approve">仅通过</button>
+            <button class="btn" type="button" data-batch="unpublish">下架</button>
+            <button class="btn" type="button" data-batch="reset">重置审核</button>
+            <button class="btn danger" type="button" data-batch="reject">批量驳回</button>
+            <span class="tb-hint">批量操作按所选年级/学科整组生效，请先抽查</span>
+          </div>
+        </div>
+
+        <div class="grid" id="reviewGrid">
+          <section class="panel list" aria-label="题目列表">
+            <div class="list-head"><b>题目列表</b><span id="listCount"></span></div>
+            <div id="list" aria-live="polite"></div>
+            <div class="pager" id="pager"></div>
+          </section>
+
+          <aside class="panel drawer" id="drawer" aria-label="题目详情">
+            <div class="dw-head">
+              <b>题目详情</b>
+              <button class="dw-close" id="dwClose" type="button" aria-label="关闭详情" data-act="drawer-close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+            </div>
+            <div class="dw-body" id="dwBody" style="display:none"></div>
+            <div class="dw-foot" id="dwFoot" style="display:none"></div>
+            <div class="dw-empty" id="dwEmpty">
+              <span class="ico" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5h9a3 3 0 0 1 3 3V21H8a3 3 0 0 1-3-3z"/><path d="M9 10h5M9 13.5h5"/><path d="M17 7.5h2a2 2 0 0 1 2 2V21"/></svg></span>
+              <b>点击左侧题目查看详情</b>
+              <p>这里会显示完整题干、选项、正确答案、解析与学习提示，并可以直接通过、驳回、上架或下架。</p>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ============ 视图三：学科与上架 ============ -->
+      <section class="view" id="view-subjects" hidden aria-label="学科与上架">
+        <div class="pagehead">
+          <div>
+            <h1>学科与上架</h1>
+            <p>按年级、学科查看审核与上架进度，整组通过并上架或下架；操作前请先抽查题目</p>
+          </div>
+          <span class="page-count" id="subjCount"></span>
+        </div>
+        <div class="panel" style="overflow:hidden">
+          <div class="panel-head subj-head">
+            <div class="tabs" id="subjTabs" role="tablist" aria-label="年级筛选"></div>
+            <input id="subjQ" type="search" placeholder="搜索学科，如：数学" aria-label="搜索学科" />
+          </div>
+          <div class="tbl-wrap"><table class="ptable" id="subjTable"></table></div>
+        </div>
+      </section>
+
+      <!-- ============ 视图四：操作日志 ============ -->
+      <section class="view" id="view-logs" hidden aria-label="操作日志">
+        <div class="pagehead">
+          <div>
+            <h1>操作日志</h1>
+            <p>最近的审核、上架与批量操作记录（最多显示最近 100 条，时间已换算为本地时间）</p>
+          </div>
+          <button class="btn" id="logsRefresh" type="button" data-act="retry-logs">刷新</button>
+        </div>
+        <div class="panel log-panel">
+          <div class="log-head">
+            <div class="fchips" id="logChips" role="group" aria-label="动作筛选"></div>
+          </div>
+          <div id="logsBody"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<div id="settingsModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+  <div class="modal-card">
+    <div class="modal-head"><h2 id="settingsTitle">账号设置</h2><button class="btn sm" id="settingsClose" type="button">关闭</button></div>
+    <p class="modal-sub">当前管理员：<b id="setCurrentName"></b> · 手机号 <span id="setCurrentPhone"></span></p>
+    <form id="nameForm" novalidate>
+      <h3>修改用户名</h3>
+      <p class="tip">用户名也是登录账号：2–16 位中文、字母、数字或下划线，不能是纯数字，且不能与他人重复。</p>
+      <input id="setUsername" type="text" maxlength="16" autocomplete="off" placeholder="输入新用户名" aria-label="新用户名" />
+      <div class="form-err" id="nameErr" role="alert"></div>
+      <div class="form-ok" id="nameOk" role="status"></div>
+      <button class="btn primary" id="nameSubmit" type="submit">保存用户名</button>
+    </form>
+    <form id="pwdForm2" novalidate>
+      <h3>修改密码</h3>
+      <p class="tip">修改密码需要输入原密码；保存后，其他设备上的登录会被注销，当前标签页保持登录。</p>
+      <input id="setOldPwd" type="password" autocomplete="current-password" placeholder="原密码" aria-label="原密码" />
+      <input id="setNewPwd" type="password" autocomplete="new-password" placeholder="新密码（8–64 位，含字母和数字）" aria-label="新密码" />
+      <input id="setNewPwd2" type="password" autocomplete="new-password" placeholder="再次输入新密码" aria-label="确认新密码" />
+      <div class="form-err" id="setPwdErr" role="alert"></div>
+      <div class="form-ok" id="setPwdOk" role="status"></div>
+      <button class="btn primary" id="setPwdSubmit" type="submit">修改密码</button>
+    </form>
+  </div>
+</div>
+<div id="toast" class="toast" hidden role="status"></div>
+
+<script>
+(function () {
+  'use strict'
+  var TOKEN_KEY = 'xiaoju_admin_token'
+  var VIEWS = { overview: '概览', review: '题目审核', subjects: '学科与上架', logs: '操作日志' }
+  var GRADE = { 7: '七年级', 8: '八年级', 9: '九年级' }
+  var STATUS = { pending: '待审核', approved: '已通过', rejected: '已驳回' }
+  var ACTION_LABEL = { approve_publish: '通过并上架', approve: '仅通过', unpublish: '下架', reset: '重置审核', reject: '驳回' }
+  var LOG_LABEL = {
+    review_approve: '审核通过', review_reject: '驳回', review_reset: '重置审核', publish: '上架', unpublish: '下架',
+    batch_approve_publish: '批量通过并上架', batch_approve: '批量通过', batch_unpublish: '批量下架', batch_reset: '批量重置审核', batch_reject: '批量驳回',
+    auto_reset_on_change: '内容变更退回待审核'
+  }
+  var LOG_FILTERS = [['all', '全部'], ['publish', '上架'], ['unpublish', '下架'], ['approve', '审核通过'], ['reject', '驳回'], ['batch', '批量操作'], ['other', '其他']]
+  var PHONE_RE = /^1[3-9]\d{9}$/
+  var toastTimer
+
+  var state = {
+    token: sessionStorage.getItem(TOKEN_KEY) || '', user: null, needSetup: false,
+    view: '', summary: null, summaryErr: '', dashGrade: 'all',
+    filter: { status: '', grade: '', subject: '', q: '' },
+    page: 1, pageSize: 20, total: 0, list: [], listSeq: 0, listLoading: false, listErr: '',
+    selectedId: null, selected: null, busy: false,
+    subjGrade: 'all', subjQ: '',
+    logs: [], logsErr: '', logsLoading: false, logFilter: 'all'
+  }
+  var $ = function (id) { return document.getElementById(id) }
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] }) }
+  function toast(text) { var t = $('toast'); t.textContent = text; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true }, 2200) }
+
+  // ------------------------------------------------------------ 网络请求（统一 Bearer）
+
+  function buildInit(options) {
+    options = options || {}
+    var headers = {}
+    if (state.token) headers.Authorization = 'Bearer ' + state.token
+    var init = { method: options.method || 'GET', headers: headers }
+    if (options.body !== undefined && options.body !== null) {
+      headers['Content-Type'] = 'application/json'
+      init.body = JSON.stringify(options.body)
+    }
+    return init
+  }
+
+  function detailOf(data, fallback) {
+    var d = data && data.detail
+    if (Array.isArray(d)) return '请求参数有误'
+    return typeof d === 'string' && d ? d : fallback
+  }
+
+  async function authJson(method, path, body) {
+    var res
+    try { res = await fetch('/api' + path, buildInit({ method: method, body: body })) }
+    catch (e) { var ne = new Error('网络连接失败，请确认后端已启动'); ne.status = 0; throw ne }
+    var data = null
+    try { data = await res.json() } catch (e) { data = null }
+    if (!res.ok) { var er = new Error(detailOf(data, '请求失败（' + res.status + '）')); er.status = res.status; throw er }
+    return data
+  }
+
+  // 调用 /api/admin/*：任何 401 都说明会话已过期或被注销，直接回到登录页
+  async function api(path, options) {
+    options = options || {}
+    var res
+    try { res = await fetch('/api/admin' + path, buildInit(options)) }
+    catch (e) { throw new Error('网络连接失败，请确认后端已启动') }
+    var data = null
+    try { data = await res.json() } catch (e) { data = null }
+    if (res.status === 401) { forceLogout('登录已过期，请重新登录'); var e401 = new Error('登录已过期，请重新登录'); e401.status = 401; throw e401 }
+    if (!res.ok) throw new Error(detailOf(data, '请求失败（' + res.status + '）'))
+    return data
+  }
+
+  // ------------------------------------------------------------ 小工具
+
+  function fmtTime(iso) {
+    if (!iso) return '—'
+    var d = new Date(iso)
+    if (isNaN(d.getTime())) return String(iso).replace('T', ' ').slice(0, 16)
+    var p = function (n) { return (n < 10 ? '0' : '') + n }
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes())
+  }
+  function relTime(iso) {
+    var t = Date.parse(iso)
+    if (isNaN(t)) return ''
+    var m = Math.floor(Math.max(0, Date.now() - t) / 60000)
+    if (m < 1) return '刚刚'
+    if (m < 60) return m + ' 分钟前'
+    var h = Math.floor(m / 60)
+    if (h < 24) return h + ' 小时前'
+    var d = Math.floor(h / 24)
+    if (d < 30) return d + ' 天前'
+    return fmtTime(iso).slice(0, 10)
+  }
+  function pct(a, b) { return b > 0 ? Math.round(a / b * 100) : 0 }
+  function parseDetail(s) { if (!s) return null; try { var o = JSON.parse(s); return o && typeof o === 'object' ? o : null } catch (e) { return null } }
+  function scopeText(scope) {
+    if (!scope) return '全部题目'
+    if (scope.ids && scope.ids.length) return '指定 ' + scope.ids.length + ' 题'
+    var parts = []
+    if (scope.grade !== undefined && scope.grade !== null) parts.push(GRADE[scope.grade] || (scope.grade + ' 年级'))
+    if (scope.subject) parts.push(scope.subject)
+    if (scope.topic) parts.push(scope.topic)
+    if (!parts.length && scope.all) return '全部题目'
+    return parts.length ? parts.join(' · ') : '全部题目'
+  }
+  function logCat(action) {
+    if (action === 'publish') return 'publish'
+    if (action === 'unpublish') return 'unpublish'
+    if (action === 'review_approve' || action === 'approve') return 'approve'
+    if (action === 'review_reject' || action === 'reject') return 'reject'
+    if (String(action || '').indexOf('batch_') === 0) return 'batch'
+    return 'other'
+  }
+  function logView(l) {
+    var cat = logCat(l.action)
+    var label = LOG_LABEL[l.action] || l.action || '未知操作'
+    var tone = cat === 'reject' ? 'red' : (cat === 'batch' ? 'todo' : (cat === 'unpublish' || cat === 'other' ? 'idle' : 'ok'))
+    var detail = ''
+    if (cat === 'batch') {
+      var d = parseDetail(l.detail) || {}
+      detail = '范围：' + scopeText(d.scope) + (d.count !== undefined ? ' · 影响 ' + d.count + ' 题' : '')
+      if (l.note) detail += ' · 备注：' + l.note
+    } else {
+      detail = l.note || ''
+    }
+    return { cat: cat, label: label, tone: tone, detail: detail }
+  }
+
+  // ------------------------------------------------------------ 视图切换
+
+  function showOnly(view) {
+    $('login').hidden = view === 'app'
+    $('app').hidden = view !== 'app'
+  }
+
+  function showAuthView(view) {
+    showOnly(view)
+    $('setupBox').hidden = view !== 'setup'
+    $('loginBox').hidden = view !== 'login'
+  }
+
+  function closeMeMenu() {
+    $('meMenu').hidden = true
+    $('meBtn').setAttribute('aria-expanded', 'false')
+  }
+
+  function resetData() {
+    state.summary = null; state.summaryErr = ''; state.dashGrade = 'all'
+    state.filter = { status: '', grade: '', subject: '', q: '' }
+    state.page = 1; state.total = 0; state.list = []; state.listLoading = false; state.listErr = ''; state.selectedId = null; state.selected = null; state.busy = false
+    state.subjGrade = 'all'; state.subjQ = ''
+    state.logs = []; state.logsErr = ''; state.logsLoading = false; state.logFilter = 'all'
+    state.view = ''
+    ;['kpis', 'dashTable', 'dashGradeTabs', 'todoCard', 'feedList', 'list', 'pager', 'statusTabs', 'subjTable', 'subjTabs', 'logsBody', 'logChips'].forEach(function (id) { var el = $(id); if (el) el.innerHTML = '' })
+    $('listCount').textContent = ''; $('subjCount').textContent = ''; $('ovErr').hidden = true
+    $('navPending').hidden = true; $('navPending').textContent = '0'
+    $('navSubjects').textContent = '—'; $('navLogs').textContent = '—'
+    $('fGrade').value = ''; $('fQ').value = ''; $('bGrade').value = ''; $('subjQ').value = ''
+    $('fSubject').innerHTML = '<option value="">全部学科</option>'; $('bSubject').innerHTML = '<option value="">全部学科</option>'
+    closeDrawer()
+  }
+
+  function renderUser() {
+    var u = state.user
+    var name = u ? u.username : ''
+    $('adminName').textContent = name
+    $('adminAvatar').textContent = name ? name.trim().charAt(0).toUpperCase() : '管'
+    $('setCurrentName').textContent = name
+    $('setCurrentPhone').textContent = u && u.phone ? u.phone : '未填写'
+    $('ovWho').textContent = '当前账号：' + (name || '—')
+  }
+
+  function forceLogout(msg) {
+    closeSettings(); closeMeMenu()
+    state.token = ''; state.user = null
+    sessionStorage.removeItem(TOKEN_KEY)
+    resetData()
+    showAuthView('login')
+    $('loginErr').textContent = msg || ''
+  }
+
+  function viewFromHash() {
+    var m = /^#\/([a-z]+)/.exec(location.hash || '')
+    var v = m && m[1]
+    return VIEWS[v] ? v : 'overview'
+  }
+
+  function go(view, replace) {
+    view = VIEWS[view] ? view : 'overview'
+    var h = '#/' + view
+    if (location.hash === h) { enterView(view) }
+    else if (replace && history.replaceState) { history.replaceState(null, '', h); enterView(view) }
+    else { location.hash = h }
+  }
+
+  function enterView(view, force) {
+    view = VIEWS[view] ? view : 'overview'
+    if (!force && state.view === view) return
+    state.view = view
+    Object.keys(VIEWS).forEach(function (v) { $('view-' + v).hidden = v !== view })
+    Array.prototype.forEach.call(document.querySelectorAll('#nav a[data-nav]'), function (a) {
+      var on = a.getAttribute('data-nav') === view
+      a.classList.toggle('on', on)
+      if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current')
+    })
+    $('crumbNow').textContent = VIEWS[view]
+    window.scrollTo({ top: 0 })
+    if (view === 'overview') { if (!state.summary) loadSummary(); else renderSummaryAll(); loadLogsAll(true) }
+    else if (view === 'review') { loadList() }
+    else if (view === 'subjects') { renderSubjects() }
+    else if (view === 'logs') { loadLogsAll(true) }
+  }
+
+  // ------------------------------------------------------------ 登录 / 创建管理员 / 退出
+
+  async function fetchSummaryStrict() {
+    state.summary = await api('/summary')
+    state.summaryErr = ''
+    renderSummaryAll()
+  }
+
+  async function loadSummary(silent) {
+    try {
+      state.summary = await api('/summary'); state.summaryErr = ''
+    } catch (e) {
+      if (!state.token) return false
+      state.summaryErr = e.message || '加载失败'
+      if (!silent) toast('汇总数据加载失败：' + state.summaryErr)
+    }
+    renderSummaryAll()
+    return !state.summaryErr
+  }
+
+  async function enter(token, user) {
+    state.token = token
+    state.user = user || null
+    try {
+      if (!state.user) state.user = (await authJson('GET', '/auth/me')).user
+      if (!state.user || state.user.role !== 'admin') { var re = new Error('当前账号不是管理员账号，请使用管理员账号登录'); re.status = 403; throw re }
+      sessionStorage.setItem(TOKEN_KEY, token)
+      renderUser()
+      await fetchSummaryStrict()
+      showOnly('app')
+      go(viewFromHash(), true)
+      loadLogsAll(true)
+      window.scrollTo({ top: 0 })
+    } catch (e) {
+      if (e && e.status === 401 && state.user) return
+      state.token = ''; state.user = null
+      sessionStorage.removeItem(TOKEN_KEY)
+      resetData()
+      showAuthView('login')
+      $('loginErr').textContent = e && e.message ? e.message : '登录失败，请重试'
+    }
+  }
+
+  async function boot() {
+    try {
+      var st = await authJson('GET', '/auth/admin-setup-status')
+      state.needSetup = !!st.needsSetup
+    } catch (e) {
+      showAuthView('login')
+      $('loginErr').textContent = e.status === 0 ? e.message : '服务暂时不可用，请稍后刷新重试'
+      return
+    }
+    if (state.needSetup) {
+      if (state.token) { state.token = ''; sessionStorage.removeItem(TOKEN_KEY) }
+      showAuthView('setup')
+      return
+    }
+    if (state.token) { await enter(state.token); return }
+    showAuthView('login')
+    $('loginId').focus()
+  }
+
+  async function doLogout() {
+    closeMeMenu()
+    try { await authJson('POST', '/auth/logout') } catch (e) { /* 网络失败也清理本地会话 */ }
+    closeSettings()
+    state.token = ''; state.user = null
+    sessionStorage.removeItem(TOKEN_KEY)
+    resetData()
+    showAuthView('login')
+    $('loginPwd').value = ''
+    $('loginId').focus()
+    toast('已退出登录')
+  }
+
+  async function onSetup(e) {
+    e.preventDefault()
+    $('setupErr').textContent = ''
+    var name = $('setupUsername').value.trim(), pwd = $('setupPwd').value, pwd2 = $('setupPwd2').value, phone = $('setupPhone').value.trim()
+    if (!name) { $('setupErr').textContent = '请输入管理员用户名'; $('setupUsername').focus(); return }
+    if (!/^[\u4e00-\u9fa5A-Za-z0-9_]{2,16}$/.test(name)) { $('setupErr').textContent = '用户名需为 2–16 位中文、字母、数字或下划线'; $('setupUsername').focus(); return }
+    if (/^\d+$/.test(name)) { $('setupErr').textContent = '用户名不能是纯数字'; $('setupUsername').focus(); return }
+    if (pwd.length < 8 || pwd.length > 64) { $('setupErr').textContent = '密码长度需为 8–64 位'; return }
+    if (!/[A-Za-z]/.test(pwd) || !/\d/.test(pwd)) { $('setupErr').textContent = '密码需同时包含字母和数字'; return }
+    if (pwd !== pwd2) { $('setupErr').textContent = '两次输入的密码不一致'; return }
+    if (phone && !PHONE_RE.test(phone)) { $('setupErr').textContent = '手机号格式不正确（11 位，可留空）'; $('setupPhone').focus(); return }
+    var btn = $('setupSubmit'); btn.disabled = true; btn.textContent = '创建中…'
+    try {
+      var r = await authJson('POST', '/auth/admin/setup', { username: name, password: pwd, phone: phone || null })
+      await enter(r.token, r.user)
+      toast('管理员账号已创建，用户名：' + (r.user ? r.user.username : ''))
+    } catch (err) {
+      $('setupErr').textContent = err.message || '创建失败，请重试'
+    } finally { btn.disabled = false; btn.textContent = '创建管理员账号' }
+  }
+
+  async function onPwdLogin(e) {
+    e.preventDefault()
+    $('loginErr').textContent = ''
+    var id = $('loginId').value.trim(), pwd = $('loginPwd').value
+    if (!id) { $('loginErr').textContent = '请输入用户名或手机号'; $('loginId').focus(); return }
+    if (!pwd) { $('loginErr').textContent = '请输入密码'; $('loginPwd').focus(); return }
+    var btn = $('pwdSubmit'); btn.disabled = true; btn.textContent = '登录中…'
+    try {
+      var r = await authJson('POST', '/auth/admin/login', { identifier: id, password: pwd })
+      $('loginPwd').value = ''
+      await enter(r.token, r.user)
+    } catch (err) {
+      $('loginErr').textContent = err.message || '登录失败，请重试'
+    } finally { btn.disabled = false; btn.textContent = '登录' }
+  }
+
+  // ------------------------------------------------------------ 账号设置（修改用户名 / 密码）
+
+  function openSettings() {
+    if (!state.user) return
+    closeMeMenu()
+    renderUser()
+    ;['nameErr', 'nameOk', 'setPwdErr', 'setPwdOk'].forEach(function (id) { $(id).textContent = '' })
+    ;['setUsername', 'setOldPwd', 'setNewPwd', 'setNewPwd2'].forEach(function (id) { $(id).value = '' })
+    $('settingsModal').hidden = false
+    $('setUsername').focus()
+  }
+
+  function closeSettings() {
+    var m = $('settingsModal')
+    if (m) m.hidden = true
+  }
+
+  async function onNameSave(e) {
+    e.preventDefault()
+    $('nameErr').textContent = ''; $('nameOk').textContent = ''
+    var name = $('setUsername').value.trim()
+    if (!name) { $('nameErr').textContent = '请输入新用户名'; $('setUsername').focus(); return }
+    if (state.user && name === state.user.username) { $('nameErr').textContent = '新用户名与当前用户名相同'; return }
+    var btn = $('nameSubmit'); btn.disabled = true; btn.textContent = '保存中…'
+    try {
+      var r = await authJson('PUT', '/me/username', { username: name })
+      state.user = r.user
+      renderUser()
+      $('setUsername').value = ''
+      $('nameOk').textContent = '用户名已修改为「' + r.user.username + '」，之后可用新用户名登录。'
+      toast('用户名已修改')
+      loadLogsAll(true)
+    } catch (err) {
+      $('nameErr').textContent = err.message || '修改失败，请重试'
+    } finally { btn.disabled = false; btn.textContent = '保存用户名' }
+  }
+
+  async function onPwdSave(e) {
+    e.preventDefault()
+    $('setPwdErr').textContent = ''; $('setPwdOk').textContent = ''
+    var oldP = $('setOldPwd').value, np = $('setNewPwd').value, np2 = $('setNewPwd2').value
+    if (!oldP) { $('setPwdErr').textContent = '请输入原密码'; $('setOldPwd').focus(); return }
+    if (np.length < 8 || np.length > 64) { $('setPwdErr').textContent = '密码长度需为 8–64 位'; return }
+    if (!/[A-Za-z]/.test(np) || !/\d/.test(np)) { $('setPwdErr').textContent = '密码需同时包含字母和数字'; return }
+    if (np !== np2) { $('setPwdErr').textContent = '两次输入的新密码不一致'; return }
+    if (np === oldP) { $('setPwdErr').textContent = '新密码不能与原密码相同'; return }
+    var btn = $('setPwdSubmit'); btn.disabled = true; btn.textContent = '保存中…'
+    try {
+      var r = await authJson('PUT', '/me/password', { oldPassword: oldP, newPassword: np })
+      state.user = r.user
+      renderUser()
+      ;['setOldPwd', 'setNewPwd', 'setNewPwd2'].forEach(function (id) { $(id).value = '' })
+      $('setPwdOk').textContent = '密码已修改，下次登录请使用新密码；其他设备上的登录已注销。'
+      toast('密码已修改')
+    } catch (err) {
+      $('setPwdErr').textContent = err.message || '保存失败，请重试'
+    } finally { btn.disabled = false; btn.textContent = '修改密码' }
+  }
+
+  // ------------------------------------------------------------ 概览
+
+  function metrics(g) {
+    return { total: g.total, pending: g.pending, rejected: g.rejected, published: g.published, approvedOff: Math.max(0, g.total - g.published - g.pending - g.rejected) }
+  }
+  function statusOf(m) {
+    if (m.total > 0 && m.published === m.total) return { cls: 'ok', text: '已全部上架' }
+    if (m.pending > 0) return { cls: 'todo', text: '待审核' }
+    if (m.approvedOff > 0) return { cls: 'todo', text: '待上架' }
+    if (m.published > 0) return { cls: 'ok', text: '已部分上架' }
+    if (m.rejected > 0) return { cls: 'red', text: '已驳回' }
+    return { cls: 'idle', text: '未开始' }
+  }
+  function gradeOf(g) { return GRADE[g] || '全部年级' }
+
+  function renderNavCounts() {
+    var t = state.summary ? state.summary.totals : null
+    $('navPending').hidden = !t || !t.pending
+    $('navPending').textContent = t ? String(t.pending) : '0'
+    $('navSubjects').textContent = state.summary ? String(state.summary.groups.length) : '—'
+    $('navLogs').textContent = state.logs.length ? String(state.logs.length) : '—'
+  }
+
+  function renderKpis() {
+    var box = $('kpis'), err = $('ovErr')
+    if (!state.summary) {
+      if (state.summaryErr) {
+        err.hidden = false
+        err.innerHTML = '<span>概览数据加载失败：' + esc(state.summaryErr) + '</span><button class="btn sm" type="button" data-act="retry-summary">重试</button>'
+        box.innerHTML = '<div class="panel state-box" style="grid-column:1/-1"><b>暂时拿不到题库数据</b><p>' + esc(state.summaryErr) + '</p><button class="btn primary sm" type="button" data-act="retry-summary">重试</button></div>'
+      } else {
+        err.hidden = true
+        box.innerHTML = '<div class="panel state-box" style="grid-column:1/-1"><span class="spinner"></span><p>正在加载概览数据…</p></div>'
+      }
+      return
+    }
+    err.hidden = true
+    var t = state.summary.totals, groups = state.summary.groups
+    var gradeCount = {}, subjSet = {}
+    groups.forEach(function (g) { gradeCount[g.grade] = 1; subjSet[g.subject] = 1 })
+    var approvedOffAll = Math.max(0, t.approved - t.published)
+    var ico = function (d) { return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>' }
+    var card = function (k, label, icoCls, svg, num, sub, cls) {
+      return '<button type="button" class="kpi ' + (cls || '') + '" data-act="go-kpi" data-kpi="' + k + '">' +
+        '<span class="kpi-top"><span>' + label + '</span><span class="kpi-ico ' + icoCls + '">' + svg + '</span></span>' +
+        '<b>' + num + '</b><small>' + sub + '</small></button>'
+    }
+    var pctPub = pct(t.published, t.total)
+    box.innerHTML =
+      card('total', '题库总数', 'blue', ico('<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h8M8 17h5"/>'), t.total,
+        '覆盖 <em>' + Object.keys(gradeCount).length + '</em> 个年级 · <em>' + Object.keys(subjSet).length + '</em> 个学科') +
+      card('pending', '待审核', 'orange', ico('<path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="8.5"/>'), t.pending,
+        t.pending > 0 ? '<em>去审核 →</em>' + (approvedOffAll > 0 ? ' · 其中 ' + approvedOffAll + ' 题已通过待上架' : '') : (approvedOffAll > 0 ? '其中 ' + approvedOffAll + ' 题已通过待上架' : '暂无待审核题目'), 'warn') +
+      card('published', '已上架', 'green', ico('<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>'), t.published,
+        '占题库 <em>' + pctPub + '%</em>', 'ok') +
+      card('rejected', '已驳回', 'red', ico('<circle cx="12" cy="12" r="8.5"/><path d="m9 9 6 6M15 9l-6 6"/>'), t.rejected,
+        t.rejected > 0 ? '待重新核对或批量重置' : '暂无被驳回的题目', 'bad')
+  }
+
+  function groupRow(g) {
+    var m = metrics(g), st = statusOf(m)
+    var canPub = m.pending + m.approvedOff > 0
+    var pubText = m.published > 0 ? '已上架' : '无需上架'
+    return '<tr>' +
+      '<td><b>' + GRADE[g.grade] + ' · ' + esc(g.subject) + '</b><span class="sub">' + m.pending + ' 题待审核 / ' + m.approvedOff + ' 题已通过</span></td>' +
+      '<td class="num">' + m.total + '</td>' +
+      '<td><div class="prog"><span class="bar"><i style="width:' + pct(m.published, m.total) + '%"></i></span><span>' + m.published + ' / ' + m.total + '</span></div></td>' +
+      '<td><span class="tag ' + st.cls + '">' + st.text + '</span></td>' +
+      '<td><div class="row-acts">' +
+        (canPub
+          ? '<button class="btn primary sm" type="button" data-act="group-batch" data-batch="approve_publish" data-grade="' + g.grade + '" data-subject="' + esc(g.subject) + '">通过并上架</button>'
+          : '<button class="btn sm" type="button" disabled>' + pubText + '</button>') +
+        '<button class="btn danger sm" type="button" data-act="group-batch" data-batch="unpublish" data-grade="' + g.grade + '" data-subject="' + esc(g.subject) + '"' + (m.published > 0 ? '' : ' disabled') + '>下架</button>' +
+      '</div></td></tr>'
+  }
+
+  function renderDashTabs() {
+    var box = $('dashGradeTabs')
+    if (!box) return
+    var cur = state.dashGrade
+    box.innerHTML = [['all', '全部'], ['7', '七'], ['8', '八'], ['9', '九']].map(function (t) {
+      var on = String(cur) === t[0]
+      return '<button type="button" role="tab" aria-selected="' + (on ? 'true' : 'false') + '" class="' + (on ? 'on' : '') + '" data-act="dash-grade" data-grade="' + t[0] + '">' + t[1] + '</button>'
+    }).join('')
+  }
+
+  function renderDash() {
+    renderDashTabs()
+    var tbl = $('dashTable')
+    if (!state.summary) { tbl.innerHTML = '<tbody><tr><td><div class="empty-inline">' + (state.summaryErr ? '概览数据加载失败，请点击上方「重试」' : '正在加载…') + '</div></td></tr></tbody>'; return }
+    var all = state.summary.groups
+    var rows = all.filter(function (g) { return state.dashGrade === 'all' || String(g.grade) === String(state.dashGrade) })
+    var shown = rows.slice(0, 8)
+    var link = document.querySelector('#view-overview .foot-link[data-view="subjects"] span')
+    if (link) link.textContent = '查看全部 ' + all.length + ' 个学科'
+    tbl.innerHTML = '<thead><tr><th>年级 · 学科</th><th>题数</th><th>上架进度</th><th>状态</th><th>快捷操作</th></tr></thead><tbody>' +
+      (shown.length ? shown.map(groupRow).join('') : '<tr><td colspan="5"><div class="empty-inline">该年级暂无题目</div></td></tr>') + '</tbody>'
+  }
+
+  function renderTodo() {
+    var box = $('todoCard')
+    if (!state.summary) {
+      box.innerHTML = '<h2>审核待办</h2>' + (state.summaryErr
+        ? '<div class="state-box"><b>加载失败</b><p>' + esc(state.summaryErr) + '</p><button class="btn primary sm" type="button" data-act="retry-summary">重试</button></div>'
+        : '<div class="state-box"><span class="spinner"></span><p>正在加载…</p></div>')
+      return
+    }
+    var t = state.summary.totals
+    var off = Math.max(0, t.approved - t.published)
+    var top = state.summary.groups.filter(function (g) { return g.pending > 0 }).sort(function (a, b) { return b.pending - a.pending }).slice(0, 3)
+    var html = '<h2>审核待办</h2><div class="big"><b>' + t.pending + '</b><span>题待审核' + (off > 0 ? ' · 另有 ' + off + ' 题已通过待上架' : '') + '</span></div>' +
+      '<div class="go"><button class="btn primary" type="button" data-act="todo-review" data-status="pending">去审核题目</button><button class="btn" type="button" data-act="go" data-view="subjects">按学科批量处理</button></div>'
+    if (top.length) {
+      html += '<div class="todo-list">' + top.map(function (g) {
+        return '<button class="todo-item" type="button" data-act="todo-review" data-status="pending" data-grade="' + g.grade + '" data-subject="' + esc(g.subject) + '"><b>' + GRADE[g.grade] + ' · ' + esc(g.subject) + '</b><span>' + g.pending + ' 题待审 →</span></button>'
+      }).join('') + '</div>'
+    } else {
+      html += '<div class="todo-empty">暂无待审核题目，题库都已处理。</div>'
+    }
+    box.innerHTML = html
+  }
+
+  function renderFeed() {
+    var box = $('feedList')
+    if (state.logsLoading && !state.logs.length) { box.innerHTML = '<div class="state-box" style="padding:18px 0"><span class="spinner"></span></div>'; return }
+    if (!state.logs.length) { box.innerHTML = '<div class="empty-inline">' + (state.logsErr ? esc(state.logsErr) : '暂无操作记录') + '</div>'; return }
+    box.innerHTML = state.logs.slice(0, 5).map(function (l) {
+      var v = logView(l)
+      var target = l.question_id ? '<b>' + esc(l.question_id) + '</b>' : '<b>' + esc(scopeText((parseDetail(l.detail) || {}).scope)) + '</b>'
+      return '<div class="feed-item"><span class="dot ' + v.tone + '" aria-hidden="true"></span><div><p><b>' + esc(v.label) + '</b> ' + target + '</p><small>' + esc(l.actor || '—') + ' · ' + esc(relTime(l.created_at)) + '</small></div></div>'
+    }).join('')
+  }
+
+  // ------------------------------------------------------------ 学科与上架
+
+  function fillSelect(select, subjects) {
+    var current = select.value
+    select.innerHTML = '<option value="">全部学科</option>' + subjects.map(function (s) { return '<option value="' + esc(s) + '">' + esc(s) + '</option>' }).join('')
+    select.value = subjects.indexOf(current) >= 0 ? current : ''
+  }
+
+  function fillSubjectSelects() {
+    if (!state.summary) return
+    var all = [], seen = {}
+    state.summary.groups.forEach(function (g) { if (!seen[g.subject]) { seen[g.subject] = 1; all.push(g.subject) } })
+    function forGrade(g) { return g ? all.filter(function (s) { return state.summary.groups.some(function (x) { return String(x.grade) === String(g) && x.subject === s }) }) : all }
+    fillSelect($('fSubject'), forGrade($('fGrade').value))
+    fillSelect($('bSubject'), forGrade($('bGrade').value))
+    // 年级变化后，如果之前选的学科在新年级下不存在，回到全部学科（筛选行 / 批量行各自独立联动）
+    var fg = $('fGrade').value, fs = $('fSubject').value
+    if (fg && fs && !state.summary.groups.some(function (x) { return String(x.grade) === String(fg) && x.subject === fs })) $('fSubject').value = ''
+    var bg = $('bGrade').value, bs = $('bSubject').value
+    if (bg && bs && !state.summary.groups.some(function (x) { return String(x.grade) === String(bg) && x.subject === bs })) $('bSubject').value = ''
+  }
+
+  function renderSubjects() {
+    var tabs = $('subjTabs')
+    if (tabs) {
+      tabs.innerHTML = [['all', '全部'], ['7', '七'], ['8', '八'], ['9', '九']].map(function (t) {
+        var on = String(state.subjGrade) === t[0]
+        return '<button type="button" role="tab" aria-selected="' + (on ? 'true' : 'false') + '" class="' + (on ? 'on' : '') + '" data-act="subj-grade" data-grade="' + t[0] + '">' + t[1] + '</button>'
+      }).join('')
+    }
+    var tbl = $('subjTable'), cnt = $('subjCount')
+    if (!state.summary) {
+      cnt.textContent = ''
+      tbl.innerHTML = '<tbody><tr><td><div class="state-box"><b>数据尚未加载</b><p>' + esc(state.summaryErr || '正在加载…') + '</p><button class="btn primary sm" type="button" data-act="retry-summary">重试</button></div></td></tr></tbody>'
+      return
+    }
+    var all = state.summary.groups
+    var kw = state.subjQ.trim().toLowerCase()
+    var rows = all.filter(function (g) {
+      if (state.subjGrade !== 'all' && String(g.grade) !== String(state.subjGrade)) return false
+      if (kw) {
+        var hay = (GRADE[g.grade] + ' ' + g.subject + ' ' + g.grade + '年级').toLowerCase()
+        if (hay.indexOf(kw) < 0) return false
+      }
+      return true
+    })
+    cnt.textContent = '共 ' + all.length + ' 个学科' + (rows.length !== all.length ? ' · 当前显示 ' + rows.length + ' 个' : '')
+    tbl.innerHTML = '<thead><tr><th>年级 · 学科</th><th>题数</th><th>待审核</th><th>已通过未上架</th><th>已驳回</th><th>已上架</th><th>上架进度</th><th>快捷操作</th></tr></thead><tbody>' +
+      (rows.length ? rows.map(subjRow).join('') : '<tr><td colspan="8"><div class="empty-inline">没有符合条件的学科</div></td></tr>') + '</tbody>'
+  }
+
+  function subjRow(g) {
+    var m = metrics(g)
+    var canPub = m.pending + m.approvedOff > 0
+    var pubText = m.published > 0 ? '已上架' : '无需上架'
+    return '<tr>' +
+      '<td><b>' + GRADE[g.grade] + ' · ' + esc(g.subject) + '</b></td>' +
+      '<td class="num">' + m.total + '</td>' +
+      '<td class="num">' + (m.pending > 0 ? '<span class="chip o">' + m.pending + '</span>' : '0') + '</td>' +
+      '<td class="num">' + m.approvedOff + '</td>' +
+      '<td class="num">' + (m.rejected > 0 ? '<span class="chip r">' + m.rejected + '</span>' : '0') + '</td>' +
+      '<td class="num ok-num">' + m.published + '</td>' +
+      '<td><div class="prog"><span class="bar"><i style="width:' + pct(m.published, m.total) + '%"></i></span><span>' + m.published + ' / ' + m.total + '</span></div></td>' +
+      '<td><div class="row-acts">' +
+        (canPub
+          ? '<button class="btn primary sm" type="button" data-act="group-batch" data-batch="approve_publish" data-grade="' + g.grade + '" data-subject="' + esc(g.subject) + '">通过并上架</button>'
+          : '<button class="btn sm" type="button" disabled>' + pubText + '</button>') +
+        '<button class="btn danger sm" type="button" data-act="group-batch" data-batch="unpublish" data-grade="' + g.grade + '" data-subject="' + esc(g.subject) + '"' + (m.published > 0 ? '' : ' disabled') + '>下架</button>' +
+      '</div></td></tr>'
+  }
+
+  function renderSummaryAll() {
+    renderNavCounts(); renderKpis(); renderDash(); renderTodo(); renderStatusTabs(); fillSubjectSelects(); renderSubjects()
+  }
+
+  // ------------------------------------------------------------ 题目审核：状态标签页与列表
+
+  function renderStatusTabs() {
+    var box = $('statusTabs')
+    if (!box) return
+    var t = state.summary ? state.summary.totals : null
+    var defs = [['', '全部', t ? t.total : '—'], ['pending', '待审核', t ? t.pending : '—'], ['approved', '已通过', t ? t.approved : '—'], ['rejected', '已驳回', t ? t.rejected : '—'], ['published', '已上架', t ? t.published : '—']]
+    box.innerHTML = defs.map(function (d) {
+      var on = state.filter.status === d[0]
+      return '<button type="button" role="tab" aria-selected="' + (on ? 'true' : 'false') + '" class="st' + (on ? ' on' : '') + '" data-act="status-tab" data-status="' + d[0] + '">' + d[1] + ' <small class="tnum">' + d[2] + '</small></button>'
+    }).join('')
+  }
+
+  function listQuery() {
+    var p = new URLSearchParams()
+    var f = state.filter
+    if (f.status === 'published') p.set('published', 'true')
+    else if (f.status) p.set('reviewStatus', f.status)
+    if (f.grade) p.set('grade', f.grade)
+    if (f.subject) p.set('subject', f.subject)
+    if (f.q) p.set('q', f.q)
+    p.set('page', String(state.page)); p.set('pageSize', String(state.pageSize))
+    return p.toString()
+  }
+
+  async function loadList(opts) {
+    if (!state.token) return
+    opts = opts || {}
+    var seq = ++state.listSeq
+    state.listLoading = true; state.listErr = ''
+    if (!opts.silent) renderList()
+    try {
+      var r = await api('/questions?' + listQuery())
+      if (seq !== state.listSeq) return
+      state.list = r.items || []; state.total = r.total || 0; state.listLoading = false
+      var pages = Math.max(1, Math.ceil(state.total / state.pageSize))
+      if (state.page > pages) {
+        state.page = state.total > 0 ? pages : 1
+        state.listLoading = true
+        if (!opts.silent) renderList()
+        var r2 = await api('/questions?' + listQuery())
+        if (seq !== state.listSeq) return
+        state.list = r2.items || []; state.total = r2.total || 0; state.listLoading = false
+      }
+      if (state.selectedId) {
+        var fresh = state.list.filter(function (q) { return q.id === state.selectedId })[0]
+        if (fresh) state.selected = fresh
+      }
+      renderList()
+      if (state.selected) renderDrawer()
+    } catch (e) {
+      if (seq !== state.listSeq) return
+      if (!state.token) return
+      state.listLoading = false; state.listErr = e.message || '加载失败'
+      renderList()
+    }
+  }
+
+  function rowHtml(q) {
+    var on = q.id === state.selectedId
+    var stCls = q.reviewStatus === 'approved' ? 'ok' : (q.reviewStatus === 'rejected' ? 'red' : 'todo')
+    var stTxt = STATUS[q.reviewStatus] || q.reviewStatus
+    var canQuick = q.reviewStatus === 'pending' && !q.published
+    return '<div class="qrow' + (on ? ' on' : '') + '" role="button" tabindex="0" data-act="select-q" data-id="' + esc(q.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+      '<div class="row-top"><span class="chip g">' + GRADE[q.grade] + ' · ' + esc(q.subject) + '</span><span class="chip">' + esc(q.topic) + '</span><span class="row-id">' + esc(q.id) + '</span></div>' +
+      '<div class="row-prompt">' + esc(q.prompt) + '</div>' +
+      '<div class="row-bottom"><div class="row-tags">' +
+        '<span class="tag ' + stCls + '">' + esc(stTxt) + '</span>' +
+        '<span class="tag ' + (q.published ? 'ok' : 'idle') + '">' + (q.published ? '已上架' : '未上架') + '</span>' +
+      '</div><div class="row-acts end">' +
+        (canQuick ? '<button class="btn primary sm" type="button" data-act="quick-approve-publish" data-id="' + esc(q.id) + '">通过并上架</button>' : '') +
+        '<button class="btn sm" type="button" data-act="select-q" data-id="' + esc(q.id) + '">查看</button>' +
+      '</div></div></div>'
+  }
+
+  function renderList() {
+    var box = $('list'), pager = $('pager'), cnt = $('listCount')
+    var pages = Math.max(1, Math.ceil(state.total / state.pageSize))
+    if (state.listLoading && !state.list.length) {
+      cnt.textContent = ''
+      box.innerHTML = '<div class="state-box"><span class="spinner"></span><p>正在加载题目…</p></div>'; pager.innerHTML = ''
+      return
+    }
+    if (state.listErr && !state.list.length) {
+      cnt.textContent = ''
+      box.innerHTML = '<div class="state-box"><b>题目加载失败</b><p>' + esc(state.listErr) + '</p><button class="btn primary sm" type="button" data-act="retry-list">重试</button></div>'; pager.innerHTML = ''
+      return
+    }
+    if (!state.list.length) {
+      cnt.textContent = '共 0 题'
+      box.innerHTML = '<div class="state-box"><b>没有符合条件的题目</b><p>可以放宽筛选条件，或点击「重置」查看全部题目。</p><button class="btn sm" type="button" data-act="reset-filter">重置筛选</button></div>'; pager.innerHTML = ''
+      return
+    }
+    cnt.textContent = '共 ' + state.total + ' 题 · 第 ' + state.page + ' / ' + pages + ' 页' + (state.listLoading ? ' · 更新中…' : '')
+    box.innerHTML = state.list.map(rowHtml).join('') + (state.listErr ? '<div class="empty-inline" style="color:#8f2f1c">' + esc(state.listErr) + '</div>' : '')
+    pager.innerHTML = state.list.length || state.total > state.pageSize
+      ? '<button class="btn sm" type="button" data-act="page-prev"' + (state.page <= 1 ? ' disabled' : '') + '>上一页</button><span>' + state.page + ' / ' + pages + '</span><button class="btn sm" type="button" data-act="page-next"' + (state.page >= pages ? ' disabled' : '') + '>下一页</button>'
+      : ''
+  }
+
+  // ------------------------------------------------------------ 题目审核：详情抽屉
+
+  function closeDrawer() {
+    state.selectedId = null; state.selected = null
+    $('dwBody').style.display = 'none'; $('dwFoot').style.display = 'none'; $('dwBody').innerHTML = ''; $('dwFoot').innerHTML = ''
+    $('dwEmpty').hidden = false
+    $('drawer').classList.remove('open')
+    Array.prototype.forEach.call(document.querySelectorAll('#list .qrow.on'), function (r) { r.classList.remove('on'); r.setAttribute('aria-pressed', 'false') })
+  }
+
+  function selectQuestion(id) {
+    var q = null
+    state.list.forEach(function (x) { if (x.id === id) q = x })
+    if (!q) return
+    state.selectedId = id; state.selected = q
+    Array.prototype.forEach.call(document.querySelectorAll('#list .qrow'), function (r) {
+      var on = r.getAttribute('data-id') === id
+      r.classList.toggle('on', on); r.setAttribute('aria-pressed', on ? 'true' : 'false')
+    })
+    $('drawer').classList.add('open')
+    renderDrawer()
+  }
+
+  function renderDrawer() {
+    var q = state.selected
+    if (!q) { closeDrawer(); return }
+    var stCls = q.reviewStatus === 'approved' ? 'ok' : (q.reviewStatus === 'rejected' ? 'red' : 'todo')
+    var stTxt = STATUS[q.reviewStatus] || q.reviewStatus
+    var opts = (q.choices || []).map(function (c, i) {
+      var right = c.id === q.answer
+      return '<div class="opt' + (right ? ' right' : '') + '"><i>' + 'ABCDEFGH'.charAt(i) + '</i><span>' + esc(c.text) + '</span>' + (right ? '<em>正确答案</em>' : '') + '</div>'
+    }).join('')
+    var body = '<div class="dw-badges">' +
+        '<span class="chip g">' + GRADE[q.grade] + ' · ' + esc(q.subject) + '</span>' +
+        '<span class="tag ' + stCls + '">' + esc(stTxt) + '</span>' +
+        '<span class="tag ' + (q.published ? 'ok' : 'idle') + '">' + (q.published ? '已上架' : '未上架') + '</span>' +
+        '<span class="dw-id">' + esc(q.id) + '</span>' +
+      '</div>' +
+      '<div class="dw-topic">知识点：<b>' + esc(q.topic) + '</b> · 题型：<b>' + (q.template ? '模板 ' + esc(q.template) + (q.variant ? ' · 变式 ' + esc(q.variant) : '') : '独立题') + '</b></div>' +
+      '<div class="dw-q">' + esc(q.prompt) + '</div>' +
+      '<div class="opts">' + opts + '</div>' +
+      '<div class="opts-note">选项按题库原始顺序展示；学生端答题时选项顺序会按用户打乱，正确答案不固定在 A。</div>' +
+      '<div class="block"><h4>解析</h4><p>' + esc(q.explanation || '—') + '</p></div>' +
+      '<div class="block"><h4>学习提示</h4><p>' + esc(q.studyNote || '—') + '</p></div>' +
+      '<div class="note">' +
+        (q.reviewNote ? '<div class="note-prev"><b>已有审核备注：</b>' + esc(q.reviewNote) + (q.reviewedAt ? '（' + esc(fmtTime(q.reviewedAt)) + '）' : '') + '</div>' : '') +
+        '<textarea id="dwNote" maxlength="200" placeholder="审核备注（可选）：驳回原因会显示在后台，通过时也会保存为审核备注" aria-label="审核备注"></textarea>' +
+      '</div>'
+    $('dwBody').innerHTML = body
+    $('dwBody').style.display = ''
+    $('dwEmpty').hidden = true
+    var dis = state.busy ? ' disabled' : ''
+    var foot = q.published
+      ? '<button class="btn primary" type="button" id="dwPrimary" data-act="dw-primary"' + dis + '>下架</button>'
+      : '<button class="btn primary" type="button" id="dwPrimary" data-act="dw-primary"' + dis + '>通过并上架</button>'
+    foot += '<button class="btn" type="button" id="dwApprove" data-act="dw-approve"' + (state.busy ? ' disabled' : '') + '>仅通过</button>'
+    foot += '<button class="btn danger" type="button" id="dwReject" data-act="dw-reject"' + (state.busy ? ' disabled' : '') + '>驳回</button>'
+    foot += '<button class="btn" type="button" id="dwUnpublish" data-act="dw-unpublish"' + (state.busy || !q.published ? ' disabled' : '') + '>下架</button>'
+    $('dwFoot').innerHTML = foot
+    $('dwFoot').style.display = ''
+    $('dwBody').scrollTop = 0
+  }
+
+  function dwNote() { var el = $('dwNote'); return el ? el.value.trim().slice(0, 200) : '' }
+
+  async function refreshAfterChange() {
+    await Promise.all([loadSummary(true), loadLogsAll(true)])
+    await loadList({ silent: true })
+    if (state.selected) renderDrawer()
+  }
+
+  async function runQuestionOp(fn, okMsg) {
+    if (state.busy || !state.selected) return
+    state.busy = true
+    // 只禁用底部按钮，不重建抽屉正文：否则会把用户刚填写的 #dwNote 清空，导致驳回/通过时备注读成空串
+    Array.prototype.forEach.call(document.querySelectorAll('#dwFoot button'), function (b) { b.disabled = true })
+    try {
+      var res = await fn()
+      if (res && res.id && state.selected && res.id === state.selected.id) state.selected = res
+      await refreshAfterChange()
+      toast(okMsg)
+    } catch (e) {
+      toast(e && e.message ? e.message : '操作失败，请重试')
+    } finally {
+      state.busy = false
+      if (state.selected) renderDrawer()
+    }
+  }
+
+  function onPrimary() {
+    var q = state.selected
+    if (!q) return
+    if (q.published) {
+      if (!window.confirm('确认下架 ' + q.id + '？下架后学生端将不再显示这道题。')) return
+      runQuestionOp(function () { return api('/questions/' + encodeURIComponent(q.id) + '/publish', { method: 'POST', body: { published: false } }) }, '已下架 ' + q.id)
+    } else {
+      if (!window.confirm('确认人工已核对 ' + q.id + ' 的题干、选项、答案和解析，并通过并上架？上架后学生端立即可见。')) return
+      var pnote = dwNote()
+      runQuestionOp(async function () {
+        var row = await api('/questions/' + encodeURIComponent(q.id) + '/review', { method: 'POST', body: { action: 'approve', note: pnote } })
+        state.selected = row
+        state.selected = await api('/questions/' + encodeURIComponent(q.id) + '/publish', { method: 'POST', body: { published: true } })
+      }, '已通过并上架 ' + q.id)
+    }
+  }
+
+  function onApprove() {
+    var q = state.selected
+    if (!q) return
+    if (!window.confirm('确认人工已核对 ' + q.id + ' 的题干、选项、答案和解析，审核通过？')) return
+    var note = dwNote()
+    runQuestionOp(function () { return api('/questions/' + encodeURIComponent(q.id) + '/review', { method: 'POST', body: { action: 'approve', note: note } }) }, '已通过 ' + q.id)
+  }
+
+  function onReject() {
+    var q = state.selected
+    if (!q) return
+    var note = dwNote()
+    if (!window.confirm('确认驳回 ' + q.id + '？' + (note ? '' : '（未填写备注）'))) return
+    runQuestionOp(function () { return api('/questions/' + encodeURIComponent(q.id) + '/review', { method: 'POST', body: { action: 'reject', note: note } }) }, '已驳回 ' + q.id)
+  }
+
+  function onUnpublish() {
+    var q = state.selected
+    if (!q || !q.published) return
+    if (!window.confirm('确认下架 ' + q.id + '？下架后学生端将不再显示这道题。')) return
+    runQuestionOp(function () { return api('/questions/' + encodeURIComponent(q.id) + '/publish', { method: 'POST', body: { published: false } }) }, '已下架 ' + q.id)
+  }
+
+  function quickApprovePublish(id) {
+    if (state.busy) return
+    if (!window.confirm('确认通过并上架 ' + id + '？上架后学生端立即可见。')) return
+    state.busy = true
+    var run = async function () {
+      await api('/questions/' + encodeURIComponent(id) + '/review', { method: 'POST', body: { action: 'approve', note: '' } })
+      await api('/questions/' + encodeURIComponent(id) + '/publish', { method: 'POST', body: { published: true } })
+    }
+    run().then(function () { return refreshAfterChange() }).then(function () { toast('已通过并上架 ' + id) })
+      .catch(function (e) { toast(e && e.message ? e.message : '操作失败，请重试') })
+      .then(function () { state.busy = false; if (state.selected) renderDrawer() })
+  }
+
+  // ------------------------------------------------------------ 批量操作
+
+  async function doBatch(action, grade, subject) {
+    var g = grade !== undefined ? grade : $('bGrade').value
+    var s = subject !== undefined ? subject : $('bSubject').value
+    var scope = {}
+    if (g) scope.grade = Number(g)
+    if (s) scope.subject = s
+    if (!g && !s) scope.all = true
+    var label = (g ? gradeOf(g) : '全部年级') + ' · ' + (s || '全部学科')
+    var tip = action === 'approve_publish'
+      ? '将把「' + label + '」中所有未驳回的题标记为已通过并上架（已驳回的题不受影响）。\n这代表你已确认可以批量上架，确定继续？'
+      : '将对「' + label + '」执行「' + ACTION_LABEL[action] + '」，确定继续？'
+    if (!window.confirm(tip)) return
+    var note = ''
+    if (action === 'reject') { var n = window.prompt('驳回原因（写入审核备注，可留空）', ''); if (n === null) return; note = n.trim().slice(0, 200) }
+    try {
+      var r = await api('/batch', { method: 'POST', body: { action: action, scope: scope, note: note } })
+      toast('已' + ACTION_LABEL[action] + ' ' + r.affected + ' 题')
+      await refreshAfterChange()
+    } catch (e) { toast(e && e.message ? e.message : '批量操作失败') }
+  }
+
+  // ------------------------------------------------------------ 操作日志
+
+  async function loadLogsAll(silent) {
+    if (!state.token) return
+    if (!silent || !state.logs.length) { state.logsLoading = true; state.logsErr = ''; renderLogs() }
+    try {
+      var r = await api('/logs?limit=100')
+      state.logs = r.items || []; state.logsErr = ''; state.logsLoading = false
+    } catch (e) {
+      if (!state.token) return
+      state.logsLoading = false; state.logsErr = e.message || '日志加载失败'
+      if (!silent) toast(state.logsErr)
+    }
+    renderLogs()
+  }
+
+  function renderLogs() {
+    renderNavCounts()
+    renderFeed()
+    var body = $('logsBody')
+    if (!body) return
+    $('logChips').innerHTML = LOG_FILTERS.map(function (f) {
+      var n = f[0] === 'all' ? state.logs.length : state.logs.filter(function (l) { return logCat(l.action) === f[0] }).length
+      return '<button type="button" class="fchip' + (state.logFilter === f[0] ? ' on' : '') + '" aria-pressed="' + (state.logFilter === f[0] ? 'true' : 'false') + '" data-act="log-filter" data-filter="' + f[0] + '">' + f[1] + ' <span class="tnum" style="opacity:.7">' + n + '</span></button>'
+    }).join('')
+    if (state.logsLoading && !state.logs.length) { body.innerHTML = '<div class="state-box"><span class="spinner"></span><p>正在加载操作日志…</p></div>'; return }
+    if (state.logsErr && !state.logs.length) { body.innerHTML = '<div class="state-box"><b>日志加载失败</b><p>' + esc(state.logsErr) + '</p><button class="btn primary sm" type="button" data-act="retry-logs">重试</button></div>'; return }
+    if (!state.logs.length) { body.innerHTML = '<div class="state-box"><b>暂无操作日志</b><p>审核、上架或批量处理题目后，记录会显示在这里。</p></div>'; return }
+    var items = state.logs.filter(function (l) { return state.logFilter === 'all' || logCat(l.action) === state.logFilter })
+    if (!items.length) { body.innerHTML = '<div class="state-box"><b>该分类下暂无记录</b><p>试试切换到「全部」查看所有操作。</p></div>'; return }
+    body.innerHTML = '<div class="tbl-wrap"><table class="ptable"><thead><tr><th>时间</th><th>操作人</th><th>动作</th><th>题目 ID</th><th>备注 / 详情</th></tr></thead><tbody>' +
+      items.map(function (l) {
+        var v = logView(l)
+        return '<tr><td class="mid">' + esc(fmtTime(l.created_at)) + '</td><td>' + esc(l.actor || '—') + '</td><td><span class="tag ' + v.tone + '">' + esc(v.label) + '</span></td><td class="mono">' + esc(l.question_id || '—') + '</td><td class="wrap">' + esc(v.detail || '—') + '</td></tr>'
+      }).join('') + '</tbody></table></div>'
+  }
+
+  // ------------------------------------------------------------ 筛选辅助
+
+  function syncFilterInputs() {
+    $('fGrade').value = state.filter.grade
+    fillSubjectSelects()
+    $('fSubject').value = state.filter.subject
+    $('fQ').value = state.filter.q
+  }
+
+  function readFilterInputs() {
+    state.filter.grade = $('fGrade').value
+    state.filter.subject = $('fSubject').value
+    state.filter.q = $('fQ').value.trim()
+  }
+
+  function applyFilter(status) {
+    readFilterInputs()
+    if (status !== undefined) state.filter.status = status
+    state.page = 1
+    closeDrawer()
+    renderStatusTabs()
+    loadList()
+  }
+
+  // ------------------------------------------------------------ 事件委托
+
+  function onClick(e) {
+    var el = e.target && e.target.closest ? e.target.closest('[data-act], [data-batch], #settingsBtn, #settingsClose, #meBtn, #logoutBtn') : null
+    if (!el) {
+      if (!$('meMenu').hidden && !e.target.closest('#meMenu')) closeMeMenu()
+      return
+    }
+    if (el.id === 'meBtn') {
+      var open = $('meMenu').hidden
+      $('meMenu').hidden = !open
+      $('meBtn').setAttribute('aria-expanded', open ? 'true' : 'false')
+      return
+    }
+    if (el.id === 'settingsBtn' || el.getAttribute('data-act') === 'settings') { openSettings(); return }
+    if (el.id === 'settingsClose') { closeSettings(); return }
+    if (el.id === 'logoutBtn') { doLogout(); return }
+    if (el.hasAttribute('data-batch') && !el.getAttribute('data-act')) {
+      if (!el.disabled) doBatch(el.getAttribute('data-batch'))
+      return
+    }
+    var act = el.getAttribute('data-act')
+    if (!act) return
+    if (el.disabled) return
+    switch (act) {
+      case 'go':
+        closeMeMenu(); go(el.getAttribute('data-view')); break
+      case 'go-kpi': {
+        var k = el.getAttribute('data-kpi')
+        closeMeMenu()
+        state.filter = { status: k === 'total' ? '' : k, grade: '', subject: '', q: '' }
+        syncFilterInputs(); state.page = 1; closeDrawer(); renderStatusTabs(); go('review')
+        break
+      }
+      case 'todo-review': {
+        var st = el.getAttribute('data-status') || 'pending'
+        state.filter = { status: st, grade: el.getAttribute('data-grade') || '', subject: el.getAttribute('data-subject') || '', q: '' }
+        syncFilterInputs(); state.page = 1; closeDrawer(); renderStatusTabs()
+        if (state.view === 'review') loadList(); else go('review')
+        break
+      }
+      case 'retry-summary': loadSummary(); break
+      case 'retry-logs': loadLogsAll(); break
+      case 'retry-list': loadList(); break
+      case 'dash-grade':
+        state.dashGrade = el.getAttribute('data-grade') || 'all'; renderDash(); break
+      case 'subj-grade':
+        state.subjGrade = el.getAttribute('data-grade') || 'all'; renderSubjects(); break
+      case 'group-batch': {
+        doBatch(el.getAttribute('data-batch'), el.getAttribute('data-grade'), el.getAttribute('data-subject')); break
+      }
+      case 'status-tab':
+        applyFilter(el.getAttribute('data-status') || ''); break
+      case 'search':
+        applyFilter(); break
+      case 'reset-filter':
+        state.filter = { status: state.filter.status, grade: '', subject: '', q: '' }
+        syncFilterInputs(); state.page = 1; closeDrawer(); loadList(); break
+      case 'page-prev':
+        if (state.page > 1) { state.page--; loadList() } break
+      case 'page-next': {
+        var pages = Math.max(1, Math.ceil(state.total / state.pageSize))
+        if (state.page < pages) { state.page++; loadList() }
+        break
+      }
+      case 'select-q': selectQuestion(el.getAttribute('data-id')); break
+      case 'quick-approve-publish': quickApprovePublish(el.getAttribute('data-id')); break
+      case 'drawer-close': closeDrawer(); break
+      case 'dw-primary': onPrimary(); break
+      case 'dw-approve': onApprove(); break
+      case 'dw-reject': onReject(); break
+      case 'dw-unpublish': onUnpublish(); break
+      case 'log-filter':
+        state.logFilter = el.getAttribute('data-filter') || 'all'; renderLogs(); break
+      default: break
+    }
+  }
+
+  // ------------------------------------------------------------ 事件绑定
+
+  $('setupForm').addEventListener('submit', onSetup)
+  ;['setupUsername', 'setupPwd', 'setupPwd2', 'setupPhone'].forEach(function (id) { $(id).addEventListener('input', function () { $('setupErr').textContent = '' }) })
+
+  $('pwdForm').addEventListener('submit', onPwdLogin)
+  ;['loginId', 'loginPwd'].forEach(function (id) { $(id).addEventListener('input', function () { $('loginErr').textContent = '' }) })
+
+  $('settingsBtn').addEventListener('click', openSettings)
+  $('settingsClose').addEventListener('click', closeSettings)
+  $('settingsModal').addEventListener('click', function (e) { if (e.target === $('settingsModal')) closeSettings() })
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      if (!$('settingsModal').hidden) { closeSettings(); return }
+      if (!$('meMenu').hidden) { closeMeMenu(); return }
+      if (state.selectedId) { closeDrawer() }
+    }
+    if (e.key === 'Enter' || e.key === ' ') {
+      var row = e.target && e.target.classList && e.target.classList.contains('qrow') ? e.target : null
+      if (row) { e.preventDefault(); selectQuestion(row.getAttribute('data-id')) }
+    }
+  })
+  $('nameForm').addEventListener('submit', onNameSave)
+  $('pwdForm2').addEventListener('submit', onPwdSave)
+
+  document.addEventListener('click', onClick)
+  window.addEventListener('hashchange', function () { if (state.token && !$('app').hidden) enterView(viewFromHash()) })
+
+  $('fQ').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); applyFilter() } })
+  $('fGrade').addEventListener('change', function () { state.filter.grade = $('fGrade').value; fillSubjectSelects(); applyFilter() })
+  $('fSubject').addEventListener('change', function () { applyFilter() })
+  $('bGrade').addEventListener('change', function () { fillSubjectSelects() })
+  $('subjQ').addEventListener('input', function () { state.subjQ = $('subjQ').value; renderSubjects() })
+  document.querySelectorAll('#dashGradeTabs, #subjTabs, #statusTabs, #logChips').forEach(function (box) {
+    box.addEventListener('keydown', function (e) {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+      var items = Array.prototype.slice.call(box.querySelectorAll('button'))
+      var i = items.indexOf(document.activeElement)
+      if (i < 0) return
+      e.preventDefault()
+      var next = items[(i + (e.key === 'ArrowRight' ? 1 : items.length - 1)) % items.length]
+      if (next) next.focus()
+    })
+  })
+
+  // 关闭 1080px 以下的“打开新标签”行为不拦截；普通导航链接允许 hash 变化
+  boot()
+})()
+</script>
+</body>
+</html>
