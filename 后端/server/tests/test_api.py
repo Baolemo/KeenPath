@@ -144,7 +144,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/admin/summary", headers=self.s1).status_code, 403)
         r = self.client.get("/api/admin/summary", headers=self.admin_headers)
         self.assertEqual(r.status_code, 200)
-        self.assertEqual(r.json()["totals"], {"total": 348, "pending": 348, "approved": 0, "rejected": 0, "published": 0})
+        self.assertEqual(r.json()["totals"], {"total": 348, "pending": 348, "approved": 0, "rejected": 0, "published": 0, "pendingNote": 0})
 
     def test_3_publish_flow_and_public_payload(self):
         qid = "J7-m02-01"
@@ -334,6 +334,21 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(logs[1]["action"], "review_approve")
         # 日志记录实际操作的管理员用户名
         self.assertEqual(logs[0]["actor"], self.admin["user"]["username"])
+        # P1：summary 附带学习侧真实统计；批量预检只读返回真实影响数量
+        s = self.client.get("/api/admin/summary", headers=self.admin_headers).json()
+        self.assertIn("learning", s)
+        self.assertEqual(s["learning"]["users"], 2)
+        self.assertGreaterEqual(s["learning"]["attemptsTotal"], 0)
+        # P1：优先复核口径 = 待审核且带审核备注（驳回留备注后批量重置，备注保留）
+        self.assertEqual(s["totals"]["pendingNote"], 0)
+        self.client.post("/api/admin/questions/J7-m02-01/review", json={"action": "reject", "note": "需要优先复核"}, headers=self.admin_headers)
+        self.client.post("/api/admin/batch", json={"action": "reset", "scope": {"ids": ["J7-m02-01"]}}, headers=self.admin_headers)
+        s2 = self.client.get("/api/admin/summary", headers=self.admin_headers).json()
+        self.assertEqual(s2["totals"]["pendingNote"], 1)
+        pv = self.client.post("/api/admin/batch/preview", json={"action": "approve_publish", "scope": {"grade": 9, "subject": "化学"}}, headers=self.admin_headers)
+        self.assertEqual(pv.status_code, 200)
+        self.assertGreaterEqual(pv.json()["affected"], 0)
+        self.assertEqual(self.client.post("/api/admin/batch/preview", json={"action": "approve_publish", "scope": {"grade": 9, "subject": "化学"}}, headers=self.s1).status_code, 403)
         self.assertEqual(logs[1]["actor"], self.admin["user"]["username"])
 
     def test_13_notes(self):

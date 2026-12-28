@@ -1,10 +1,11 @@
 # 小橘练习 · 界面优化方案（学生端 + 管理后台）
 
-> 日期：2026-12-27　范围：D:\初中\web（学生端）、D:\初中\后端\admin\index.html（管理后台）、后端新增 1 个只读接口
+> 日期：2026-12-27（P0 2026-12-28 落地；P1 2026-12-28 落地）　范围：D:\初中\web（学生端）、D:\初中\后端\admin\index.html（管理后台）、后端新增只读接口
 > 效果图（真实 HTML，可直接在浏览器打开对照）：
 > - 学生端：`docs/mockups/student-home.html` → `student-home.png`（左：首页，右：练习配置页）
 > - 管理后台：`docs/mockups/admin-dashboard.html` → `admin-dashboard.png`（概览）
 > - 管理后台：`docs/mockups/admin-review.html` → `admin-review.png`（题目审核 + 右侧详情抽屉）
+> - 管理后台 P1：`docs/mockups/admin-login-p1.html` → `admin-login-p1.png`（整屏分栏登录）、`admin-overview-p1.html` → `admin-overview-p1.png`（运营概览）、`admin-review-p1.html` → `admin-review-p1.png`（审核工作台左右分栏）；实施方案与验收清单见 `docs/P1-管理后台优化方案与验收.md`
 > 效果图里的数字、用户名、日志为示意数据，实现时全部来自真实接口。
 
 ## 一、现状问题（实测）
@@ -201,3 +202,15 @@
 - **截图**：重拍 `24-student-home.png`、`25-student-practice-config.png`、`31-student-grade-dropdown.png`（以及后台 26–29、32 的当前画面），新增 `33-student-setup.png`（首次设置）、`34-student-home-new.png`（新用户首页）、`35-student-focus-quiz.png`（专注答题）、`36-student-focus-analysis.png`（解析与速记）、`37-student-result.png`（结果页）、`38-student-home-resume.png`（首页续练卡）、`39-student-resume-quiz.png`（续练第 4 题与答题卡）；截图清单共 39 张，均为 780×1688，已逐张核对无提示条遮挡。
 - **真实库只读快照（2026-12-28 收尾核对）**：questions 348（全部 approved 且 published=1）、notes 78、attempts 84（`session_id` 列已存在，84 条全为 NULL）、favorites 10、mistakes 2、review_log 33、users 2（`小橘679980`、`Admin`）、sessions 5、wechat_states 1、wechat_tickets 0、student_prefs 1、practice_sessions 0、practice_session_items 0。其中 `student_prefs` 1 条为学生 `小橘679980` 在真实站点「首次设置」保存的七年级 / 生物学偏好（`created_at` 2026-12-28T01:18:53+00:00，本地 09:18:53），`wechat_states` 1 条为同一用户本地 09:44 在真实站点模拟微信登录产生的待过期一次性 state（过期后启动时按设计清理）；均为真实用户操作，不是测试污染，未做删除或修改。
 - **重启与回滚**：重启命令、只读自检与源码 / 数据库回滚步骤见根 `README.md`「重启与回滚」与 `后端\README.md` 同名章节；P0 迁移为增量，旧代码可继续运行。
+
+## 七、P1 管理后台优化落地（2026-12-28 收尾）
+
+按 `docs/P1-管理后台优化方案与验收.md` 与三张 P1 效果图完成管理后台收尾，未改学生端、未改数据库结构、未新增第三方依赖（admin 仍为单文件原生 HTML/JS/CSS）。
+
+- **登录页整屏左右分栏**（对齐 `admin-login-p1.png`）：桌面 ≥1000px 左右各半——左深绿渐变品牌区（品牌 +「小橘练习工作台」大标题 + 小橘读书吉祥物 SVG 插画 +「把关每一道题」），右浅色表单区（「管理员登录」+ 登录状态说明 + 图标输入框 + 密码显示/隐藏 + 红色错误提示条 +「登录管理后台」+「学生请前往 用户端微信登录 ↗」+ 底部「管理员与学生账号互不通用」）；<1000px 品牌区折叠为顶部条。创建管理员流程、sessionStorage、角色隔离逻辑保持不变。
+- **整体布局**：侧栏 230px 分组「工作空间（运营概览 / 题目审核 / 学科与上架）/ 管理（操作日志 / 账号设置）」+ 底部管理员菜单与「初中版 · 内容管理」；顶栏 60px 面包屑 +「查看学生端 ↗」「刷新」「进入审核 →」「账号设置」。hash 路由、未知 hash 回落、响应式断点保留。
+- **运营概览**：首行 4 张题库 KPI（已上架 / 待审核 / 已通过未上架 / 已驳回，全部可点击跳审核并带真实筛选，「已通过未上架」为 approved + published=false 精确筛选）+ 4 张学习数据 KPI（注册用户 / 今日活跃 / 总答题 / 今日答题，来自 `summary.learning` 真实查询）+ AI 未接入说明行 +「各年级上架进度」三行（进度条 + 已上架/总数 + 百分比 + 学科数，行可点击；页脚「去重后共 N 个学科 · M 题」）+「审核待办」三行（优先复核（带审核备注）/ 其余待审 / 批量上架确认，真实数字、点击跳对应筛选）+「最近操作」表（操作时间 / 操作对象 / 动作 / 结果 / 操作人，`/api/admin/logs?limit=5`）。
+- **题目审核工作台**：左右分栏——左约 420px「审核队列」（计数「1 – 20 / 348」、搜索框、题目卡片、分页），右侧详情面板常驻（桌面默认选中第一题；<900px 全屏抽屉）。筛选 / 状态标签 / 批量操作保留；批量操作确认前调用 `POST /api/admin/batch/preview` 在确认框显示真实影响数量。详情面板新增：题型与年级学科/知识点 chip、元信息行（知识点/题型/审核状态/上架状态）、正确项「✓ 标准答案」高亮、核验依据（选项唯一性与数值复算 = 前端真实检查；线上模型复核 =「尚未运行」；来源与商用范围 =「缺少证明」，无真实数据如实显示）、AI 审核结果与数学程序验证结果（如实标注未接入）、元信息表（标准答案 / 题目编号 / 学科·年级 / 知识点 / 题目来源 / 授权状态「暂无记录」/ 版本记录 / 最近更新）、底部状态提示与「驳回并备注 / 仅通过 / 通过并上架 / 下架」。操作后保持筛选、分页与滚动位置，当前页清空自动回退。
+- **后端增量（不改表结构与既有接口）**：`GET /api/admin/summary` 新增 `learning`（users / usersToday / activeToday / attemptsToday / attemptsTotal / accuracy，真实查询）与 `totals.pendingNote`（待审核且带审核备注的真实计数，「优先复核」口径）；新增只读 `POST /api/admin/batch/preview`（与 `/api/admin/batch` 同口径返回 affected，仅管理员，学生 token 403）。接口测试相应增强（learning / pendingNote / batch preview 200 与 403）。
+- **验证**：后端接口测试 30 项全部通过；隔离临时库 + 8010 的浏览器 E2E 全部通过（见根 `README.md`「自动化验证」的最新计数），含 P1 新断言：整屏分栏登录与密码显示切换、侧栏分组、概览 4+4 KPI 真实数据与跳转、学习 KPI 与接口一致、审核工作台左右分栏与默认选中第一题、详情区块与核验依据、批量预检影响数量、重置后「优先复核」真实计数、响应式。真实库全程只读，E2E 用临时数据目录 + 8010，跑完释放端口。
+- **截图**：重拍 `26-admin-overview.png`、`27-admin-review-drawer.png`、`28-admin-subjects.png`、`29-admin-logs.png`、`30-admin-review-mobile.png`、`32-admin-grade-dropdown.png`（学科与上架页年级下拉）；新增 `40-admin-login.png`（整屏分栏登录）、`41-admin-overview-p1.png`（P1 运营概览，1440×900）、`42-admin-review-p1.png`（P1 审核工作台，1440×900）。

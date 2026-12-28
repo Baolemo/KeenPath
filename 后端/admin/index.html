@@ -43,6 +43,7 @@
 
   .tag { display:inline-flex; align-items:center; height:22px; padding:0 8px; border-radius:999px; font-size:11.5px; font-weight:700; white-space:nowrap; }
   .tag.ok { background:var(--green-50); color:var(--green-700); }
+  .tag.blue { background:var(--blue-50); color:var(--blue-600); }
   .tag.todo { background:var(--orange-100); color:#a65f07; }
   .tag.idle { background:#eef2f0; color:#7b8f89; }
   .tag.red { background:var(--red-50); color:var(--red-600); }
@@ -69,8 +70,13 @@
   .nav a.on { background:rgba(255,255,255,.14); color:#fff; font-weight:800; }
   .nav a.on::before { content:""; position:absolute; left:0; top:11px; bottom:11px; width:3px; border-radius:3px; background:var(--orange-500); }
   .nav .num { margin-left:auto; font-size:11.5px; font-weight:800; background:var(--orange-500); color:#4a2c05; padding:1px 8px; border-radius:999px; font-variant-numeric:tabular-nums; }
+  .nav-settings { display:flex; align-items:center; gap:10px; height:44px; padding:0 12px; border-radius:12px; color:rgba(255,255,255,.8); font-size:14px; font-weight:600; text-align:left; width:100%; }
+  .nav-settings:hover { background:rgba(255,255,255,.07); color:#fff; }
   .nav .dim { margin-left:auto; font-size:11.5px; color:rgba(255,255,255,.55); font-variant-numeric:tabular-nums; }
+  .nav-group { margin:14px 8px 2px; font-size:11px; font-weight:800; letter-spacing:2.5px; color:rgba(255,255,255,.4); }
+  .nav .nav-group:first-child { margin-top:0; }
   .side-foot { margin-top:auto; border-top:1px solid rgba(255,255,255,.1); padding-top:12px; position:relative; }
+  .side-tag { margin-top:10px; padding:0 6px; font-size:11px; color:rgba(255,255,255,.42); }
   .me { display:flex; align-items:center; gap:10px; width:100%; padding:6px; border-radius:12px; text-align:left; transition:background .15s; }
   .me:hover { background:rgba(255,255,255,.08); }
   .avatar { width:34px; height:34px; border-radius:50%; flex:none; display:grid; place-items:center; font-weight:800; font-size:14px; color:#4a2c05; background:linear-gradient(135deg,#ffc06a,#f59a2a); }
@@ -147,6 +153,7 @@
   .prog .bar { width:96px; height:6px; border-radius:99px; background:#e9f0ec; overflow:hidden; flex:none; }
   .prog .bar i { display:block; height:100%; border-radius:99px; background:linear-gradient(90deg,#0a8f74,#3fbd9a); }
   .prog span:last-child { font-size:12.5px; color:var(--ink-2); font-variant-numeric:tabular-nums; }
+  .rowlink { text-align:left; font:inherit; padding:0; } .rowlink:hover b { color:var(--green-700); text-decoration:underline; }
   .foot-link { width:100%; padding:11px 16px; font-size:12.5px; font-weight:700; color:var(--green-700); border-top:1px solid #f0f4f2; display:flex; justify-content:space-between; align-items:center; border-radius:0 0 18px 18px; }
   .foot-link:hover { background:#f8fbfa; }
 
@@ -163,39 +170,54 @@
   .kpi b { display:block; font-size:30px; font-weight:800; line-height:1.2; margin-top:6px; font-variant-numeric:tabular-nums; letter-spacing:-.5px; }
   .kpi small { display:block; font-size:12px; color:var(--muted); margin-top:3px; }
   .kpi small em { font-style:normal; color:var(--green-700); font-weight:700; }
+  .ai-note { margin-top:10px; font-size:12px; color:var(--muted); }
+  .learn-kpis .kpi b { font-size:24px; }
   .kpi.warn b { color:#d97a0c; }
   .kpi.warn small em { color:#d97a0c; }
   .kpi.ok b { color:var(--green-700); }
   .kpi.bad b { color:var(--red-600); }
 
-  .cols { display:grid; grid-template-columns:1fr 336px; gap:14px; margin-top:14px; align-items:start; }
+  .cols { display:grid; grid-template-columns:minmax(0,1fr) 372px; gap:14px; margin-top:14px; align-items:start; }
   .sidecol { display:flex; flex-direction:column; gap:14px; min-width:0; }
-  .todo { padding:15px 16px 14px; }
-  .todo h2 { font-size:15.5px; font-weight:800; }
-  .todo .big { display:flex; align-items:baseline; gap:8px; margin-top:8px; flex-wrap:wrap; }
-  .todo .big b { font-size:30px; font-weight:800; color:#d97a0c; line-height:1.15; font-variant-numeric:tabular-nums; }
-  .todo .big span { font-size:12.5px; color:var(--muted); }
-  .todo .go { display:flex; gap:8px; margin-top:11px; }
-  .todo .go .btn { flex:1; height:34px; padding:0 8px; }
-  .todo-list { margin-top:12px; border-top:1px dashed var(--line); padding-top:9px; display:flex; flex-direction:column; gap:4px; }
-  .todo-item { display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; padding:5px 6px; margin:0 -6px; border-radius:8px; text-align:left; color:var(--ink-2); font-size:12.5px; }
-  .todo-item:hover { background:#f6faf8; }
-  .todo-item b { font-weight:700; color:var(--ink); }
-  .todo-item span:last-child { color:var(--green-700); font-weight:700; font-size:12px; white-space:nowrap; }
-  .todo-empty { margin-top:10px; border-top:1px dashed var(--line); padding-top:10px; font-size:12.5px; color:var(--muted); }
+  .head-link { font-size:12.5px; font-weight:700; color:var(--green-700); white-space:nowrap; }
+  .head-link:hover { text-decoration:underline; }
 
-  .feed { padding:14px 16px 0; overflow:hidden; }
-  .feed h2 { font-size:15.5px; font-weight:800; margin-bottom:9px; }
-  .feed .foot-link { margin:4px -16px 0; width:calc(100% + 32px); }
-  .feed-item { display:flex; gap:9px; padding:7px 0; }
-  .feed-item .dot { width:7px; height:7px; border-radius:50%; margin-top:6px; flex:none; }
-  .feed-item .dot.ok { background:var(--green-600); }
-  .feed-item .dot.todo { background:var(--orange-600); }
-  .feed-item .dot.red { background:var(--red-600); }
-  .feed-item .dot.idle { background:#9db0aa; }
-  .feed-item p { font-size:12.5px; line-height:1.5; color:var(--ink-2); overflow-wrap:anywhere; }
-  .feed-item p b { color:var(--ink); font-weight:700; }
-  .feed-item small { display:block; font-size:11.5px; color:var(--muted); margin-top:1px; }
+  /* ---------- 各年级上架进度 ---------- */
+  .grade-row { display:flex; align-items:center; gap:12px; width:100%; padding:12px 18px; border-top:1px solid #f0f4f2; text-align:left; }
+  .grade-row:hover { background:#fafcfb; }
+  .grade-row b { width:52px; flex:none; font-size:14px; font-weight:800; }
+  .grade-row .bar { flex:1; height:8px; border-radius:99px; background:#e9f0ec; overflow:hidden; min-width:56px; }
+  .grade-row .bar i { display:block; height:100%; border-radius:99px; background:linear-gradient(90deg,#0a8f74,#3fbd9a); }
+  .grade-row .num { font-size:13px; color:var(--ink-2); font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .grade-row .pct { width:46px; text-align:right; font-size:13px; font-weight:800; color:var(--green-700); font-variant-numeric:tabular-nums; }
+  .grade-row .sub { width:66px; text-align:right; font-size:12px; color:var(--muted); white-space:nowrap; }
+  .grade-foot { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:11px 18px; border-top:1px solid #f0f4f2; background:#fbfdfc; font-size:12.5px; color:var(--muted); border-radius:0 0 18px 18px; }
+
+  /* ---------- 审核待办（三行） ---------- */
+  .todo { padding:15px 16px 10px; }
+  .todo h2 { font-size:15.5px; font-weight:800; }
+  .todo-list { margin-top:6px; display:flex; flex-direction:column; }
+  .todo-row { display:flex; align-items:center; gap:10px; width:100%; padding:11px 2px; border-top:1px dashed var(--line); text-align:left; }
+  .todo-row:hover b { color:var(--green-700); }
+  .pill { min-width:36px; height:24px; padding:0 8px; border-radius:8px; display:grid; place-items:center; font-size:12.5px; font-weight:800; font-variant-numeric:tabular-nums; flex:none; }
+  .pill.o { background:var(--orange-100); color:#a65f07; }
+  .pill.b { background:var(--blue-50); color:var(--blue-600); }
+  .todo-row b { flex:1; min-width:0; font-size:13.5px; font-weight:700; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .todo-row .go { font-size:12px; color:var(--green-700); font-weight:700; white-space:nowrap; }
+  .todo-empty { padding:12px 2px; font-size:12.5px; color:var(--muted); }
+
+  /* ---------- 最近操作（表格） ---------- */
+  .feed { padding:14px 14px 0; overflow:hidden; }
+  .feed h2 { font-size:15.5px; font-weight:800; margin:0 2px 8px; }
+  .feed-wrap { overflow-x:auto; padding-bottom:8px; }
+  .feed-tbl { width:100%; border-collapse:collapse; }
+  .feed-tbl th { text-align:left; font-size:10.5px; font-weight:700; color:var(--muted); padding:5px 4px; border-bottom:1px solid var(--line-soft); white-space:nowrap; }
+  .feed-tbl td { padding:7px 4px; font-size:11.5px; border-bottom:1px solid #f0f4f2; white-space:nowrap; vertical-align:middle; }
+  .feed-tbl td .mono { font-size:11px; }
+  .feed-tbl .tag { height:19px; font-size:10.5px; padding:0 6px; }
+  .feed-tbl tr:last-child td { border-bottom:0; }
+  .feed .foot-link { margin:2px -14px 0; width:calc(100% + 28px); }
+  .feed .empty-inline { padding:14px 2px; }
 
   /* ---------- 状态占位 ---------- */
   .state-box { padding:34px 16px; text-align:center; color:var(--muted); font-size:13.5px; display:flex; flex-direction:column; align-items:center; gap:8px; }
@@ -221,11 +243,13 @@
   .batch-lab i { width:6px; height:6px; border-radius:50%; background:var(--orange-500); }
   .tb-hint { font-size:12px; color:var(--muted); margin-left:auto; }
 
-  .grid { display:grid; grid-template-columns:minmax(0,1fr) 440px; gap:14px; margin-top:12px; align-items:start; }
+  .grid { display:grid; grid-template-columns:420px minmax(0,1fr); gap:14px; margin-top:12px; align-items:start; }
   .list { overflow:hidden; min-width:0; }
-  .list-head { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:11px 16px; border-bottom:1px solid var(--line-soft); }
+  .list-head { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:11px 16px 9px; }
   .list-head b { font-size:14px; font-weight:800; }
   .list-head span { font-size:12.5px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .qsearch { padding:0 14px 10px; border-bottom:1px solid var(--line-soft); }
+  #fQ { width:100%; height:36px; border:1px solid var(--line-strong); border-radius:10px; padding:0 12px; font-size:13px; background:#fff; }
   .qrow { display:block; width:100%; text-align:left; padding:12px 16px 12px 18px; border-bottom:1px solid #f0f4f2; position:relative; cursor:pointer; transition:background .12s; }
   .qrow:last-child { border-bottom:0; }
   .qrow:hover { background:#fafcfb; }
@@ -234,8 +258,8 @@
   .row-top .chip { max-width:170px; }
   .row-id { margin-left:auto; font-size:11.5px; color:#9db0aa; font-variant-numeric:tabular-nums; white-space:nowrap; }
   .row-prompt { margin-top:5px; font-size:14px; font-weight:600; line-height:1.5; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .row-bottom { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:7px; flex-wrap:wrap; }
-  .row-tags, .row-acts { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+  .row-tags { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:7px; }
+  .row-acts { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
   .row-acts.end { justify-content:flex-end; }
   .pager { display:flex; align-items:center; justify-content:center; gap:12px; padding:12px 16px; border-top:1px solid var(--line-soft); font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums; }
   .pager:empty { display:none; }
@@ -254,6 +278,9 @@
   .dw-id { margin-left:auto; font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; }
   .dw-topic { margin-top:9px; font-size:12.5px; color:var(--muted); }
   .dw-topic b { color:var(--ink-2); font-weight:700; }
+  .dw-meta { margin-top:9px; font-size:12.5px; color:var(--muted); line-height:1.8; }
+  .dw-meta b { color:var(--ink-2); font-weight:700; }
+  .meta-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px 14px; }
   .dw-q { margin-top:7px; font-size:15px; font-weight:800; line-height:1.55; overflow-wrap:anywhere; }
   .opts { margin-top:9px; display:grid; grid-template-columns:1fr 1fr; gap:7px; }
   .opt { display:flex; align-items:center; gap:8px; border:1px solid var(--line); border-radius:11px; padding:7px 9px; font-size:13.5px; font-weight:600; min-width:0; }
@@ -266,13 +293,18 @@
   .block { margin-top:9px; }
   .block h4 { font-size:12px; font-weight:800; color:var(--muted); letter-spacing:.6px; margin-bottom:3px; }
   .block p { font-size:12.5px; line-height:1.65; color:var(--ink-2); overflow-wrap:anywhere; }
+  .vrf { border:1px solid var(--line); border-radius:12px; padding:2px 11px; margin-top:4px; }
+  .vrf-row { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:7px 0; font-size:12.5px; color:var(--ink-2); }
+  .vrf-row + .vrf-row { border-top:1px dashed var(--line); }
+  .vrf-row b { font-weight:600; }
   .note { margin-top:10px; }
   .note-prev { margin-bottom:6px; padding:7px 10px; border-radius:10px; background:#f6faf8; border:1px dashed var(--line); font-size:12px; line-height:1.55; color:var(--ink-2); overflow-wrap:anywhere; }
   .note-prev b { color:var(--muted); font-weight:700; }
   .note textarea { width:100%; height:56px; resize:vertical; border:1px solid var(--line-strong); border-radius:11px; padding:8px 10px; font:inherit; font-size:12.5px; color:var(--ink); display:block; }
   .note textarea::placeholder { color:#9aada7; }
-  .dw-foot { display:flex; gap:7px; padding:11px 16px 13px; border-top:1px solid var(--line-soft); background:#fbfcfb; flex:none; }
-  .dw-foot .btn { flex:1; height:38px; border-radius:11px; font-size:13px; padding:0 6px; }
+  .dw-foot { display:flex; align-items:center; gap:7px; padding:11px 16px 13px; border-top:1px solid var(--line-soft); background:#fbfcfb; flex:none; }
+  .dw-foot .btn { flex:none; min-width:84px; height:38px; border-radius:11px; font-size:13px; padding:0 10px; }
+  .dw-hint { flex:1; min-width:0; font-size:11.5px; color:var(--muted); line-height:1.5; }
 
   /* ---------- 学科与上架 ---------- */
   .subj-head { padding:13px 18px; }
@@ -294,22 +326,58 @@
   #logsBody .state-box { padding:34px 16px 40px; }
   .mono { font-family:Consolas,"SFMono-Regular",Menlo,monospace; font-size:12.5px; }
 
-  /* ---------- 登录 / 创建管理员 / 设置弹窗（沿用原有逻辑） ---------- */
-  .login { min-height:100vh; display:grid; place-items:center; padding:20px; }
-  .login-card { width:100%; max-width:420px; background:#fff; border:1px solid var(--line); border-radius:20px; padding:26px 24px; box-shadow:0 24px 60px -30px rgba(18,51,44,.4); }
-  .login-brand { display:flex; align-items:center; gap:9px; font-size:19px; font-weight:800; }
-  .login-brand .mark { width:30px; height:30px; }
-  .login-brand .mark::after { top:-4px; right:2px; width:13px; height:8px; }
-  .login-brand .sub { font-size:13px; font-weight:600; color:var(--muted); }
-  .login-brand .badge { font-size:12px; font-weight:700; color:#9a5a08; background:var(--orange-100); padding:2px 9px; border-radius:999px; margin-left:2px; }
-  .login-card h1 { font-size:18px; font-weight:800; margin-top:14px; }
-  .login-card .lead { margin-top:6px; font-size:13px; color:var(--muted); line-height:1.7; }
-  .login-card input { width:100%; min-height:44px; margin-top:10px; border:1px solid var(--line-strong); border-radius:12px; padding:0 12px; font-size:15px; background:#fff; }
-  .login-card input:focus { border-color:var(--green-700); outline:none; box-shadow:0 0 0 3px rgba(0,121,95,.14); }
-  .login-card .btn { width:100%; min-height:44px; margin-top:12px; font-size:15px; }
-  .login-card .btn:disabled { opacity:.55; cursor:not-allowed; }
-  .login-err { margin-top:8px; font-size:13px; font-weight:600; color:#a33a22; min-height:20px; line-height:1.55; }
-  .login-err:empty { min-height:0; margin-top:0; }
+  /* ---------- 登录 / 创建管理员（整屏左右分栏）/ 设置弹窗 ---------- */
+  .login { min-height:100vh; display:flex; background:#f6f9f7; }
+  .login-brand { flex:1 1 50%; min-width:0; position:relative; overflow:hidden; background:linear-gradient(155deg,#0f6353 0%,#0a4a3d 52%,#07362d 100%); color:#fff; padding:44px 56px 40px; display:flex; flex-direction:column; }
+  .login-brand::before { content:""; position:absolute; width:760px; height:760px; border-radius:50%; left:-190px; bottom:-330px; background:radial-gradient(circle at 50% 30%,rgba(63,189,154,.28),rgba(63,189,154,.05) 62%,transparent 70%); }
+  .login-brand::after { content:""; position:absolute; width:560px; height:560px; border-radius:50%; left:-90px; bottom:-230px; border:1px solid rgba(255,255,255,.08); }
+  .login-brand > * { position:relative; z-index:2; }
+  .login-markrow { display:flex; align-items:center; gap:11px; }
+  .login-markrow .mark { width:38px; height:38px; }
+  .login-markrow .mark::after { top:-5px; right:3px; width:16px; height:10px; }
+  .login-markrow b { font-size:20px; font-weight:800; letter-spacing:.4px; }
+  .login-markrow .badge { margin-left:6px; font-size:11px; font-weight:800; color:#7a4707; background:var(--orange-100); padding:2px 9px; border-radius:999px; }
+  .login-hero { margin-top:clamp(40px,11vh,104px); }
+  .login-hero .kicker { font-size:14px; letter-spacing:2px; color:rgba(255,255,255,.62); font-weight:600; }
+  .login-hero h1 { font-size:clamp(30px,3.2vw,44px); font-weight:800; line-height:1.22; margin-top:12px; letter-spacing:.5px; }
+  .login-hero p { font-size:15.5px; color:rgba(255,255,255,.78); margin-top:14px; line-height:1.75; max-width:430px; }
+  .login-mascot { margin-top:auto; display:flex; align-items:flex-end; gap:22px; }
+  .login-mascot svg { width:min(300px,36vw); height:auto; flex:none; filter:drop-shadow(0 24px 34px rgba(0,0,0,.28)); }
+  .login-mascot .quote { padding-bottom:30px; }
+  .login-mascot .quote b { display:block; font-size:15px; font-weight:800; }
+  .login-mascot .quote span { display:block; font-size:13px; color:rgba(255,255,255,.68); line-height:1.7; margin-top:6px; max-width:220px; }
+  .login-form { flex:1 1 50%; min-width:0; display:flex; align-items:center; justify-content:center; padding:40px 48px; }
+  .login-box { width:100%; max-width:400px; }
+  .login-box h2 { font-size:28px; font-weight:800; letter-spacing:.3px; }
+  .login-box h1 { font-size:24px; font-weight:800; letter-spacing:.3px; }
+  .login-box .lead { font-size:13.5px; color:var(--muted); margin-top:8px; line-height:1.7; }
+  .login-field { margin-top:18px; }
+  .login-field label { display:block; font-size:13.5px; font-weight:700; color:var(--ink-2); margin-bottom:8px; }
+  .login-input { display:flex; align-items:center; gap:10px; height:48px; border:1px solid var(--line-strong); border-radius:12px; background:#fff; padding:0 14px; transition:border-color .15s, box-shadow .15s; }
+  .login-input:focus-within { border-color:var(--green-600); box-shadow:0 0 0 3px rgba(10,143,116,.12); }
+  .login-input svg { flex:none; color:#9aada7; }
+  .login-input input { flex:1; min-width:0; height:100%; border:0; outline:0; background:none; font-size:14.5px; color:var(--ink); }
+  .login-input input::placeholder { color:#9aada7; }
+  #setupForm input { width:100%; height:46px; border:1px solid var(--line-strong); border-radius:12px; padding:0 14px; font-size:14.5px; background:#fff; }
+  #setupForm input:focus { border-color:var(--green-600); outline:none; box-shadow:0 0 0 3px rgba(10,143,116,.12); }
+  .pwd-eye { flex:none; font-size:12.5px; font-weight:700; color:var(--green-700); padding:5px 7px; border-radius:7px; }
+  .pwd-eye:hover { background:var(--green-50); }
+  .login-err { margin-top:12px; font-size:12.5px; font-weight:600; color:var(--red-600); background:var(--red-50); border:1px solid #f4d3c9; border-radius:10px; padding:9px 11px; line-height:1.55; }
+  .login-err:empty { display:none; margin-top:0; padding:0; border:0; background:none; }
+  .login-submit { margin-top:20px; width:100%; height:50px; border-radius:12px; font-size:15.5px; }
+  .login-submit:disabled { opacity:.55; cursor:not-allowed; }
+  .student-link { margin-top:16px; text-align:center; font-size:13px; color:var(--muted); }
+  .student-link a { color:var(--green-700); font-weight:700; text-decoration:none; }
+  .student-link a:hover { text-decoration:underline; }
+  .form-foot { margin-top:38px; padding-top:16px; border-top:1px solid var(--line); display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; font-size:12px; color:#93a6a0; }
+  @media (max-width:1000px) {
+    .login { flex-direction:column; }
+    .login-brand { flex:none; padding:18px 22px 16px; }
+    .login-hero { margin-top:12px; }
+    .login-hero h1 { font-size:22px; }
+    .login-hero p, .login-mascot { display:none; }
+    .login-form { padding:22px 20px 44px; align-items:flex-start; }
+  }
   .modal { position:fixed; inset:0; z-index:80; display:grid; place-items:center; padding:16px; background:rgba(18,51,44,.45); overflow:auto; }
   .modal-card { width:100%; max-width:440px; max-height:92vh; overflow:auto; background:#fff; border-radius:20px; padding:22px 22px 20px; box-shadow:0 30px 70px -30px rgba(18,51,44,.55); }
   .modal-head { display:flex; align-items:center; justify-content:space-between; gap:10px; }
@@ -330,8 +398,8 @@
 
   /* ---------- 响应式 ---------- */
   @media (max-width:1180px) {
-    .cols { grid-template-columns:1fr 300px; }
-    .grid { grid-template-columns:minmax(0,1fr) 400px; }
+    .cols { grid-template-columns:minmax(0,1fr) 340px; }
+    .grid { grid-template-columns:380px minmax(0,1fr); }
   }
   @media (max-width:1080px) {
     .app { flex-direction:column; }
@@ -341,6 +409,8 @@
     .brand .mark::after { top:-3px; right:2px; width:12px; height:7px; }
     .brand b { font-size:15px; }
     .brand small { display:none; }
+    .nav-group { display:none; }
+    .side-tag { display:none; }
     .nav { margin-top:0; flex-direction:row; flex:1 1 240px; min-width:0; overflow-x:auto; gap:2px; order:3; padding-bottom:2px; }
     .nav a { height:36px; padding:0 10px; font-size:13px; flex:none; gap:7px; }
     .nav a.on::before { display:none; }
@@ -373,46 +443,99 @@
     .status-tabs .st { padding:0 9px; font-size:12.5px; }
     .toolbar { padding:10px; }
     .tb-row { gap:6px; }
-    .todo .go { flex-direction:column; }
     .brand .sub { display:none; }
+    .dw-foot { flex-wrap:wrap; }
+    .dw-hint { flex-basis:100%; }
+    .grade-row { gap:8px; padding:11px 12px; }
+    .grade-row .sub { display:none; }
+    .grade-row .pct { width:auto; }
   }
 </style>
 </head>
 <body>
 <div id="login" class="login" hidden>
-  <div class="login-card">
-    <div class="login-brand"><span class="mark" aria-hidden="true"></span>小橘练习 <span class="sub">· 管理后台</span> <span class="badge">测试版</span></div>
+  <section class="login-brand" aria-hidden="true">
+    <div class="login-markrow"><span class="mark"></span><b>小橘练习</b><span class="badge">测试版</span></div>
+    <div class="login-hero">
+      <div class="kicker">初中题库 / 管理后台</div>
+      <h1>小橘练习工作台</h1>
+      <p>审核题目与解析，管理各年级的上架进度，让每一道题都经得起推敲。</p>
+    </div>
+    <div class="login-mascot">
+      <svg viewBox="0 0 330 300" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <ellipse cx="165" cy="272" rx="118" ry="16" fill="rgba(0,0,0,.22)"/>
+        <circle cx="165" cy="150" r="104" fill="#FFA733"/>
+        <circle cx="165" cy="150" r="104" fill="url(#lg1)"/>
+        <path d="M150 52c8-24 30-38 52-36-4 22-20 38-44 42" fill="#3FBD7F"/>
+        <path d="M156 54c10-14 24-24 40-28" stroke="#1F8A5E" stroke-width="4" stroke-linecap="round"/>
+        <ellipse cx="128" cy="140" rx="11" ry="14" fill="#12332C"/>
+        <ellipse cx="202" cy="140" rx="11" ry="14" fill="#12332C"/>
+        <circle cx="132" cy="135" r="3.5" fill="#fff"/>
+        <circle cx="206" cy="135" r="3.5" fill="#fff"/>
+        <ellipse cx="104" cy="170" rx="14" ry="8" fill="#FF7E5F" opacity=".75"/>
+        <ellipse cx="226" cy="170" rx="14" ry="8" fill="#FF7E5F" opacity=".75"/>
+        <path d="M148 172c8 12 26 12 34 0" stroke="#12332C" stroke-width="6" stroke-linecap="round"/>
+        <path d="M84 214c26-14 58-14 84 0v44H84z" fill="#0A7A64"/>
+        <path d="M168 214c26-14 58-14 84 0v44h-84z" fill="#0E8F76"/>
+        <path d="M165 212v48" stroke="#083A31" stroke-width="5"/>
+        <path d="M100 232h48M100 244h36M182 232h48M182 244h36" stroke="rgba(255,255,255,.55)" stroke-width="4" stroke-linecap="round"/>
+        <g transform="rotate(24 262 196)">
+          <rect x="252" y="120" width="22" height="112" rx="8" fill="#FF6B4A"/>
+          <rect x="252" y="120" width="22" height="22" rx="8" fill="#FFD9A8"/>
+          <path d="M252 232h22l-11 22z" fill="#F5D7B8"/>
+          <path d="M258 246l5 8 5-8z" fill="#12332C"/>
+        </g>
+        <path d="M44 96l4 10 10 4-10 4-4 10-4-10-10-4 10-4z" fill="#fff" opacity=".9"/>
+        <path d="M286 74l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" fill="#fff" opacity=".75"/>
+        <circle cx="62" cy="176" r="5" fill="#fff" opacity=".5"/>
+        <defs>
+          <radialGradient id="lg1" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(124 108) rotate(52) scale(150)">
+            <stop stop-color="#FFD27A"/><stop offset=".55" stop-color="#FFA733"/><stop offset="1" stop-color="#F08A12"/>
+          </radialGradient>
+        </defs>
+      </svg>
+      <div class="quote"><b>把关每一道题</b><span>学生通过微信在手机上刷题练习；管理员在这里核对题干、答案与解析。</span></div>
+    </div>
+  </section>
+  <section class="login-form">
+    <div class="login-box">
 
     <!-- 首次部署、还没有管理员账号时显示：创建管理员 -->
     <div id="setupBox" hidden>
       <h1>创建管理员账号</h1>
       <p class="lead">当前系统还没有管理员。请设置管理员用户名和密码（可选填手机号），创建第一个管理员账号（只能创建一次）；创建后自动登录。之后管理员用「用户名或手机号 + 密码」登录，账号设置里可以改用户名和密码。</p>
       <form id="setupForm" novalidate>
-        <input id="setupUsername" type="text" maxlength="16" autocomplete="username" placeholder="管理员用户名（2–16 位中文、字母、数字或下划线）" aria-label="管理员用户名" />
-        <input id="setupPwd" type="password" autocomplete="new-password" placeholder="设置密码（8–64 位，含字母和数字）" aria-label="设置密码" />
-        <input id="setupPwd2" type="password" autocomplete="new-password" placeholder="再次输入密码" aria-label="确认密码" />
-        <input id="setupPhone" type="tel" inputmode="numeric" maxlength="11" autocomplete="tel" placeholder="手机号（可选，用于手机号 + 密码登录）" aria-label="手机号（可选）" />
+        <div class="login-field"><label for="setupUsername">管理员用户名</label><input id="setupUsername" type="text" maxlength="16" autocomplete="username" placeholder="2–16 位中文、字母、数字或下划线" aria-label="管理员用户名" /></div>
+        <div class="login-field"><label for="setupPwd">设置密码</label><input id="setupPwd" type="password" autocomplete="new-password" placeholder="8–64 位，含字母和数字" aria-label="设置密码" /></div>
+        <div class="login-field"><label for="setupPwd2">确认密码</label><input id="setupPwd2" type="password" autocomplete="new-password" placeholder="再次输入密码" aria-label="确认密码" /></div>
+        <div class="login-field"><label for="setupPhone">手机号（可选）</label><input id="setupPhone" type="tel" inputmode="numeric" maxlength="11" autocomplete="tel" placeholder="用于手机号 + 密码登录，可留空" aria-label="手机号（可选）" /></div>
         <div class="login-err" id="setupErr" role="alert"></div>
-        <button class="btn primary" id="setupSubmit" type="submit">创建管理员账号</button>
+        <button class="btn primary login-submit" id="setupSubmit" type="submit">创建管理员账号</button>
       </form>
       <p class="lead" style="margin-top:12px">用户名不能是纯数字，也不能与他人重复；手机号可以不填。密码在服务端加盐哈希后保存，不存明文。</p>
     </div>
 
     <!-- 已有管理员时显示：登录 -->
     <div id="loginBox" hidden>
-      <h1>管理员登录</h1>
-      <p class="lead">使用「用户名或手机号 + 密码」登录管理员账号。登录状态只保存在本标签页，关闭标签页后需重新登录。</p>
-
+      <h2>管理员登录</h2>
+      <p class="lead">登录状态仅在当前标签页有效，关闭标签页后需重新登录。</p>
       <form id="pwdForm" novalidate>
-        <input id="loginId" type="text" autocomplete="username" placeholder="用户名或手机号" aria-label="用户名或手机号" />
-        <input id="loginPwd" type="password" autocomplete="current-password" placeholder="登录密码" aria-label="密码" />
+        <div class="login-field">
+          <label for="loginId">用户名或手机号</label>
+          <div class="login-input"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c1.2-3.6 3.8-5.5 7-5.5s5.8 1.9 7 5.5"/></svg><input id="loginId" type="text" autocomplete="username" placeholder="请输入管理员账号" aria-label="用户名或手机号" /></div>
+        </div>
+        <div class="login-field">
+          <label for="loginPwd">登录密码</label>
+          <div class="login-input"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg><input id="loginPwd" type="password" autocomplete="current-password" placeholder="请输入登录密码" aria-label="登录密码" /><button class="pwd-eye" id="pwdEye" type="button" aria-label="显示密码">显示</button></div>
+        </div>
         <div class="login-err" id="loginErr" role="alert"></div>
-        <button class="btn primary" id="pwdSubmit" type="submit">登录</button>
+        <button class="btn primary login-submit" id="pwdSubmit" type="submit">登录管理后台</button>
       </form>
-
-      <p class="lead" style="margin-top:12px">学生请到 <a href="/" style="color:var(--green-700);font-weight:600">用户端</a> 使用微信登录。管理员账号与学生账号互不通用。</p>
+      <p class="student-link">学生请前往 <a href="/" id="studentEntry">用户端微信登录 ↗</a></p>
+      <div class="form-foot"><span>小橘练习 · 管理后台</span><span>管理员与学生账号互不通用</span></div>
     </div>
-  </div>
+    </div>
+  </section>
 </div>
 
 <div id="app" class="app" hidden>
@@ -422,10 +545,13 @@
       <div><b>小橘练习</b><small>管理后台 · 测试版</small></div>
     </div>
     <nav class="nav" id="nav" aria-label="后台导航">
-      <a href="#/overview" data-nav="overview"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>概览</a>
+      <div class="nav-group">工作空间</div>
+      <a href="#/overview" data-nav="overview"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>运营概览</a>
       <a href="#/review" data-nav="review"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5h9a3 3 0 0 1 3 3V21H8a3 3 0 0 1-3-3z"/><path d="m8.5 11 2 2 4-4"/></svg>题目审核<span class="num" id="navPending" hidden>0</span></a>
       <a href="#/subjects" data-nav="subjects"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5C4 4.7 4.7 4 5.5 4H19v16H5.5C4.7 20 4 19.3 4 18.5z"/><path d="M4 9h15M4 14h15"/></svg>学科与上架<span class="dim" id="navSubjects">—</span></a>
+      <div class="nav-group">管理</div>
       <a href="#/logs" data-nav="logs"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg>操作日志<span class="dim" id="navLogs">—</span></a>
+      <button type="button" class="nav-settings" id="navSettings" data-act="settings"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.9 2.8l-.1-.1a1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-.3-1.9V9a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0 1-1.5z"/></svg>账号设置</button>
     </nav>
     <div class="side-foot">
       <div class="me-menu" id="meMenu" hidden>
@@ -437,6 +563,7 @@
         <span class="me-text"><b id="adminName"></b><small>管理员</small></span>
         <svg class="me-chev" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.7)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
       </button>
+      <div class="side-tag">初中版 · 内容管理</div>
     </div>
   </aside>
 
@@ -445,6 +572,8 @@
       <div class="crumb">管理后台 <span>/</span> <b id="crumbNow">概览</b></div>
       <div class="top-actions">
         <a class="btn soft" href="/" target="_blank" rel="noopener">查看学生端 <span aria-hidden="true">↗</span></a>
+        <button class="btn" id="refreshBtn" type="button" data-act="refresh-all">刷新</button>
+        <button class="btn primary" id="enterReviewBtn" type="button" data-act="go" data-view="review">进入审核 →</button>
         <button class="btn" id="settingsBtn" type="button">账号设置</button>
       </div>
     </header>
@@ -454,30 +583,32 @@
       <section class="view" id="view-overview" hidden aria-label="概览">
         <div class="pagehead">
           <div>
-            <h1>概览</h1>
+            <h1>运营概览</h1>
             <p id="ovSub">题库审核与上架进度一目了然</p>
           </div>
           <span class="tag todo" id="ovWho" style="height:26px;padding:0 11px">当前账号：—</span>
         </div>
         <div class="err-bar" id="ovErr" hidden></div>
         <div class="kpis" id="kpis"></div>
+        <div class="kpis learn-kpis" id="learnKpis" style="margin-top:12px"></div>
+        <p class="ai-note" id="aiNote">AI 审核与程序验证尚未接入后台，当前仅展示真实库统计；未接入的能力不显示估算数字。</p>
         <div class="cols">
-          <section class="panel">
+          <section class="panel" id="gradePanel">
             <div class="panel-head">
               <div>
-                <h2>各年级学科上架进度</h2>
-                <p>批量操作前请先确认已抽查题目；按学科整组通过并上架</p>
+                <h2>各年级上架进度</h2>
+                <p id="gradeSub">—</p>
               </div>
-              <div id="dashGradeTabs"></div>
+              <button class="head-link" type="button" data-act="go" data-view="subjects">按学科查看 →</button>
             </div>
-            <div class="tbl-wrap"><table class="ptable" id="dashTable"></table></div>
-            <button class="foot-link" type="button" data-act="go" data-view="subjects"><span>查看全部学科</span><span aria-hidden="true">→</span></button>
+            <div id="gradeRows"></div>
+            <div class="grade-foot"><span id="gradeFootText">—</span><button class="head-link" type="button" data-act="go" data-view="subjects">查看全部学科 →</button></div>
           </section>
           <div class="sidecol">
             <section class="panel todo" id="todoCard" aria-label="审核待办"></section>
             <section class="panel feed" aria-label="最近操作">
               <h2>最近操作</h2>
-              <div id="feedList"></div>
+              <div class="feed-wrap"><table class="feed-tbl"><thead><tr><th>操作时间</th><th>操作对象</th><th>动作</th><th>结果</th><th>操作人</th></tr></thead><tbody id="feedBody"></tbody></table></div>
               <button class="foot-link" type="button" data-act="go" data-view="logs"><span>查看全部日志</span><span aria-hidden="true">→</span></button>
             </section>
           </div>
@@ -489,7 +620,7 @@
         <div class="pagehead">
           <div>
             <h1>题目审核</h1>
-            <p>逐题查看题干、选项、答案与解析，再决定通过、驳回或上架；点击题目在右侧查看详情</p>
+            <p id="rvSub">逐题核对题干、答案与解析后再通过或上架</p>
           </div>
         </div>
         <div class="panel toolbar">
@@ -499,8 +630,6 @@
               <option value="">全部年级</option><option value="7">七年级</option><option value="8">八年级</option><option value="9">九年级</option>
             </select>
             <select class="sel" id="fSubject" aria-label="学科筛选"><option value="">全部学科</option></select>
-            <input id="fQ" type="search" placeholder="搜索题目 ID / 题干 / 知识点" aria-label="搜索题目" />
-            <button class="btn primary" id="searchBtn" type="button" data-act="search">查询</button>
             <button class="btn" id="clearBtn" type="button" data-act="reset-filter">重置</button>
           </div>
           <div class="tb-row">
@@ -519,8 +648,9 @@
         </div>
 
         <div class="grid" id="reviewGrid">
-          <section class="panel list" aria-label="题目列表">
-            <div class="list-head"><b>题目列表</b><span id="listCount"></span></div>
+          <section class="panel list" aria-label="审核队列">
+            <div class="list-head"><b>审核队列</b><span id="listCount"></span></div>
+            <div class="qsearch"><input id="fQ" type="search" placeholder="搜索题号或题干" aria-label="搜索题目" /></div>
             <div id="list" aria-live="polite"></div>
             <div class="pager" id="pager"></div>
           </section>
@@ -534,8 +664,8 @@
             <div class="dw-foot" id="dwFoot" style="display:none"></div>
             <div class="dw-empty" id="dwEmpty">
               <span class="ico" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5h9a3 3 0 0 1 3 3V21H8a3 3 0 0 1-3-3z"/><path d="M9 10h5M9 13.5h5"/><path d="M17 7.5h2a2 2 0 0 1 2 2V21"/></svg></span>
-              <b>点击左侧题目查看详情</b>
-              <p>这里会显示完整题干、选项、正确答案、解析与学习提示，并可以直接通过、驳回、上架或下架。</p>
+              <b>从左侧审核队列选择题目</b>
+              <p>这里会显示完整题干、选项、标准答案、解析与学习提示，并可以直接通过、驳回、上架或下架。</p>
             </div>
           </aside>
         </div>
@@ -609,7 +739,7 @@
 (function () {
   'use strict'
   var TOKEN_KEY = 'xiaoju_admin_token'
-  var VIEWS = { overview: '概览', review: '题目审核', subjects: '学科与上架', logs: '操作日志' }
+  var VIEWS = { overview: '运营概览', review: '题目审核', subjects: '学科与上架', logs: '操作日志' }
   var GRADE = { 7: '七年级', 8: '八年级', 9: '九年级' }
   var STATUS = { pending: '待审核', approved: '已通过', rejected: '已驳回' }
   var ACTION_LABEL = { approve_publish: '通过并上架', approve: '仅通过', unpublish: '下架', reset: '重置审核', reject: '驳回' }
@@ -624,8 +754,8 @@
 
   var state = {
     token: sessionStorage.getItem(TOKEN_KEY) || '', user: null, needSetup: false,
-    view: '', summary: null, summaryErr: '', dashGrade: 'all',
-    filter: { status: '', grade: '', subject: '', q: '' },
+    view: '', summary: null, summaryErr: '',
+    filter: { status: '', grade: '', subject: '', q: '', publishedOnly: false },
     page: 1, pageSize: 20, total: 0, list: [], listSeq: 0, listLoading: false, listErr: '',
     selectedId: null, selected: null, busy: false,
     subjGrade: 'all', subjQ: '',
@@ -813,14 +943,15 @@
   }
 
   function resetData() {
-    state.summary = null; state.summaryErr = ''; state.dashGrade = 'all'
-    state.filter = { status: '', grade: '', subject: '', q: '' }
+    state.summary = null; state.summaryErr = ''
+    state.filter = { status: '', grade: '', subject: '', q: '', publishedOnly: false }
     state.page = 1; state.total = 0; state.list = []; state.listLoading = false; state.listErr = ''; state.selectedId = null; state.selected = null; state.busy = false
     state.subjGrade = 'all'; state.subjQ = ''
     state.logs = []; state.logsErr = ''; state.logsLoading = false; state.logFilter = 'all'
     state.view = ''
-    ;['kpis', 'dashTable', 'dashGradeTabs', 'todoCard', 'feedList', 'list', 'pager', 'statusTabs', 'subjTable', 'subjTabs', 'logsBody', 'logChips'].forEach(function (id) { var el = $(id); if (el) el.innerHTML = '' })
+    ;['kpis', 'gradeRows', 'todoCard', 'feedBody', 'list', 'pager', 'statusTabs', 'subjTable', 'subjTabs', 'logsBody', 'logChips', 'learnKpis'].forEach(function (id) { var el = $(id); if (el) el.innerHTML = '' })
     $('listCount').textContent = ''; $('subjCount').textContent = ''; $('ovErr').hidden = true
+    $('gradeSub').textContent = '—'; $('gradeFootText').textContent = '—'
     $('navPending').hidden = true; $('navPending').textContent = '0'
     $('navSubjects').textContent = '—'; $('navLogs').textContent = '—'
     $('fGrade').value = ''; $('fQ').value = ''; $('bGrade').value = ''; $('subjQ').value = ''
@@ -874,7 +1005,7 @@
     $('crumbNow').textContent = VIEWS[view]
     window.scrollTo({ top: 0 })
     if (view === 'overview') { if (!state.summary) loadSummary(); else renderSummaryAll(); loadLogsAll(true) }
-    else if (view === 'review') { loadList() }
+    else if (view === 'review') { loadList({ autoSelect: true }) }
     else if (view === 'subjects') { renderSubjects() }
     else if (view === 'logs') { loadLogsAll(true) }
   }
@@ -1087,9 +1218,7 @@
       return
     }
     err.hidden = true
-    var t = state.summary.totals, groups = state.summary.groups
-    var gradeCount = {}, subjSet = {}
-    groups.forEach(function (g) { gradeCount[g.grade] = 1; subjSet[g.subject] = 1 })
+    var t = state.summary.totals
     var approvedOffAll = Math.max(0, t.approved - t.published)
     var ico = function (d) { return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>' }
     var card = function (k, label, icoCls, svg, num, sub, cls) {
@@ -1098,32 +1227,58 @@
         '<b>' + num + '</b><small>' + sub + '</small></button>'
     }
     var pctPub = pct(t.published, t.total)
+    var pendingNote = Math.min(Number(t.pendingNote) || 0, t.pending)
     box.innerHTML =
-      card('total', '题库总数', 'blue', ico('<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h8M8 17h5"/>'), t.total,
-        '覆盖 <em>' + Object.keys(gradeCount).length + '</em> 个年级 · <em>' + Object.keys(subjSet).length + '</em> 个学科') +
-      card('pending', '待审核', 'orange', ico('<path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="8.5"/>'), t.pending,
-        t.pending > 0 ? '<em>去审核 →</em>' + (approvedOffAll > 0 ? ' · 其中 ' + approvedOffAll + ' 题已通过待上架' : '') : (approvedOffAll > 0 ? '其中 ' + approvedOffAll + ' 题已通过待上架' : '暂无待审核题目'), 'warn') +
-      card('published', '已上架', 'green', ico('<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>'), t.published,
-        '占题库 <em>' + pctPub + '%</em>', 'ok') +
+      card('published', '已上架', 'green', ico('<path d="m5 12.5 4.5 4.5L19 7.5"/>'), t.published,
+        t.total > 0 ? '占全部题目的 <em>' + pctPub + '%</em>' : '暂无题目', 'ok') +
+      card('pending', '待审核', 'orange', ico('<path d="M12 8v4l2.5 1.5"/><circle cx="12" cy="12" r="8.5"/>'), t.pending,
+        pendingNote > 0 ? '其中 <em>' + pendingNote + ' 道</em>需要优先复核' : '待逐题复核', 'warn') +
+      card('approved', '已通过未上架', 'blue', ico('<rect x="4" y="5" width="16" height="14" rx="2"/><path d="m9 12 2 2 4-4"/>'), approvedOffAll,
+        approvedOffAll > 0 ? '可按学科集中处理' : '暂无待上架题目', '') +
       card('rejected', '已驳回', 'red', ico('<circle cx="12" cy="12" r="8.5"/><path d="m9 9 6 6M15 9l-6 6"/>'), t.rejected,
-        t.rejected > 0 ? '待重新核对或批量重置' : '暂无被驳回的题目', 'bad')
+        t.rejected > 0 ? '查看驳回原因' : '暂无驳回题目', 'bad')
+    var lk = $('learnKpis')
+    if (lk) {
+      var L = state.summary.learning || { users: 0, usersToday: 0, activeToday: 0, attemptsToday: 0, attemptsTotal: 0, accuracy: 0 }
+      var per = L.activeToday > 0 ? (L.attemptsToday / L.activeToday).toFixed(1) : null
+      lk.innerHTML =
+        card('learn-users', '注册用户', 'blue', ico('<circle cx="12" cy="8" r="3.5"/><path d="M5 20c1.2-3.6 3.8-5.5 7-5.5s5.8 1.9 7 5.5"/>'), L.users, '今日新增 <em>' + L.usersToday + '</em> 人') +
+        card('learn-active', '今日活跃', 'green', ico('<path d="M3 12h4l2.5-6 4 12L16 12h5"/>'), L.activeToday, '今日答题 <em>' + L.attemptsToday + '</em> 次') +
+        card('learn-attempts', '总答题', 'orange', ico('<path d="M5 4.5h9a3 3 0 0 1 3 3V21H8a3 3 0 0 1-3-3z"/><path d="m8.5 11 2 2 4-4"/>'), L.attemptsTotal, '平均正确率 <em>' + (Number(L.accuracy) || 0).toFixed(1) + '%</em>') +
+        card('learn-today', '今日答题', 'blue', ico('<path d="M4 19V5M4 19h16"/><path d="M8 15l3-4 3 2 4-6"/>'), L.attemptsToday, per !== null ? '活跃用户人均 <em>' + per + '</em> 题' : '今日暂无活跃用户')
+    }
   }
 
-  function groupRow(g) {
-    var m = metrics(g), st = statusOf(m)
-    var canPub = m.pending + m.approvedOff > 0
-    var pubText = m.published > 0 ? '已上架' : '无需上架'
-    return '<tr>' +
-      '<td><b>' + GRADE[g.grade] + ' · ' + esc(g.subject) + '</b><span class="sub">' + m.pending + ' 题待审核 / ' + m.approvedOff + ' 题已通过</span></td>' +
-      '<td class="num">' + m.total + '</td>' +
-      '<td><div class="prog"><span class="bar"><i style="width:' + pct(m.published, m.total) + '%"></i></span><span>' + m.published + ' / ' + m.total + '</span></div></td>' +
-      '<td><span class="tag ' + st.cls + '">' + st.text + '</span></td>' +
-      '<td><div class="row-acts">' +
-        (canPub
-          ? '<button class="btn primary sm" type="button" data-act="group-batch" data-batch="approve_publish" data-grade="' + g.grade + '" data-subject="' + esc(g.subject) + '">通过并上架</button>'
-          : '<button class="btn sm" type="button" disabled>' + pubText + '</button>') +
-        '<button class="btn danger sm" type="button" data-act="group-batch" data-batch="unpublish" data-grade="' + g.grade + '" data-subject="' + esc(g.subject) + '"' + (m.published > 0 ? '' : ' disabled') + '>下架</button>' +
-      '</div></td></tr>'
+  function renderGradeProgress() {
+    var box = $('gradeRows'), sub = $('gradeSub'), foot = $('gradeFootText')
+    if (!box) return
+    if (!state.summary) {
+      box.innerHTML = '<div class="empty-inline">' + (state.summaryErr ? esc('加载失败：' + state.summaryErr) : '正在加载…') + '</div>'
+      if (sub) sub.textContent = '—'
+      if (foot) foot.textContent = '—'
+      return
+    }
+    var groups = state.summary.groups, t = state.summary.totals
+    var byGrade = {}
+    groups.forEach(function (g) {
+      var d = byGrade[g.grade] || (byGrade[g.grade] = { total: 0, published: 0, subjects: 0 })
+      d.total += Number(g.total) || 0
+      d.published += Number(g.published) || 0
+      d.subjects += 1
+    })
+    if (sub) sub.textContent = '上架 ' + t.published + ' 题 / 题库 ' + t.total + ' 题'
+    box.innerHTML = [7, 8, 9].map(function (g) {
+      var d = byGrade[g] || { total: 0, published: 0, subjects: 0 }
+      return '<button type="button" class="grade-row" data-act="grade-row" data-grade="' + g + '" aria-label="' + GRADE[g] + '上架进度，点击查看该年级全部题目">' +
+        '<b>' + GRADE[g] + '</b>' +
+        '<span class="bar"><i style="width:' + pct(d.published, d.total) + '%"></i></span>' +
+        '<span class="num">' + d.published + ' / ' + d.total + '</span>' +
+        '<span class="pct">' + pct(d.published, d.total) + '%</span>' +
+        '<span class="sub">' + d.subjects + ' 个学科</span></button>'
+    }).join('')
+    var subjDedup = {}
+    groups.forEach(function (g) { subjDedup[g.subject] = 1 })
+    if (foot) foot.textContent = '去重后共 ' + Object.keys(subjDedup).length + ' 个学科 · ' + t.total + ' 题'
   }
 
   var GRADE_OPTIONS = [['all', '全部年级', '全'], ['7', '七年级', '7'], ['8', '八年级', '8'], ['9', '九年级', '9']]
@@ -1175,23 +1330,6 @@
     '</div>'
   }
 
-  function renderDashTabs() {
-    renderGradeSelect($('dashGradeTabs'), state.dashGrade, 'dash-grade', '', 'dashGradeMenu', '按年级筛选')
-  }
-
-  function renderDash() {
-    renderDashTabs()
-    var tbl = $('dashTable')
-    if (!state.summary) { tbl.innerHTML = '<tbody><tr><td><div class="empty-inline">' + (state.summaryErr ? '概览数据加载失败，请点击上方「重试」' : '正在加载…') + '</div></td></tr></tbody>'; return }
-    var all = state.summary.groups
-    var rows = all.filter(function (g) { return state.dashGrade === 'all' || String(g.grade) === String(state.dashGrade) })
-    var shown = rows.slice(0, 8)
-    var link = document.querySelector('#view-overview .foot-link[data-view="subjects"] span')
-    if (link) link.textContent = '查看全部 ' + all.length + ' 个学科'
-    tbl.innerHTML = '<thead><tr><th>年级 · 学科</th><th>题数</th><th>上架进度</th><th>状态</th><th>快捷操作</th></tr></thead><tbody>' +
-      (shown.length ? shown.map(groupRow).join('') : '<tr><td colspan="5"><div class="empty-inline">该年级暂无题目</div></td></tr>') + '</tbody>'
-  }
-
   function renderTodo() {
     var box = $('todoCard')
     if (!state.summary) {
@@ -1201,28 +1339,46 @@
       return
     }
     var t = state.summary.totals
+    var pendingNote = Math.min(Number(t.pendingNote) || 0, t.pending)
+    var rest = Math.max(0, t.pending - pendingNote)
     var off = Math.max(0, t.approved - t.published)
-    var top = state.summary.groups.filter(function (g) { return g.pending > 0 }).sort(function (a, b) { return b.pending - a.pending }).slice(0, 3)
-    var html = '<h2>审核待办</h2><div class="big"><b>' + t.pending + '</b><span>题待审核' + (off > 0 ? ' · 另有 ' + off + ' 题已通过待上架' : '') + '</span></div>' +
-      '<div class="go"><button class="btn primary" type="button" data-act="todo-review" data-status="pending">去审核题目</button><button class="btn" type="button" data-act="go" data-view="subjects">按学科批量处理</button></div>'
-    if (top.length) {
-      html += '<div class="todo-list">' + top.map(function (g) {
-        return '<button class="todo-item" type="button" data-act="todo-review" data-status="pending" data-grade="' + g.grade + '" data-subject="' + esc(g.subject) + '"><b>' + GRADE[g.grade] + ' · ' + esc(g.subject) + '</b><span>' + g.pending + ' 题待审 →</span></button>'
-      }).join('') + '</div>'
-    } else {
-      html += '<div class="todo-empty">暂无待审核题目，题库都已处理。</div>'
+    var row = function (pillCls, n, label, status, pubOnly) {
+      return '<button type="button" class="todo-row" data-act="todo-review" data-status="' + status + '"' + (pubOnly ? ' data-pubonly="1"' : '') + '><span class="pill ' + pillCls + '">' + n + '</span><b>' + label + '</b><span class="go">查看 →</span></button>'
     }
-    box.innerHTML = html
+    box.innerHTML = '<h2>审核待办</h2><div class="todo-list">' +
+      row('o', pendingNote, '优先复核（带审核备注）', 'pending') +
+      row('o', rest, '其余待审', 'pending') +
+      row('b', off, '批量上架确认', 'approved', true) + '</div>'
+  }
+
+  function feedTime(iso) {
+    var d = new Date(iso)
+    if (isNaN(d.getTime())) return '—'
+    var p = function (n) { return (n < 10 ? '0' : '') + n }
+    var now = new Date()
+    var sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()
+    return sameDay ? p(d.getHours()) + ':' + p(d.getMinutes()) : (d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes())
+  }
+
+  function feedResult(a) {
+    if (a === 'publish' || a === 'batch_approve_publish') return ['已上架', 'ok']
+    if (a === 'unpublish' || a === 'batch_unpublish') return ['已下架', 'idle']
+    if (a === 'review_approve' || a === 'approve' || a === 'batch_approve') return ['待上架', 'blue']
+    if (a === 'review_reject' || a === 'reject' || a === 'batch_reject') return ['待修订', 'red']
+    if (a === 'review_reset' || a === 'reset' || a === 'batch_reset' || a === 'auto_reset_on_change') return ['待审核', 'todo']
+    return ['—', 'idle']
   }
 
   function renderFeed() {
-    var box = $('feedList')
-    if (state.logsLoading && !state.logs.length) { box.innerHTML = '<div class="state-box" style="padding:18px 0"><span class="spinner"></span></div>'; return }
-    if (!state.logs.length) { box.innerHTML = '<div class="empty-inline">' + (state.logsErr ? esc(state.logsErr) : '暂无操作记录') + '</div>'; return }
-    box.innerHTML = state.logs.slice(0, 5).map(function (l) {
+    var body = $('feedBody')
+    if (!body) return
+    if (state.logsLoading && !state.logs.length) { body.innerHTML = '<tr><td colspan="5"><div class="empty-inline">正在加载…</div></td></tr>'; return }
+    if (!state.logs.length) { body.innerHTML = '<tr><td colspan="5"><div class="empty-inline">' + (state.logsErr ? esc(state.logsErr) : '暂无操作记录') + '</div></td></tr>'; return }
+    body.innerHTML = state.logs.slice(0, 5).map(function (l) {
       var v = logView(l)
-      var target = l.question_id ? '<b>' + esc(l.question_id) + '</b>' : '<b>' + esc(scopeText((parseDetail(l.detail) || {}).scope)) + '</b>'
-      return '<div class="feed-item"><span class="dot ' + v.tone + '" aria-hidden="true"></span><div><p><b>' + esc(v.label) + '</b> ' + target + '</p><small>' + esc(l.actor || '—') + ' · ' + esc(relTime(l.created_at)) + '</small></div></div>'
+      var res = feedResult(l.action)
+      var target = l.question_id ? '<span class="mono">' + esc(l.question_id) + '</span>' : esc(scopeText((parseDetail(l.detail) || {}).scope))
+      return '<tr><td class="num">' + esc(feedTime(l.created_at)) + '</td><td>' + target + '</td><td>' + esc(v.label) + '</td><td><span class="tag ' + res[1] + '">' + res[0] + '</span></td><td>' + esc(l.actor || '—') + '</td></tr>'
     }).join('')
   }
 
@@ -1276,7 +1432,7 @@
     var canPub = m.pending + m.approvedOff > 0
     var pubText = m.published > 0 ? '已上架' : '无需上架'
     return '<tr>' +
-      '<td><b>' + GRADE[g.grade] + ' · ' + esc(g.subject) + '</b></td>' +
+      '<td><button type="button" class="rowlink" data-act="go-group" data-grade="' + g.grade + '" data-subject="' + esc(g.subject) + '"><b>' + GRADE[g.grade] + ' · ' + esc(g.subject) + '</b></button></td>' +
       '<td class="num">' + m.total + '</td>' +
       '<td class="num">' + (m.pending > 0 ? '<span class="chip o">' + m.pending + '</span>' : '0') + '</td>' +
       '<td class="num">' + m.approvedOff + '</td>' +
@@ -1292,7 +1448,7 @@
   }
 
   function renderSummaryAll() {
-    renderNavCounts(); renderKpis(); renderDash(); renderTodo(); renderStatusTabs(); fillSubjectSelects(); renderSubjects()
+    renderNavCounts(); renderKpis(); renderGradeProgress(); renderTodo(); renderStatusTabs(); fillSubjectSelects(); renderSubjects()
   }
 
   // ------------------------------------------------------------ 题目审核：状态标签页与列表
@@ -1313,6 +1469,7 @@
     var f = state.filter
     if (f.status === 'published') p.set('published', 'true')
     else if (f.status) p.set('reviewStatus', f.status)
+    if (f.publishedOnly) p.set('published', 'false')
     if (f.grade) p.set('grade', f.grade)
     if (f.subject) p.set('subject', f.subject)
     if (f.q) p.set('q', f.q)
@@ -1343,6 +1500,7 @@
         var fresh = state.list.filter(function (q) { return q.id === state.selectedId })[0]
         if (fresh) state.selected = fresh
       }
+      if (opts.autoSelect && !state.selectedId && state.list.length && window.innerWidth > 900) selectQuestion(state.list[0].id)
       renderList()
       if (state.selected) renderDrawer()
     } catch (e) {
@@ -1357,22 +1515,20 @@
     var on = q.id === state.selectedId
     var stCls = q.reviewStatus === 'approved' ? 'ok' : (q.reviewStatus === 'rejected' ? 'red' : 'todo')
     var stTxt = STATUS[q.reviewStatus] || q.reviewStatus
-    var canQuick = q.reviewStatus === 'pending' && !q.published
     return '<div class="qrow' + (on ? ' on' : '') + '" role="button" tabindex="0" data-act="select-q" data-id="' + esc(q.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
       '<div class="row-top"><span class="chip g">' + GRADE[q.grade] + ' · ' + esc(q.subject) + '</span><span class="chip">' + esc(q.topic) + '</span><span class="row-id">' + esc(q.id) + '</span></div>' +
       '<div class="row-prompt">' + esc(q.prompt) + '</div>' +
-      '<div class="row-bottom"><div class="row-tags">' +
+      '<div class="row-tags">' +
         '<span class="tag ' + stCls + '">' + esc(stTxt) + '</span>' +
         '<span class="tag ' + (q.published ? 'ok' : 'idle') + '">' + (q.published ? '已上架' : '未上架') + '</span>' +
-      '</div><div class="row-acts end">' +
-        (canQuick ? '<button class="btn primary sm" type="button" data-act="quick-approve-publish" data-id="' + esc(q.id) + '">通过并上架</button>' : '') +
-        '<button class="btn sm" type="button" data-act="select-q" data-id="' + esc(q.id) + '">查看</button>' +
-      '</div></div></div>'
+      '</div></div>'
   }
 
   function renderList() {
     var box = $('list'), pager = $('pager'), cnt = $('listCount')
     var pages = Math.max(1, Math.ceil(state.total / state.pageSize))
+    var rvSub = $('rvSub')
+    if (rvSub) rvSub.textContent = (state.summary ? '待审核 ' + state.summary.totals.pending + ' 道 / ' : '') + '当前筛选 ' + state.total + ' 道 · 逐题核对题干、答案与解析后再通过或上架'
     if (state.listLoading && !state.list.length) {
       cnt.textContent = ''
       box.innerHTML = '<div class="state-box"><span class="spinner"></span><p>正在加载题目…</p></div>'; pager.innerHTML = ''
@@ -1384,11 +1540,11 @@
       return
     }
     if (!state.list.length) {
-      cnt.textContent = '共 0 题'
+      cnt.textContent = '0 / 0'
       box.innerHTML = '<div class="state-box"><b>没有符合条件的题目</b><p>可以放宽筛选条件，或点击「重置」查看全部题目。</p><button class="btn sm" type="button" data-act="reset-filter">重置筛选</button></div>'; pager.innerHTML = ''
       return
     }
-    cnt.textContent = '共 ' + state.total + ' 题 · 第 ' + state.page + ' / ' + pages + ' 页' + (state.listLoading ? ' · 更新中…' : '')
+    cnt.textContent = ((state.page - 1) * state.pageSize + 1) + ' – ' + ((state.page - 1) * state.pageSize + state.list.length) + ' / ' + state.total + (state.listLoading ? ' · 更新中' : '')
     box.innerHTML = state.list.map(rowHtml).join('') + (state.listErr ? '<div class="empty-inline" style="color:#8f2f1c">' + esc(state.listErr) + '</div>' : '')
     pager.innerHTML = state.list.length || state.total > state.pageSize
       ? '<button class="btn sm" type="button" data-act="page-prev"' + (state.page <= 1 ? ' disabled' : '') + '>上一页</button><span>' + state.page + ' / ' + pages + '</span><button class="btn sm" type="button" data-act="page-next"' + (state.page >= pages ? ' disabled' : '') + '>下一页</button>'
@@ -1418,6 +1574,17 @@
     renderDrawer()
   }
 
+  function typeLabel(q) { return Array.isArray(q.choices) && q.choices.length > 1 ? '单选题' : '题目' }
+
+  // 核验依据第 1 行是真实可算的：选项 id / 文本唯一、非空，且标准答案在选项中
+  function vrfPass(q) {
+    var cs = Array.isArray(q.choices) ? q.choices : []
+    if (cs.length < 2) return false
+    var ids = cs.map(function (c) { return c.id })
+    var texts = cs.map(function (c) { return String(c.text || '').trim() })
+    return new Set(ids).size === ids.length && new Set(texts).size === texts.length && texts.every(function (t) { return t }) && ids.indexOf(q.answer) >= 0
+  }
+
   function renderDrawer() {
     var q = state.selected
     if (!q) { closeDrawer(); return }
@@ -1425,20 +1592,37 @@
     var stTxt = STATUS[q.reviewStatus] || q.reviewStatus
     var opts = (q.choices || []).map(function (c, i) {
       var right = c.id === q.answer
-      return '<div class="opt' + (right ? ' right' : '') + '"><i>' + 'ABCDEFGH'.charAt(i) + '</i><span>' + esc(c.text) + '</span>' + (right ? '<em>正确答案</em>' : '') + '</div>'
+      return '<div class="opt' + (right ? ' right' : '') + '"><i>' + 'ABCDEFGH'.charAt(i) + '</i><span>' + esc(c.text) + '</span>' + (right ? '<em>✓ 标准答案</em>' : '') + '</div>'
     }).join('')
+    var vrfOk = vrfPass(q)
     var body = '<div class="dw-badges">' +
-        '<span class="chip g">' + GRADE[q.grade] + ' · ' + esc(q.subject) + '</span>' +
-        '<span class="tag ' + stCls + '">' + esc(stTxt) + '</span>' +
-        '<span class="tag ' + (q.published ? 'ok' : 'idle') + '">' + (q.published ? '已上架' : '未上架') + '</span>' +
+        '<span class="chip">' + esc(typeLabel(q)) + '</span>' +
+        '<span class="chip g">' + esc(GRADE[q.grade] + q.subject + ' / ' + q.topic) + '</span>' +
         '<span class="dw-id">' + esc(q.id) + '</span>' +
       '</div>' +
-      '<div class="dw-topic">知识点：<b>' + esc(q.topic) + '</b> · 题型：<b>' + (q.template ? '模板 ' + esc(q.template) + (q.variant ? ' · 变式 ' + esc(q.variant) : '') : '独立题') + '</b></div>' +
+      '<div class="dw-meta">知识点：<b>' + esc(q.topic || '—') + '</b>　题型：<b>' + esc(typeLabel(q)) + '</b>　审核状态：<b>' + esc(stTxt) + '</b> · 上架状态：<b>' + (q.published ? '已上架' : '未上架') + '</b></div>' +
       '<div class="dw-q">' + esc(q.prompt) + '</div>' +
       '<div class="opts">' + opts + '</div>' +
       '<div class="opts-note">选项按题库原始顺序展示；学生端答题时选项顺序会按用户打乱，正确答案不固定在 A。</div>' +
-      '<div class="block"><h4>解析</h4><p>' + esc(q.explanation || '—') + '</p></div>' +
+      '<div class="block"><h4>答案解析</h4><p>' + esc(q.explanation || '—') + '</p></div>' +
       '<div class="block"><h4>学习提示</h4><p>' + esc(q.studyNote || '—') + '</p></div>' +
+      '<div class="block"><h4>核验依据</h4><div class="vrf">' +
+        '<div class="vrf-row"><b>选项唯一性与数值复算</b><span class="tag ' + (vrfOk ? 'ok' : 'red') + '">' + (vrfOk ? '通过' : '未通过') + '</span></div>' +
+        '<div class="vrf-row"><b>线上模型复核</b><span class="tag todo">尚未运行</span></div>' +
+        '<div class="vrf-row"><b>来源与商用范围</b><span class="tag red">缺少证明</span></div>' +
+      '</div></div>' +
+      '<div class="block"><h4>AI 审核结果</h4><p>未接入：当前后台未接入自动 AI 审核，结论以人工审核为准。</p></div>' +
+      '<div class="block"><h4>数学程序验证结果</h4><p>未接入：暂无程序验证记录。</p></div>' +
+      '<div class="block meta-grid">' +
+        '<div><h4>标准答案</h4><p>' + esc(q.answer || '—') + '</p></div>' +
+        '<div><h4>题目编号</h4><p>' + esc(q.id) + '</p></div>' +
+        '<div><h4>学科 / 年级</h4><p>' + esc(q.subject) + ' · ' + esc(GRADE[q.grade] || q.grade) + '</p></div>' +
+        '<div><h4>知识点</h4><p>' + esc(q.topic || '—') + '</p></div>' +
+        '<div><h4>题目来源</h4><p>' + esc(q.source || '暂无记录') + '</p></div>' +
+        '<div><h4>授权状态</h4><p>暂无记录</p></div>' +
+        '<div><h4>版本记录</h4><p>' + (q.contentHash ? '内容哈希已记录' : '暂无记录') + (q.template ? ' · 模板 ' + esc(q.template) : '') + (q.variant ? ' · 变式 v' + esc(q.variant) : '') + '</p></div>' +
+        '<div><h4>最近更新</h4><p>' + esc(fmtTime(q.updatedAt)) + '</p></div>' +
+      '</div>' +
       '<div class="note">' +
         (q.reviewNote ? '<div class="note-prev"><b>已有审核备注：</b>' + esc(q.reviewNote) + (q.reviewedAt ? '（' + esc(fmtTime(q.reviewedAt)) + '）' : '') + '</div>' : '') +
         '<textarea id="dwNote" maxlength="200" placeholder="审核备注（可选）：驳回原因会显示在后台，通过时也会保存为审核备注" aria-label="审核备注"></textarea>' +
@@ -1447,15 +1631,26 @@
     $('dwBody').style.display = ''
     $('dwEmpty').hidden = true
     var dis = state.busy ? ' disabled' : ''
-    var foot = q.published
-      ? '<button class="btn primary" type="button" id="dwPrimary" data-act="dw-primary"' + dis + '>下架</button>'
-      : '<button class="btn primary" type="button" id="dwPrimary" data-act="dw-primary"' + dis + '>通过并上架</button>'
-    foot += '<button class="btn" type="button" id="dwApprove" data-act="dw-approve"' + (state.busy ? ' disabled' : '') + '>仅通过</button>'
-    foot += '<button class="btn danger" type="button" id="dwReject" data-act="dw-reject"' + (state.busy ? ' disabled' : '') + '>驳回</button>'
-    foot += '<button class="btn" type="button" id="dwUnpublish" data-act="dw-unpublish"' + (state.busy || !q.published ? ' disabled' : '') + '>下架</button>'
+    var hint = q.published
+      ? '已上架，学生端可见；如需调整请先下架。'
+      : (q.reviewStatus === 'rejected'
+        ? '已驳回：修订后用批量「重置审核」重新提交，再人工核对上架。'
+        : (q.reviewStatus === 'approved'
+          ? '已通过、未上架：仅通过不会向学生展示，上架后学生端立即可见。'
+          : '待人工核对题干、选项、答案与解析后，再通过或上架。'))
+    var foot = '<span class="dw-hint">' + hint + '</span>' +
+      '<button class="btn danger" type="button" id="dwReject" data-act="dw-reject"' + dis + '>驳回并备注</button>' +
+      '<button class="btn" type="button" id="dwApprove" data-act="dw-approve"' + dis + '>仅通过</button>'
+    if (q.published) {
+      foot += '<button class="btn primary" type="button" id="dwPrimary" data-act="dw-unpublish"' + dis + '>下架</button>'
+    } else {
+      foot += '<button class="btn" type="button" id="dwUnpublish" data-act="dw-unpublish" disabled>下架</button>' +
+        '<button class="btn primary" type="button" id="dwPrimary" data-act="dw-primary"' + dis + '>通过并上架</button>'
+    }
     $('dwFoot').innerHTML = foot
     $('dwFoot').style.display = ''
-    $('dwBody').scrollTop = 0
+    if (!state._keepDwScroll) $('dwBody').scrollTop = 0
+    state._keepDwScroll = false
   }
 
   function dwNote() { var el = $('dwNote'); return el ? el.value.trim().slice(0, 200) : '' }
@@ -1474,6 +1669,7 @@
     try {
       var res = await fn()
       if (res && res.id && state.selected && res.id === state.selected.id) state.selected = res
+      state._keepDwScroll = true
       await refreshAfterChange()
       toast(okMsg)
     } catch (e) {
@@ -1524,19 +1720,6 @@
     runQuestionOp(function () { return api('/questions/' + encodeURIComponent(q.id) + '/publish', { method: 'POST', body: { published: false } }) }, '已下架 ' + q.id)
   }
 
-  function quickApprovePublish(id) {
-    if (state.busy) return
-    if (!window.confirm('确认通过并上架 ' + id + '？上架后学生端立即可见。')) return
-    state.busy = true
-    var run = async function () {
-      await api('/questions/' + encodeURIComponent(id) + '/review', { method: 'POST', body: { action: 'approve', note: '' } })
-      await api('/questions/' + encodeURIComponent(id) + '/publish', { method: 'POST', body: { published: true } })
-    }
-    run().then(function () { return refreshAfterChange() }).then(function () { toast('已通过并上架 ' + id) })
-      .catch(function (e) { toast(e && e.message ? e.message : '操作失败，请重试') })
-      .then(function () { state.busy = false; if (state.selected) renderDrawer() })
-  }
-
   // ------------------------------------------------------------ 批量操作
 
   async function doBatch(action, grade, subject) {
@@ -1547,9 +1730,12 @@
     if (s) scope.subject = s
     if (!g && !s) scope.all = true
     var label = (g ? gradeOf(g) : '全部年级') + ' · ' + (s || '全部学科')
+    var affected = null
+    try { var pv = await api('/batch/preview', { method: 'POST', body: { action: action, scope: scope } }); affected = pv.affected } catch (e) { affected = null }
+    var countTxt = affected === null ? '（影响数量暂未能预检，请确认范围无误）' : '预计影响 ' + affected + ' 题'
     var tip = action === 'approve_publish'
-      ? '将把「' + label + '」中所有未驳回的题标记为已通过并上架（已驳回的题不受影响）。\n这代表你已确认可以批量上架，确定继续？'
-      : '将对「' + label + '」执行「' + ACTION_LABEL[action] + '」，确定继续？'
+      ? '将把「' + label + '」中所有未驳回的题标记为已通过并上架（已驳回的题不受影响）。\n' + countTxt + '。这代表你已确认可以批量上架，确定继续？'
+      : '将对「' + label + '」执行「' + ACTION_LABEL[action] + '」。\n' + countTxt + '，确定继续？'
     if (!window.confirm(tip)) return
     var note = ''
     if (action === 'reject') { var n = window.prompt('驳回原因（写入审核备注，可留空）', ''); if (n === null) return; note = n.trim().slice(0, 200) }
@@ -1615,10 +1801,11 @@
   function applyFilter(status) {
     readFilterInputs()
     if (status !== undefined) state.filter.status = status
+    state.filter.publishedOnly = false
     state.page = 1
     closeDrawer()
     renderStatusTabs()
-    loadList()
+    loadList({ autoSelect: true })
   }
 
   // ------------------------------------------------------------ 事件委托
@@ -1654,23 +1841,37 @@
         closeMeMenu(); go(el.getAttribute('data-view')); break
       case 'go-kpi': {
         var k = el.getAttribute('data-kpi')
+        if (k.indexOf('learn-') === 0) { toast('学习数据来自真实答题记录，暂无对应题目列表；可到操作日志查看审核留痕'); break }
         closeMeMenu()
-        state.filter = { status: k === 'total' ? '' : k, grade: '', subject: '', q: '' }
+        state.filter = { status: k, grade: '', subject: '', q: '', publishedOnly: k === 'approved' }
         syncFilterInputs(); state.page = 1; closeDrawer(); renderStatusTabs(); go('review')
+        break
+      }
+      case 'refresh-all':
+        loadSummary(true); loadLogsAll(true); if (state.view === 'review') loadList({ silent: true }); toast('已刷新'); break
+      case 'go-group': {
+        state.filter = { status: el.getAttribute('data-status') || '', grade: el.getAttribute('data-grade') || '', subject: el.getAttribute('data-subject') || '', q: '', publishedOnly: false }
+        syncFilterInputs(); state.page = 1; closeDrawer(); renderStatusTabs()
+        if (state.view === 'review') loadList({ autoSelect: true }); else go('review')
         break
       }
       case 'todo-review': {
         var st = el.getAttribute('data-status') || 'pending'
-        state.filter = { status: st, grade: el.getAttribute('data-grade') || '', subject: el.getAttribute('data-subject') || '', q: '' }
+        state.filter = { status: st, grade: el.getAttribute('data-grade') || '', subject: el.getAttribute('data-subject') || '', q: '', publishedOnly: el.getAttribute('data-pubonly') === '1' }
         syncFilterInputs(); state.page = 1; closeDrawer(); renderStatusTabs()
-        if (state.view === 'review') loadList(); else go('review')
+        if (state.view === 'review') loadList({ autoSelect: true }); else go('review')
+        break
+      }
+      case 'grade-row': {
+        closeMeMenu()
+        state.filter = { status: '', grade: el.getAttribute('data-grade') || '', subject: '', q: '', publishedOnly: false }
+        syncFilterInputs(); state.page = 1; closeDrawer(); renderStatusTabs()
+        if (state.view === 'review') loadList({ autoSelect: true }); else go('review')
         break
       }
       case 'retry-summary': loadSummary(); break
       case 'retry-logs': loadLogsAll(); break
       case 'retry-list': loadList(); break
-      case 'dash-grade':
-        state.dashGrade = el.getAttribute('data-grade') || 'all'; renderDash(); focusGradeBtn('dashGradeTabs'); break
       case 'subj-grade':
         state.subjGrade = el.getAttribute('data-grade') || 'all'; renderSubjects(); focusGradeBtn('subjTabs'); break
       case 'group-batch': {
@@ -1678,11 +1879,9 @@
       }
       case 'status-tab':
         applyFilter(el.getAttribute('data-status') || ''); break
-      case 'search':
-        applyFilter(); break
       case 'reset-filter':
-        state.filter = { status: state.filter.status, grade: '', subject: '', q: '' }
-        syncFilterInputs(); state.page = 1; closeDrawer(); loadList(); break
+        state.filter = { status: state.filter.status, grade: '', subject: '', q: '', publishedOnly: false }
+        syncFilterInputs(); state.page = 1; closeDrawer(); loadList({ autoSelect: true }); break
       case 'page-prev':
         if (state.page > 1) { state.page--; loadList() } break
       case 'page-next': {
@@ -1691,7 +1890,6 @@
         break
       }
       case 'select-q': selectQuestion(el.getAttribute('data-id')); break
-      case 'quick-approve-publish': quickApprovePublish(el.getAttribute('data-id')); break
       case 'drawer-close': closeDrawer(); break
       case 'dw-primary': onPrimary(); break
       case 'dw-approve': onApprove(); break
@@ -1708,6 +1906,7 @@
   $('setupForm').addEventListener('submit', onSetup)
   ;['setupUsername', 'setupPwd', 'setupPwd2', 'setupPhone'].forEach(function (id) { $(id).addEventListener('input', function () { $('setupErr').textContent = '' }) })
 
+  $('pwdEye').addEventListener('click', function () { var p = $('loginPwd'); var show = p.type === 'password'; p.type = show ? 'text' : 'password'; this.textContent = show ? '隐藏' : '显示'; this.setAttribute('aria-label', show ? '隐藏密码' : '显示密码') })
   $('pwdForm').addEventListener('submit', onPwdLogin)
   ;['loginId', 'loginPwd'].forEach(function (id) { $(id).addEventListener('input', function () { $('loginErr').textContent = '' }) })
 
@@ -1755,7 +1954,7 @@
     })
   })
   // 年级下拉：触发器聚焦时 ↑/↓ 开合与移动高亮、Home/End 首尾、Enter/Space 选中、Esc/Tab 关闭
-  document.querySelectorAll('#dashGradeTabs, #subjTabs').forEach(function (box) {
+  document.querySelectorAll('#subjTabs').forEach(function (box) {
     box.addEventListener('keydown', function (e) {
       var asel = e.target && e.target.closest ? e.target.closest('.asel') : null
       if (!asel || !box.contains(asel)) return

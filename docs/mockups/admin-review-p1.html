@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>小橘练习 · 管理后台效果图（题目审核工作台）</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --ink: #12332c; --ink-2: #3d5750; --muted: #6a807a; --line: #e2ebe6; --line-strong: #cddbd5;
+    --green-800: #065a49; --green-700: #00795f; --green-600: #0a8f74; --green-50: #e6f5ef;
+    --orange-500: #ff9d2e; --orange-100: #fff1da;
+    --red-600: #c8492f; --red-50: #fff0ea; --blue-600: #3a6ed6; --blue-50: #eef4ff;
+    --font: "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+  }
+  body { width: 1440px; height: 900px; overflow: hidden; background: #f3f6f4; font-family: var(--font); color: var(--ink); -webkit-font-smoothing: antialiased; }
+  svg { display: block; }
+  .app { display: flex; width: 1440px; height: 900px; }
+
+  .side { width: 230px; flex: none; background: linear-gradient(180deg, #0d5b4c 0%, #0a463a 58%, #083a31 100%); color: #fff; padding: 20px 14px 16px; display: flex; flex-direction: column; }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 0 6px 18px; border-bottom: 1px solid rgba(255,255,255,.1); }
+  .mark { width: 36px; height: 36px; border-radius: 50%; flex: none; position: relative; background: radial-gradient(circle at 34% 30%, #ffc56b, #ff9a1f 72%); box-shadow: 0 6px 14px -6px rgba(0,0,0,.4); }
+  .mark::after { content: ""; position: absolute; top: -4px; right: 3px; width: 15px; height: 9px; border-radius: 100% 0 100% 0; background: linear-gradient(135deg, #59c98f, #1f8a5e); transform: rotate(12deg); }
+  .brand b { display: block; font-size: 17px; font-weight: 800; letter-spacing: .3px; line-height: 1.25; }
+  .brand small { display: block; font-size: 11.5px; color: rgba(255,255,255,.62); margin-top: 1px; }
+  .nav-group { margin-top: 16px; padding: 0 10px 6px; font-size: 11px; letter-spacing: 1.2px; color: rgba(255,255,255,.42); font-weight: 700; }
+  .nav { display: flex; flex-direction: column; gap: 4px; }
+  .nav a { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 12px; border-radius: 12px; color: rgba(255,255,255,.8); font-size: 14px; font-weight: 600; text-decoration: none; position: relative; }
+  .nav a.on { background: rgba(255,255,255,.14); color: #fff; font-weight: 800; }
+  .nav a.on::before { content: ""; position: absolute; left: 0; top: 11px; bottom: 11px; width: 3px; border-radius: 3px; background: var(--orange-500); }
+  .nav .num { margin-left: auto; font-size: 11.5px; font-weight: 800; background: var(--orange-500); color: #4a2c05; padding: 1px 8px; border-radius: 999px; font-variant-numeric: tabular-nums; }
+  .nav .dim { margin-left: auto; font-size: 11.5px; color: rgba(255,255,255,.5); font-variant-numeric: tabular-nums; }
+  .side-foot { margin-top: auto; border-top: 1px solid rgba(255,255,255,.1); padding-top: 12px; }
+  .me { display: flex; align-items: center; gap: 10px; padding: 0 4px; }
+  .avatar { width: 34px; height: 34px; border-radius: 50%; flex: none; display: grid; place-items: center; font-weight: 800; font-size: 14px; color: #4a2c05; background: linear-gradient(135deg, #ffc06a, #f59a2a); }
+  .me b { display: block; font-size: 13.5px; font-weight: 700; }
+  .me small { display: block; font-size: 11.5px; color: rgba(255,255,255,.58); }
+  .side-note { padding: 10px 6px 0; font-size: 11.5px; color: rgba(255,255,255,.42); }
+
+  .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .topbar { height: 60px; flex: none; background: #fff; border-bottom: 1px solid #e6ede9; display: flex; align-items: center; justify-content: space-between; padding: 0 28px; }
+  .crumb { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .crumb b { color: var(--ink); font-weight: 700; }
+  .top-actions { display: flex; align-items: center; gap: 10px; }
+  .btn { height: 34px; padding: 0 13px; border-radius: 10px; border: 1px solid var(--line-strong); background: #fff; color: var(--ink-2); font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
+  .btn.primary { background: var(--green-700); border-color: var(--green-700); color: #fff; }
+  .btn.soft { background: var(--green-50); border-color: transparent; color: var(--green-800); }
+  .btn.danger { background: #fff; border-color: #f0c5b9; color: var(--red-600); }
+  .btn.sm { height: 28px; padding: 0 10px; border-radius: 8px; font-size: 12px; }
+  .btn.dim { color: #9db0aa; border-color: var(--line); background: #f8faf9; }
+
+  .content { flex: 1; padding: 14px 28px 14px; overflow: hidden; }
+  .pagehead { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 10px; }
+  .pagehead h1 { font-size: 22px; font-weight: 800; line-height: 1.25; }
+  .pagehead p { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+  .filters { display: flex; align-items: center; gap: 8px; }
+  .field { height: 36px; border: 1px solid var(--line-strong); border-radius: 10px; background: #fff; padding: 0 11px; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--ink); white-space: nowrap; }
+  .field small { color: var(--muted); font-size: 11px; }
+
+  .panel { background: #fff; border: 1px solid #e6ede9; border-radius: 18px; box-shadow: 0 12px 28px -26px rgba(18,51,44,.4); }
+  .grid { display: grid; grid-template-columns: 400px 1fr; gap: 14px; align-items: start; }
+
+  .queue { overflow: hidden; }
+  .q-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px 10px; }
+  .q-head b { font-size: 15px; font-weight: 800; }
+  .q-head span { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .q-search { margin: 0 14px 8px; height: 36px; border: 1px solid var(--line-strong); border-radius: 10px; display: flex; align-items: center; gap: 8px; padding: 0 11px; color: #9aada7; font-size: 12.5px; }
+  .q-row { padding: 10px 16px 10px 18px; border-top: 1px solid #f0f4f2; position: relative; }
+  .q-row.on { background: #f0faf5; box-shadow: inset 3px 0 0 var(--green-600); }
+  .q-top { display: flex; align-items: center; gap: 6px; }
+  .q-topic { font-size: 12px; color: var(--muted); font-weight: 600; }
+  .q-row p { margin-top: 4px; font-size: 13.5px; font-weight: 700; line-height: 1.45; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chip { height: 21px; padding: 0 8px; border-radius: 999px; display: inline-flex; align-items: center; font-size: 11px; font-weight: 700; background: #eef3f0; color: var(--ink-2); white-space: nowrap; }
+  .chip.g { background: var(--green-50); color: var(--green-700); }
+  .chip.o { background: var(--orange-100); color: #a65f07; }
+  .chip.r { background: var(--red-50); color: var(--red-600); }
+  .chip.b { background: var(--blue-50); color: var(--blue-600); }
+  .q-row .chip { margin-left: auto; }
+  .q-pager { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 10px 0 12px; border-top: 1px solid #f0f4f2; font-size: 12.5px; color: var(--muted); }
+  .q-pager b { color: var(--ink); }
+
+  .detail { overflow: hidden; }
+  .d-head { display: flex; align-items: center; gap: 7px; padding: 12px 18px 10px; border-bottom: 1px solid #eef3f0; }
+  .d-head .id { margin-left: auto; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .d-body { padding: 11px 18px 0; }
+  .d-topic { font-size: 12px; color: var(--muted); }
+  .d-topic b { color: var(--ink-2); font-weight: 700; }
+  .d-q { margin-top: 5px; font-size: 17px; font-weight: 800; line-height: 1.5; }
+  .opts { margin-top: 9px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .opt { display: flex; align-items: center; gap: 9px; border: 1px solid var(--line); border-radius: 11px; padding: 8px 10px; font-size: 13.5px; font-weight: 600; }
+  .opt i { width: 23px; height: 23px; border-radius: 7px; background: #eef3f0; color: var(--ink-2); display: grid; place-items: center; font-style: normal; font-size: 11.5px; font-weight: 800; flex: none; }
+  .opt.right { border-color: #7fd0b6; background: #f0fbf6; }
+  .opt.right i { background: var(--green-600); color: #fff; }
+  .opt.right em { margin-left: auto; font-style: normal; font-size: 11px; font-weight: 800; color: var(--green-700); white-space: nowrap; }
+  .opts-note { margin-top: 5px; font-size: 11px; color: var(--muted); }
+  .d-cols { display: grid; grid-template-columns: 1.15fr 1fr; gap: 14px; margin-top: 9px; }
+  .block { margin-top: 8px; }
+  .block h4 { font-size: 11.5px; font-weight: 800; color: var(--muted); letter-spacing: .5px; margin-bottom: 3px; }
+  .block p { font-size: 12px; line-height: 1.6; color: var(--ink-2); }
+  .verify { border: 1px solid var(--line); border-radius: 12px; padding: 8px 11px; background: #fbfdfc; }
+  .verify h4 { font-size: 11.5px; font-weight: 800; color: var(--muted); letter-spacing: .5px; margin-bottom: 4px; }
+  .v-row { display: flex; align-items: center; justify-content: space-between; padding: 5px 0; border-top: 1px dashed var(--line); font-size: 12px; color: var(--ink-2); }
+  .v-row:first-of-type { border-top: 0; }
+  .tag { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 999px; font-size: 10.5px; font-weight: 700; }
+  .tag.ok { background: var(--green-50); color: var(--green-700); }
+  .tag.todo { background: var(--orange-100); color: #a65f07; }
+  .tag.red { background: var(--red-50); color: var(--red-600); }
+  .tag.idle { background: #eef2f0; color: #7b8f89; }
+  .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; margin-top: 8px; }
+  .meta div h4 { font-size: 11px; font-weight: 800; color: var(--muted); letter-spacing: .4px; }
+  .meta div p { font-size: 12px; color: var(--ink-2); margin-top: 1px; }
+  .d-foot { display: flex; align-items: center; gap: 8px; padding: 10px 18px 12px; margin-top: 10px; border-top: 1px solid #eef3f0; background: #fbfcfb; }
+  .d-foot .hint { font-size: 11.5px; color: var(--muted); margin-right: auto; }
+  .d-foot .btn { height: 36px; border-radius: 11px; padding: 0 14px; }
+  .foot-note { margin-top: 8px; text-align: right; font-size: 11px; color: #9db0aa; }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand">
+      <span class="mark"></span>
+      <div><b>小橘练习</b><small>管理后台 · 测试版</small></div>
+    </div>
+    <div class="nav-group">工作空间</div>
+    <nav class="nav">
+      <a href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>运营概览</a>
+      <a class="on" href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5h9a3 3 0 0 1 3 3V21H8a3 3 0 0 1-3-3z"/><path d="m8.5 11 2 2 4-4"/></svg>题目审核 <span class="num">86</span></a>
+      <a href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5C4 4.7 4.7 4 5.5 4H19v16H5.5C4.7 20 4 19.3 4 18.5z"/><path d="M4 9h15M4 14h15"/></svg>学科与上架 <span class="dim">22</span></a>
+    </nav>
+    <div class="nav-group" style="margin-top:14px">管理</div>
+    <nav class="nav">
+      <a href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg>操作日志 <span class="dim">33</span></a>
+      <a href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.9 2.8l-.1-.1a1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-.3-1.9V9a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0 1-1.5z"/></svg>账号设置</a>
+    </nav>
+    <div class="side-foot">
+      <div class="me">
+        <span class="avatar">管</span>
+        <div style="flex:1;min-width:0"><b>管理员</b><small>管理员</small></div>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.7)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+      </div>
+      <div class="side-note">初中版 · 内容管理</div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <div class="topbar">
+      <div class="crumb">管理后台 <span>/</span> <b>题目审核</b></div>
+      <div class="top-actions">
+        <span class="btn soft">查看学生端 ↗</span>
+        <span class="btn">刷新</span>
+        <span class="btn">账号设置</span>
+      </div>
+    </div>
+
+    <div class="content">
+      <div class="pagehead">
+        <div>
+          <h1>题目审核</h1>
+          <p>待审核 86 道 / 当前筛选 12 道 · 逐题核对题干、答案与解析后再通过或上架</p>
+        </div>
+        <div class="filters">
+          <div class="field" style="width:104px">七年级 <small>▾</small></div>
+          <div class="field" style="width:96px">数学 <small>▾</small></div>
+          <div class="field" style="width:104px">待审核 <small>▾</small></div>
+          <span class="btn">重置</span>
+        </div>
+      </div>
+
+      <div class="grid">
+        <section class="panel queue">
+          <div class="q-head"><b>审核队列</b><span>1 – 5 / 12</span></div>
+          <div class="q-search">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+            搜索题号或题干
+          </div>
+          <div class="q-row on">
+            <div class="q-top"><span class="q-topic">一元一次方程</span><span class="chip o">待审核</span></div>
+            <p>解方程 3x + 7 = 16，x 的值是多少？</p>
+          </div>
+          <div class="q-row">
+            <div class="q-top"><span class="q-topic">平面直角坐标系</span><span class="chip o">待审核</span></div>
+            <p>点 P（−3，5）到 y 轴的距离是多少？</p>
+          </div>
+          <div class="q-row">
+            <div class="q-top"><span class="q-topic">补角</span><span class="chip o">待审核</span></div>
+            <p>一个角为 17°，它的补角是多少度？</p>
+          </div>
+          <div class="q-row">
+            <div class="q-top"><span class="q-topic">有理数加法</span><span class="chip o">待审核</span></div>
+            <p>气温从 −3 ℃ 上升了 7 ℃，现在的气温是多少？</p>
+          </div>
+          <div class="q-row">
+            <div class="q-top"><span class="q-topic">绝对值</span><span class="chip o">待审核</span></div>
+            <p>若 a = −7，那么 |a| 的值是多少？</p>
+          </div>
+          <div class="q-pager"><span>‹</span><b>1</b><span>2</span><span>3</span><span>›</span></div>
+        </section>
+
+        <section class="panel detail">
+          <div class="d-head">
+            <span class="chip g">单选题</span>
+            <span class="chip">七年级数学 / 一元一次方程</span>
+            <span class="id">J7-m02-01</span>
+          </div>
+          <div class="d-body">
+            <div class="d-topic">知识点：<b>一元一次方程</b> · 题型：单选题 · 审核状态：<b>待审核</b> · 上架状态：<b>未上架</b></div>
+            <div class="d-q">解方程 3x + 7 = 16，x 的值是多少？</div>
+            <div class="opts">
+              <div class="opt"><i>A</i>9</div>
+              <div class="opt"><i>B</i>10</div>
+              <div class="opt right"><i>C</i>3<em>✓ 标准答案</em></div>
+              <div class="opt"><i>D</i>2</div>
+            </div>
+            <p class="opts-note">选项按题库原始顺序展示；学生端答题时选项顺序会按用户打乱，正确答案不固定在 A。</p>
+
+            <div class="d-cols">
+              <div>
+                <div class="block">
+                  <h4>答案解析</h4>
+                  <p>等式两边同时减去 7，得到 3x = 9；再同时除以 3，得到 x = 3。代回原式，3 × 3 + 7 = 16。</p>
+                </div>
+                <div class="block">
+                  <h4>学习提示</h4>
+                  <p>解一元一次方程的一般步骤：去分母、去括号、移项、合并同类项、系数化为 1。移项时注意变号。</p>
+                </div>
+                <div class="block">
+                  <h4>AI 审核结果</h4>
+                  <p>未接入：当前后台未接入自动 AI 审核，结论以人工审核为准。</p>
+                </div>
+                <div class="block">
+                  <h4>数学程序验证结果</h4>
+                  <p>未接入：暂无程序验证记录。</p>
+                </div>
+              </div>
+              <div>
+                <div class="verify">
+                  <h4>核验依据</h4>
+                  <div class="v-row"><span>选项唯一性与数值复算</span><span class="tag ok">通过</span></div>
+                  <div class="v-row"><span>线上模型复核</span><span class="tag todo">尚未运行</span></div>
+                  <div class="v-row"><span>来源与商用范围</span><span class="tag red">缺少证明</span></div>
+                </div>
+                <div class="meta">
+                  <div><h4>标准答案</h4><p>C. 3</p></div>
+                  <div><h4>题目编号</h4><p>J7-m02-01</p></div>
+                  <div><h4>学科 / 年级</h4><p>数学 · 七年级</p></div>
+                  <div><h4>知识点</h4><p>一元一次方程</p></div>
+                  <div><h4>题目来源</h4><p>暂无记录</p></div>
+                  <div><h4>授权状态</h4><p>暂无记录</p></div>
+                  <div><h4>版本记录</h4><p>内容哈希已记录 · v1</p></div>
+                  <div><h4>最近更新</h4><p>2026-12-28 10:06</p></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="d-foot">
+            <span class="hint">缺少来源证明，暂不能上架；仅通过不会向学生展示。</span>
+            <span class="btn danger">驳回并备注</span>
+            <span class="btn">仅通过</span>
+            <span class="btn primary">通过并上架</span>
+          </div>
+        </section>
+      </div>
+      <div class="foot-note">界面方案 · 数据为演示示例</div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

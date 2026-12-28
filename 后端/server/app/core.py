@@ -950,7 +950,44 @@ def admin_summary(conn: sqlite3.Connection) -> dict[str, Any]:
     ).fetchall():
         groups.append(dict(r))
     groups.sort(key=lambda g: (g["grade"], subject_rank(g["subject"]), g["subject"]))
-    return {"totals": totals, "groups": groups}
+    # 优先复核口径：待审核且带审核备注（此前已有审核结论，退回待审后需优先人工复核）
+    totals["pendingNote"] = conn.execute(
+        "SELECT COUNT(*) AS c FROM questions WHERE review_status = 'pending' AND TRIM(COALESCE(review_note, '')) <> ''"
+    ).fetchone()["c"]
+    # 学习侧真实统计（仅管理员可见；口径与学生端 overview 一致，按本地日期）
+    today = "date('now', 'localtime')"
+    learning = {
+        "users": conn.execute("SELECT COUNT(*) AS c FROM users WHERE role = 'student'").fetchone()["c"],
+        "usersToday": conn.execute(f"SELECT COUNT(*) AS c FROM users WHERE role = 'student' AND date(created_at, 'localtime') = {today}").fetchone()["c"],
+        "activeToday": conn.execute(f"SELECT COUNT(DISTINCT student_id) AS c FROM attempts WHERE date(created_at, 'localtime') = {today}").fetchone()["c"],
+        "attemptsToday": conn.execute(f"SELECT COUNT(*) AS c FROM attempts WHERE date(created_at, 'localtime') = {today}").fetchone()["c"],
+        "attemptsTotal": conn.execute("SELECT COUNT(*) AS c FROM attempts").fetchone()["c"],
+    }
+    att = conn.execute("SELECT COALESCE(SUM(is_correct), 0) AS ok, COUNT(*) AS c FROM attempts").fetchone()
+    learning["accuracy"] = round(att["ok"] * 100 / att["c"], 1) if att["c"] else 0.0
+    return {"totals": totals, "groups": groups, "learning": learning}
+
+
+def admin_batch_preview(conn: sqlite3.Connection, action: str, scope: dict[str, Any]) -> dict[str, Any]:
+    """批量预检：返回与 admin_batch 的 UPDATE 口径一致的影响题数（只读，不写库）。"""
+    if action not in ("approve_publish", "approve", "reject", "reset", "unpublish"):
+        raise ApiError(422, "不支持的批量操作")
+    where = ["1=1"]
+    args: list[Any] = []
+    if scope.get("ids"):
+        ids = [str(i) for i in scope["ids"]]
+        where.append(f"id IN ({','.join('?' * len(ids))})"); args.extend(ids)
+    if scope.get("grade") is not None:
+        where.append("grade = ?"); args.append(int(scope["grade"]))
+    if scope.get("subject"):
+        where.append("subject = ?"); args.append(str(scope["subject"]))
+    if scope.get("topic"):
+        where.append("topic = ?"); args.append(str(scope["topic"]))
+    clause = " AND ".join(where)
+    if action in ("approve_publish", "approve"):
+        clause += " AND review_status <> 'rejected'"
+    total = conn.execute(f"SELECT COUNT(*) AS c FROM questions WHERE {clause}", args).fetchone()["c"]
+    return {"action": action, "scope": scope, "affected": total}
 
 
 def admin_list_questions(conn: sqlite3.Connection, *, grade: int | None, subject: str | None, review_status: str | None,

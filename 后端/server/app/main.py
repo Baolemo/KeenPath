@@ -426,6 +426,11 @@ def admin_publish(question_id: str, body: PublishIn, admin: Annotated[dict[str, 
     return core.admin_publish(conn, question_id, body.published, actor=admin["username"])
 
 
+@app.post("/api/admin/batch/preview")
+def admin_batch_preview(body: BatchIn, _: Annotated[dict[str, Any], Depends(require_admin)], conn=Depends(db_conn)) -> dict[str, Any]:
+    return core.admin_batch_preview(conn, body.action, body.scope)
+
+
 @app.post("/api/admin/batch")
 def admin_batch(body: BatchIn, admin: Annotated[dict[str, Any], Depends(require_admin)], conn=Depends(db_conn)) -> dict[str, Any]:
     return core.admin_batch(conn, body.action, body.scope, body.note.strip(), actor=admin["username"])
