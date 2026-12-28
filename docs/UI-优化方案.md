@@ -182,10 +182,22 @@
    - 后台：侧栏 4 个视图可切换（hash 保留）；概览 KPI 与待办/最近操作为真实数据；题目审核按状态标签筛选数量正确；点击题目行右侧抽屉显示题干/选项/正确答案/解析/学习提示；抽屉里「通过并上架」「驳回」「下架」生效且计数、徽标刷新；批量操作仍可用；学科与上架 22 行齐全；操作日志显示新操作；账号设置修改用户名/密码、退出仍正常；学生 token 访问后台接口 403；
    - 无控制台报错。
 4. **截图**：更新 `docs/screenshots`：新增 `24-student-home.png`、`25-student-practice-config.png`（或替换旧的 01-practice.png）、`26-admin-overview.png`、`27-admin-review-drawer.png`、`28-admin-subjects.png`、`29-admin-logs.png`，旧截图中与新界面不符的（如 01–15、20）用新界面覆盖或删除，保持 README 引用不失效。
-5. **收尾**：重启 8000 端口后端（先停旧进程，再 `server\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000`，日志写 `data\server.log / server.err.log`）；确认真实库数据不变（348 题、78 notes、84 attempts、10 favorites、2 mistakes、33 review_log，users/sessions 为空）；更新两份 README 的功能说明。
+5. **收尾**：重启 8000 端口后端（先停旧进程，再 `server\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000`，日志写 `data\server.log / server.err.log`）；确认真实库只读核对（348 题、78 notes、84 attempts 且 session_id 全 NULL、10 favorites、2 mistakes、33 review_log、users 2、sessions 5；P0 后新增 student_prefs 1、practice_sessions 0、practice_session_items 0，wechat_states 1 为用户真实登录的待过期 state，均未删除或修改）；更新两份 README 的功能说明。
 
 ## 五、不做的事（控制范围）
 
 - 不改微信登录/管理员登录鉴权逻辑与接口路径；不改答题、错题、收藏、速记、题库导入的业务规则和数据结构（只新增只读 overview）。
 - 不做每日目标设置页、学习报告页、消息通知、排行榜（后续可加）。
 - 不引入新依赖；admin 仍是单文件。
+
+## 六、P0 学生端优化落地（2026-12-28 收尾）
+
+在第五节「不做的事」之外，P0 阶段已按任务书《全面优化开发任务》落地学生端学习闭环，未改动管理后台与登录鉴权：
+
+- **新流程与组件**：`SetupView.vue` 首次设置（只列有已上架题目的年级 / 学科）；`HomeView.vue` 新老用户首页（新用户：首次推荐 + 知识点速记 + 学习引导；老用户：今日学习卡 / 续练卡 + 快速复习三卡 + `GradeSelect` 选科列表）；`PracticeView.vue` 改为练习设置页（年级分段、学科卡、知识点多选、5 / 10 / 20 / 全部 N / 自定义题量、随机打乱 / 按顺序、摘要与今日进度提示）；`FocusQuiz.vue` 全屏专注答题（答题卡、选项锁定、解析与速记、收藏、中途退出保留进度）；`ResultView.vue` 结果页（正确率环、用时、知识点掌握、错题列表与错题重练 / 再练一组 / 返回首页）。保留错题本、速记、我的与收藏子视图。
+- **新增接口**：`GET/PUT /api/prefs`、`GET /api/home`、`POST /api/practice/sessions`、`GET /api/practice/sessions/active`、`GET /api/practice/sessions/{id}`、`POST /api/practice/sessions/{id}/answers`、`POST /api/practice/sessions/{id}/abandon`、`GET /api/practice/sessions/{id}/result`；`GET /api/overview` 保留只读。均要求学生 token。
+- **新增表与迁移**：`student_prefs`、`practice_sessions`（状态 `active|completed|abandoned`）、`practice_session_items`（会话题序冻结，同会话同题只记一次分）；`attempts` 增量增加 `session_id` 列。旧库启动时自动、幂等迁移。
+- **验证结果**：后端接口测试 30 项全部通过（`Ran 30 tests ... OK`，新增 `test_p0_*` 7 项，未改动测试断言）；隔离临时库 + 8010 的浏览器 E2E **PASS 423 项断言**（第 0–19 节全部通过，无控制台 / 页面报错），覆盖首次设置、新老首页、续练、练习设置、专注答题、结果页、统计修复与后台原有回归；`vue-tsc` + `npm run build` 通过。真实库全程只读，E2E 使用临时数据目录，不写入真实库。
+- **截图**：重拍 `24-student-home.png`、`25-student-practice-config.png`、`31-student-grade-dropdown.png`（以及后台 26–29、32 的当前画面），新增 `33-student-setup.png`（首次设置）、`34-student-home-new.png`（新用户首页）、`35-student-focus-quiz.png`（专注答题）、`36-student-focus-analysis.png`（解析与速记）、`37-student-result.png`（结果页）、`38-student-home-resume.png`（首页续练卡）、`39-student-resume-quiz.png`（续练第 4 题与答题卡）；截图清单共 39 张，均为 780×1688，已逐张核对无提示条遮挡。
+- **真实库只读快照（2026-12-28 收尾核对）**：questions 348（全部 approved 且 published=1）、notes 78、attempts 84（`session_id` 列已存在，84 条全为 NULL）、favorites 10、mistakes 2、review_log 33、users 2（`小橘679980`、`Admin`）、sessions 5、wechat_states 1、wechat_tickets 0、student_prefs 1、practice_sessions 0、practice_session_items 0。其中 `student_prefs` 1 条为学生 `小橘679980` 在真实站点「首次设置」保存的七年级 / 生物学偏好（`created_at` 2026-12-28T01:18:53+00:00，本地 09:18:53），`wechat_states` 1 条为同一用户本地 09:44 在真实站点模拟微信登录产生的待过期一次性 state（过期后启动时按设计清理）；均为真实用户操作，不是测试污染，未做删除或修改。
+- **重启与回滚**：重启命令、只读自检与源码 / 数据库回滚步骤见根 `README.md`「重启与回滚」与 `后端\README.md` 同名章节；P0 迁移为增量，旧代码可继续运行。

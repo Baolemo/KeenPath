@@ -1149,3 +1149,498 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(o1["streakDays"], 3)
         self.assertEqual(o1["today"], {"attempts": 1, "correct": 1, "goal": 15})
 
+
+
+class P0HomePrefsSessionTests(unittest.TestCase):
+    """P0 新接口：学科统计口径（去重）、学习偏好、练习会话（冻结题序 / 提交幂等 / 结果统计）、增量迁移。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.ctx = TestClient(app)
+        cls.client = cls.ctx.__enter__()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.ctx.__exit__(None, None, None)
+
+    def setUp(self):
+        for suffix in ("", "-wal", "-shm"):
+            path = Path(os.environ["XIAOJU_DB"] + suffix)
+            if path.exists():
+                path.unlink()
+        init_db()
+        core.import_bank(copy.deepcopy(BANK), copy.deepcopy(NOTES))
+        r = self.client.post("/api/auth/admin/setup", json={"username": ADMIN_USERNAME, "password": ADMIN_PW, "phone": ADMIN_PHONE})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.admin = bearer(r.json()["token"])
+        self.s1_login = self.login("wx_p0_student_01")
+        self.s2_login = self.login("wx_p0_student_02")
+        self.s1 = bearer(self.s1_login["token"])
+        self.s2 = bearer(self.s2_login["token"])
+
+    # ---------------------------------------------------------------- helpers
+    def login(self, wxid: str) -> dict:
+        state = self.client.post("/api/auth/wechat/authorize").json()["state"]
+        r = self.client.post("/api/auth/wechat/mock-login", json={"state": state, "wxid": wxid})
+        self.assertEqual(r.status_code, 200, r.text)
+        return r.json()
+
+    def publish_all(self):
+        r = self.client.post("/api/admin/batch", json={"action": "approve_publish", "scope": {"all": True}}, headers=self.admin)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["affected"], 348)
+
+    def scalar(self, sql: str, args: tuple = ()):
+        conn = connect()
+        try:
+            return conn.execute(sql, args).fetchone()[0]
+        finally:
+            conn.close()
+
+    def create_session(self, headers, **kw):
+        body = {"grade": 7, "subject": "数学", "topics": [], "count": 5, "order": "order"}
+        body.update(kw)
+        return self.client.post("/api/practice/sessions", json=body, headers=headers)
+
+    def answer_for(self, question: dict, correct: bool = True) -> str:
+        """按 seed 里的标准答案（选项 id）选正确 / 错误选项；与选项展示顺序无关。"""
+        raw = next(x for x in BANK if x["id"] == question["id"])
+        if correct:
+            return raw["answer"]
+        return next(c["id"] for c in question["choices"] if c["id"] != raw["answer"])
+
+    def submit(self, headers, sid: str, seq: int, option_id: str, client_attempt_id: str | None = None, content_version: str | None = None):
+        body: dict = {"seq": seq, "optionId": option_id}
+        if client_attempt_id:
+            body["clientAttemptId"] = client_attempt_id
+        if content_version:
+            body["contentVersion"] = content_version
+        return self.client.post(f"/api/practice/sessions/{sid}/answers", json=body, headers=headers)
+
+    # ---------------------------------------------------------------- 学科统计口径
+    def test_p0_catalog_stats_deduplicated_and_dynamic(self):
+        self.publish_all()
+        r = self.client.get("/api/home", headers=self.s1)
+        self.assertEqual(r.status_code, 200, r.text)
+        home = r.json()
+        cat = home["catalog"]
+        # 去重后的学科数 = 9（不是各年级 7+8+7=22）；题量 348
+        self.assertEqual(cat["subjectCount"], 9)
+        self.assertEqual(cat["totalPublished"], 348)
+        self.assertEqual(
+            [(g["grade"], g["subjectCount"], g["questionCount"]) for g in cat["grades"]],
+            [(7, 7, 78), (8, 8, 118), (9, 7, 152)],
+        )
+        for g in cat["grades"]:
+            self.assertEqual(sum(s["count"] for s in g["subjects"]), g["questionCount"])
+            self.assertEqual(len(g["subjects"]), g["subjectCount"])
+        # /api/meta 原有结构保持不变（22 是年级×学科组合数）
+        meta = self.client.get("/api/meta").json()
+        self.assertEqual(meta["totalPublished"], 348)
+        self.assertEqual(sorted(meta.keys()), ["grades", "totalPublished"])
+        self.assertEqual(sum(len(g["subjects"]) for g in meta["grades"]), 22)
+        # 动态统计：下架八年级数学 60 题后，八年级变成 7 科 58 题；数学在七/九年级仍有 → 去重学科数仍为 9
+        r = self.client.post("/api/admin/batch", json={"action": "unpublish", "scope": {"grade": 8, "subject": "数学"}}, headers=self.admin)
+        self.assertEqual(r.json()["affected"], 60)
+        cat = self.client.get("/api/home", headers=self.s1).json()["catalog"]
+        self.assertEqual(cat["subjectCount"], 9)
+        self.assertEqual(cat["totalPublished"], 288)
+        self.assertEqual(
+            [(g["grade"], g["subjectCount"], g["questionCount"]) for g in cat["grades"]],
+            [(7, 7, 78), (8, 7, 58), (9, 7, 152)],
+        )
+
+    # ---------------------------------------------------------------- 学习偏好
+    def test_p0_prefs_onboarding_save_and_validation(self):
+        self.publish_all()
+        self.assertEqual(self.client.get("/api/prefs").status_code, 401)
+        self.assertEqual(self.client.get("/api/home").status_code, 401)
+        self.assertEqual(self.client.get("/api/prefs", headers=self.admin).status_code, 403)
+        self.assertEqual(self.client.get("/api/home", headers=self.admin).status_code, 403)
+
+        p = self.client.get("/api/prefs", headers=self.s1).json()
+        self.assertEqual((p["set"], p["step"], p["needsOnboarding"], p["hasRecords"]), (False, "onboarding", True, False))
+        self.assertIsNone(p["grade"])
+        self.assertEqual(p["suggested"], {"grade": 7, "subject": "数学"})
+
+        # 新账号首页：需要首次设置，不显示建议练习；读接口不创建偏好 / 会话 / 答题记录
+        home = self.client.get("/api/home", headers=self.s1).json()
+        self.assertTrue(home["needsOnboarding"])
+        self.assertIsNone(home["prefs"])
+        self.assertIsNone(home["activeSession"])
+        self.assertIsNone(home["suggestion"])
+        self.assertFalse(home["hasRecords"])
+        self.assertEqual(home["overview"]["totals"]["attempts"], 0)
+        self.assertEqual(home["notesTotal"], 78)
+        for _ in range(3):
+            self.client.get("/api/home", headers=self.s1)
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM student_prefs"), 0)
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM practice_sessions"), 0)
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM attempts"), 0)
+
+        # 校验：该年级没有该学科（七年级无物理）/ 非法年级 / 空学科
+        self.assertEqual(self.client.put("/api/prefs", json={"grade": 7, "subject": "物理"}, headers=self.s1).status_code, 422)
+        self.assertEqual(self.client.put("/api/prefs", json={"grade": 10, "subject": "数学"}, headers=self.s1).status_code, 422)
+        self.assertEqual(self.client.put("/api/prefs", json={"grade": 7, "subject": ""}, headers=self.s1).status_code, 422)
+        self.assertEqual(self.client.put("/api/prefs", json={"grade": 7, "subject": "数学"}).status_code, 401)
+        self.assertEqual(self.client.put("/api/prefs", json={"grade": 7, "subject": "数学"}, headers=self.admin).status_code, 403)
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM student_prefs"), 0)
+
+        r = self.client.put("/api/prefs", json={"grade": 8, "subject": "数学"}, headers=self.s1)
+        self.assertEqual(r.status_code, 200, r.text)
+        saved = r.json()
+        self.assertEqual((saved["set"], saved["grade"], saved["subject"]), (True, 8, "数学"))
+        p = self.client.get("/api/prefs", headers=self.s1).json()
+        self.assertEqual((p["set"], p["step"], p["needsOnboarding"], p["grade"], p["subject"]), (True, "saved", False, 8, "数学"))
+
+        home = self.client.get("/api/home", headers=self.s1).json()
+        self.assertFalse(home["needsOnboarding"])
+        self.assertEqual((home["prefs"]["grade"], home["prefs"]["subject"], home["prefs"]["source"]), (8, "数学", "saved"))
+        sg = home["suggestion"]
+        self.assertEqual((sg["grade"], sg["subject"], sg["available"], sg["count"], sg["topicCount"]), (8, "数学", 60, 5, 6))
+        self.assertEqual(sg["note"]["topic"], "一次函数")  # 同科速记来自 notes 表（真实数据，按 count 倒序、topic 正序取第一条）
+        self.assertTrue(sg["note"]["note"])
+
+        # 修改偏好：仍是同一行；不影响另一名学生
+        r = self.client.put("/api/prefs", json={"grade": 7, "subject": "语文"}, headers=self.s1)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM student_prefs"), 1)
+        p = self.client.get("/api/prefs", headers=self.s1).json()
+        self.assertEqual((p["grade"], p["subject"]), (7, "语文"))
+        self.assertTrue(self.client.get("/api/prefs", headers=self.s2).json()["needsOnboarding"])
+
+        # 该学科全部下架后：已保存的偏好不再生效；无记录账号仍需重新设置
+        self.client.post("/api/admin/batch", json={"action": "unpublish", "scope": {"grade": 7, "subject": "语文"}}, headers=self.admin)
+        p = self.client.get("/api/prefs", headers=self.s1).json()
+        self.assertEqual((p["set"], p["needsOnboarding"]), (False, True))
+        self.assertEqual((p["saved"]["grade"], p["saved"]["subject"]), (7, "语文"))
+
+    def test_p0_existing_account_without_prefs_keeps_last_subject(self):
+        self.publish_all()
+        q = self.client.get("/api/questions", params={"grade": 8, "subject": "数学"}, headers=self.s1).json()["items"][0]
+        r = self.client.post(
+            "/api/attempts",
+            json={"questionId": q["id"], "optionId": self.answer_for(q, True), "contentVersion": q["contentVersion"], "clientAttemptId": "legacy-0001"},
+            headers=self.s1,
+        )
+        self.assertEqual(r.status_code, 200, r.text)
+        p = self.client.get("/api/prefs", headers=self.s1).json()
+        self.assertEqual((p["set"], p["step"], p["needsOnboarding"], p["grade"], p["subject"]), (False, "derived", False, 8, "数学"))
+        home = self.client.get("/api/home", headers=self.s1).json()
+        self.assertFalse(home["needsOnboarding"])
+        self.assertEqual((home["prefs"]["grade"], home["prefs"]["subject"], home["prefs"]["source"]), (8, "数学", "derived"))
+        self.assertTrue(home["hasRecords"])
+        self.assertEqual(home["overview"]["totals"]["attempts"], 1)
+        self.assertIsNotNone(home["suggestion"])
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM student_prefs"), 0)  # 读接口不偷偷写偏好
+        # 从未作答的另一名学生仍需首次设置
+        self.assertTrue(self.client.get("/api/prefs", headers=self.s2).json()["needsOnboarding"])
+        self.assertTrue(self.client.get("/api/home", headers=self.s2).json()["needsOnboarding"])
+
+    # ---------------------------------------------------------------- 练习会话
+    def test_p0_session_create_validation(self):
+        # 题库尚未上架：不能创建会话，也不产生任何记录
+        r = self.create_session(self.s1)
+        self.assertEqual(r.status_code, 422, r.text)
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM practice_sessions"), 0)
+        self.publish_all()
+        # 权限：管理员 token 不能当学生用；未登录 401
+        self.assertEqual(self.create_session(self.admin).status_code, 403)
+        self.assertEqual(self.client.get("/api/practice/sessions/active").status_code, 401)
+        self.assertEqual(self.client.post("/api/practice/sessions", json={"grade": 7, "subject": "数学", "count": 5}).status_code, 401)
+        # 校验：超出可用题量 / 知识点不属于该学科 / 该年级没有该学科 / 非法顺序 / 题量 0
+        r = self.create_session(self.s1, count=61)
+        self.assertEqual(r.status_code, 422, r.text)
+        self.assertIn("60", r.json()["detail"])
+        r = self.create_session(self.s1, topics=["有理数加法", "不存在的知识点"])
+        self.assertEqual(r.status_code, 422, r.text)
+        r = self.create_session(self.s1, grade=7, subject="物理")
+        self.assertEqual(r.status_code, 422, r.text)
+        r = self.create_session(self.s1, order="weird")
+        self.assertEqual(r.status_code, 422, r.text)
+        r = self.create_session(self.s1, count=0)
+        self.assertEqual(r.status_code, 422, r.text)
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM practice_sessions"), 0)
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM practice_session_items"), 0)
+        # 只取该知识点 10 题时最多 10 题；不重复抽题
+        r = self.create_session(self.s1, topics=["有理数加法"], count=10, order="random")
+        self.assertEqual(r.status_code, 200, r.text)
+        s = r.json()
+        self.assertEqual((s["total"], s["topics"], s["order"]), (10, ["有理数加法"], "random"))
+        self.assertEqual(len({q["id"] for q in s["questions"]}), 10)
+        self.assertTrue(all(q["topic"] == "有理数加法" for q in s["questions"]))
+        r = self.create_session(self.s1, topics=["有理数加法"], count=11)
+        self.assertEqual(r.status_code, 422, r.text)
+        # 题量 = 可用上限 60 合法（替换掉刚才的未完成会话）
+        r = self.create_session(self.s1, count=60, order="order")
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["total"], 60)
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM practice_sessions WHERE status = 'active'"), 1)
+
+    def test_p0_session_frozen_order_submit_idempotent_and_result(self):
+        self.publish_all()
+        allq = self.client.get("/api/questions", params={"grade": 7, "subject": "数学"}, headers=self.s1).json()["items"]
+        r = self.create_session(self.s1, count=5, order="order")
+        self.assertEqual(r.status_code, 200, r.text)
+        sess = r.json()
+        sid = sess["id"]
+        self.assertEqual((sess["status"], sess["total"], sess["answered"], sess["remaining"], sess["currentSeq"]), ("active", 5, 0, 5, 1))
+        # 按顺序 = 与 /api/questions 稳定顺序前 5 题一致；序号 1..5
+        self.assertEqual([q["id"] for q in sess["questions"]], [q["id"] for q in allq[:5]])
+        self.assertEqual([q["seq"] for q in sess["questions"]], [1, 2, 3, 4, 5])
+        for q in sess["questions"]:
+            for secret in ("answer", "explanation", "studyNote"):
+                self.assertNotIn(secret, q)
+        # 题序冻结：第 4 题下架后，会话仍是原来的 5 题与顺序，只把该题标记为不可用
+        q4 = sess["questions"][3]
+        self.client.post(f"/api/admin/questions/{q4['id']}/publish", json={"published": False}, headers=self.admin)
+        again = self.client.get(f"/api/practice/sessions/{sid}", headers=self.s1).json()
+        self.assertEqual([q["id"] for q in again["questions"]], [q["id"] for q in allq[:5]])
+        self.assertEqual([q["available"] for q in again["questions"]], [True, True, True, False, True])
+
+        # 第 1 题答对（带 clientAttemptId）
+        q1, q2, q3, q5 = sess["questions"][0], sess["questions"][1], sess["questions"][2], sess["questions"][4]
+        a1 = self.answer_for(q1, True)
+        r = self.submit(self.s1, sid, 1, a1, "p0-ans-0001", q1["contentVersion"])
+        self.assertEqual(r.status_code, 200, r.text)
+        res = r.json()
+        self.assertTrue(res["correct"])
+        self.assertEqual(res["chosenOptionId"], a1)
+        self.assertEqual(res["answerOptionId"], a1)
+        self.assertEqual(res["progress"], {"answered": 1, "total": 5, "completed": False})
+        self.assertTrue(res["explanation"] and res["studyNote"])
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM attempts"), 1)
+        self.assertEqual(self.scalar("SELECT session_id FROM attempts WHERE client_attempt_id = 'p0-ans-0001'"), sid)
+
+        # 重复提交同一题：换答案、换提交编号，仍返回首次判分结果，不重复计分、不写错题
+        r = self.submit(self.s1, sid, 1, self.answer_for(q1, False), "p0-ans-0002")
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertTrue(r.json()["correct"])
+        self.assertEqual(r.json()["chosenOptionId"], a1)
+        self.assertEqual(r.json()["progress"], {"answered": 1, "total": 5, "completed": False})
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM attempts"), 1)
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM mistakes"), 0)
+
+        # 同一 clientAttemptId 用在另一题 → 409
+        r = self.submit(self.s1, sid, 2, self.answer_for(q2, True), "p0-ans-0001")
+        self.assertEqual(r.status_code, 409, r.text)
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM attempts"), 1)
+
+        # 第 2 题答错：自动进错题本；重复提交（即使这次选对）不重复记分、不重复累计错误次数
+        r = self.submit(self.s1, sid, 2, self.answer_for(q2, False), "p0-ans-0003")
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertFalse(r.json()["correct"])
+        self.assertEqual(r.json()["progress"], {"answered": 2, "total": 5, "completed": False})
+        r = self.submit(self.s1, sid, 2, self.answer_for(q2, True), "p0-ans-0004")
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertFalse(r.json()["correct"])
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM attempts"), 2)
+        self.assertEqual(self.scalar("SELECT wrong_count FROM mistakes WHERE question_id = ?", (q2["id"],)), 1)
+
+        # 第 3 题：版本对不上 → 409 且不记分；正常提交成功
+        r = self.submit(self.s1, sid, 3, self.answer_for(q3, True), None, "000000000000")
+        self.assertEqual(r.status_code, 409, r.text)
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM attempts"), 2)
+        r = self.submit(self.s1, sid, 3, self.answer_for(q3, True), "p0-ans-0005", q3["contentVersion"])
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertTrue(r.json()["correct"])
+        # 不存在的题号 / 下架中的第 4 题 → 409、不记分
+        self.assertEqual(self.submit(self.s1, sid, 99, "0").status_code, 404)
+        r = self.submit(self.s1, sid, 4, self.answer_for(q4, True))
+        self.assertEqual(r.status_code, 409, r.text)
+        self.assertIn("下架", r.json()["detail"])
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM attempts"), 3)
+
+        # 第 4 题重新上架后可继续作答（内容版本未变）
+        self.client.post(f"/api/admin/questions/{q4['id']}/publish", json={"published": True}, headers=self.admin)
+        r = self.submit(self.s1, sid, 4, self.answer_for(q4, True), "p0-ans-0006", q4["contentVersion"])
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertTrue(r.json()["correct"])
+        self.assertFalse(r.json()["progress"]["completed"])
+
+        # 第 5 题：提交后会话完成
+        r = self.submit(self.s1, sid, 5, self.answer_for(q5, True), "p0-ans-0007", q5["contentVersion"])
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["progress"], {"answered": 5, "total": 5, "completed": True})
+        self.assertEqual(self.scalar("SELECT status FROM practice_sessions WHERE id = ?", (sid,)), "completed")
+        self.assertIsNotNone(self.scalar("SELECT completed_at FROM practice_sessions WHERE id = ?", (sid,)))
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM attempts"), 5)
+        # 完成后再提交：仍只返回首次结果，不会多记分
+        r = self.submit(self.s1, sid, 5, self.answer_for(q5, False), "p0-ans-0008")
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertTrue(r.json()["correct"])
+        self.assertTrue(r.json()["progress"]["completed"])
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM attempts"), 5)
+
+        # 结果页统计由后端生成
+        res = self.client.get(f"/api/practice/sessions/{sid}/result", headers=self.s1).json()
+        self.assertEqual((res["status"], res["grade"], res["subject"], res["order"]), ("completed", 7, "数学", "order"))
+        self.assertEqual((res["total"], res["answered"], res["unanswered"], res["correct"], res["wrong"]), (5, 5, 0, 4, 1))
+        self.assertEqual(res["accuracy"], 0.8)
+        self.assertGreaterEqual(res["elapsedSeconds"], 0)
+        self.assertTrue(res["completedAt"])
+        # 各知识点掌握情况：合计等于总题数 / 已答数 / 答对数 / 错题数
+        self.assertEqual(sum(t["total"] for t in res["topicStats"]), 5)
+        self.assertEqual(sum(t["answered"] for t in res["topicStats"]), 5)
+        self.assertEqual(sum(t["correct"] for t in res["topicStats"]), 4)
+        self.assertEqual(sum(t["wrong"] for t in res["topicStats"]), 1)
+        self.assertEqual(sum(t["unanswered"] for t in res["topicStats"]), 0)
+        self.assertEqual([t["topic"] for t in res["topicStats"]], ["一元一次方程"])
+        # 错题列表：只含答错的第 2 题；选项顺序与学生端一致
+        self.assertEqual(len(res["wrongItems"]), 1)
+        wi = res["wrongItems"][0]
+        self.assertEqual((wi["seq"], wi["questionId"]), (2, q2["id"]))
+        self.assertEqual(wi["chosenOptionId"], self.answer_for(q2, False))
+        self.assertEqual(wi["answerOptionId"], self.answer_for(q2, True))
+        self.assertTrue(wi["explanation"] and wi["studyNote"])
+        self.assertEqual([c["id"] for c in wi["choices"]], [c["id"] for c in q2["choices"]])
+
+        # 完成后首页：不再显示续练；今日 / 累计 / 错题数据与真实提交一致
+        home = self.client.get("/api/home", headers=self.s1).json()
+        self.assertIsNone(home["activeSession"])
+        self.assertEqual(home["overview"]["today"], {"attempts": 5, "correct": 4, "goal": 15})
+        self.assertEqual(home["overview"]["totals"], {"attempts": 5, "correct": 4, "accuracy": 0.8})
+        self.assertEqual(home["overview"]["mistakeCount"], 1)
+        self.assertIsNone(self.client.get("/api/practice/sessions/active", headers=self.s1).json()["session"])
+
+    def test_p0_session_resume_abandon_permissions_and_mistake_clear(self):
+        self.publish_all()
+        r = self.create_session(self.s1, count=5, order="order")
+        sess = r.json()
+        sid = sess["id"]
+        self.assertEqual(self.submit(self.s1, sid, 1, self.answer_for(sess["questions"][0], True)).status_code, 200)
+        self.assertEqual(self.submit(self.s1, sid, 2, self.answer_for(sess["questions"][1], False)).status_code, 200)
+
+        # 首页只读：显示未完成练习（科目、知识点、已答、剩余、第一道未提交题）；多次读取不新建会话、不写数据
+        home = self.client.get("/api/home", headers=self.s1).json()
+        a = home["activeSession"]
+        self.assertEqual(
+            (a["id"], a["grade"], a["subject"], a["total"], a["answered"], a["remaining"], a["currentSeq"]),
+            (sid, 7, "数学", 5, 2, 3, 3),
+        )
+        self.assertEqual(home["overview"]["today"]["attempts"], 2)
+        self.client.get("/api/home", headers=self.s1)
+        self.client.get("/api/practice/sessions/active", headers=self.s1)
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM practice_sessions"), 1)
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM attempts"), 2)
+
+        # 恢复会话：第一道未提交题是 seq 3；前两题标记为已答
+        s = self.client.get(f"/api/practice/sessions/{sid}", headers=self.s1).json()
+        self.assertEqual((s["status"], s["currentSeq"], s["answered"], s["remaining"]), ("active", 3, 2, 3))
+        self.assertEqual([q["answered"] for q in s["questions"]], [True, True, False, False, False])
+        # 别的学生 / 管理员 / 未登录：一律拿不到别人的会话
+        self.assertEqual(self.client.get(f"/api/practice/sessions/{sid}", headers=self.s2).status_code, 404)
+        self.assertEqual(self.submit(self.s2, sid, 3, "0").status_code, 404)
+        self.assertEqual(self.client.get(f"/api/practice/sessions/{sid}/result", headers=self.s2).status_code, 404)
+        self.assertEqual(self.client.post(f"/api/practice/sessions/{sid}/abandon", headers=self.s2).status_code, 404)
+        self.assertEqual(self.client.get(f"/api/practice/sessions/{sid}", headers=self.admin).status_code, 403)
+        self.assertEqual(self.client.get(f"/api/practice/sessions/{sid}").status_code, 401)
+        self.assertIsNone(self.client.get("/api/home", headers=self.s2).json()["activeSession"])
+        self.assertEqual(self.client.get("/api/practice/sessions/active", headers=self.s2).json(), {"session": None})
+
+        # 第 4 题临时下架：提交 → 409，不记分、不改变进度；重新上架后可继续
+        q4 = sess["questions"][3]
+        self.client.post(f"/api/admin/questions/{q4['id']}/publish", json={"published": False}, headers=self.admin)
+        r = self.submit(self.s1, sid, 4, self.answer_for(q4, True))
+        self.assertEqual(r.status_code, 409, r.text)
+        self.assertIn("下架", r.json()["detail"])
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM attempts"), 2)
+        self.assertEqual(self.client.get(f"/api/practice/sessions/{sid}", headers=self.s1).json()["currentSeq"], 3)
+        self.client.post(f"/api/admin/questions/{q4['id']}/publish", json={"published": True}, headers=self.admin)
+        self.assertEqual(self.submit(self.s1, sid, 4, self.answer_for(q4, True)).status_code, 200)
+
+        # 进行中的结果页也会给出当前真实统计（已答 3 / 未答 2 / 对 2 / 错 1）
+        res = self.client.get(f"/api/practice/sessions/{sid}/result", headers=self.s1).json()
+        self.assertEqual((res["status"], res["total"], res["answered"], res["unanswered"], res["correct"], res["wrong"]), ("active", 5, 3, 2, 2, 1))
+        self.assertEqual(len(res["wrongItems"]), 1)
+
+        # 带着未完成会话又点「开始练习」：旧会话标记为 abandoned（已答记录保留），新会话成为当前续练
+        r2 = self.create_session(self.s1, count=1, order="order", topics=[sess["questions"][1]["topic"]])
+        self.assertEqual(r2.status_code, 200, r2.text)
+        sid2 = r2.json()["id"]
+        self.assertEqual(self.client.get(f"/api/practice/sessions/{sid}", headers=self.s1).json()["status"], "abandoned")
+        # 已放弃会话的未答题不能再提交
+        r = self.submit(self.s1, sid, 5, self.answer_for(sess["questions"][4], True))
+        self.assertEqual(r.status_code, 409, r.text)
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM attempts"), 3)
+        self.assertEqual(self.client.get("/api/home", headers=self.s1).json()["activeSession"]["id"], sid2)
+
+        # 放弃当前会话（幂等）；之后首页不再显示续练
+        r = self.client.post(f"/api/practice/sessions/{sid2}/abandon", headers=self.s1)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["status"], "abandoned")
+        self.assertEqual(self.client.post(f"/api/practice/sessions/{sid2}/abandon", headers=self.s1).json()["status"], "abandoned")
+        self.assertIsNone(self.client.get("/api/home", headers=self.s1).json()["activeSession"])
+
+        # 错题重练：新会话里再次答对之前答错的题 → 自动移出错题本
+        wrong_qid = sess["questions"][1]["id"]
+        wrong_topic = sess["questions"][1]["topic"]
+        r3 = self.create_session(self.s1, count=10, order="order", topics=[wrong_topic])
+        s3 = r3.json()
+        self.assertEqual(s3["total"], 10)
+        item = next(q for q in s3["questions"] if q["id"] == wrong_qid)
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM mistakes"), 1)
+        r = self.submit(self.s1, s3["id"], item["seq"], self.answer_for(item, True), None, item["contentVersion"])
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertTrue(r.json()["correct"])
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM mistakes"), 0)
+
+        # 多知识点掌握情况：跨两个知识点的 11 题会话，只答第 1 题（第一个知识点）和第 11 题（第二个知识点）
+        allq = self.client.get("/api/questions", params={"grade": 7, "subject": "数学"}, headers=self.s1).json()["items"]
+        first_topic = allq[0]["topic"]
+        second_topic = next(q["topic"] for q in allq if q["topic"] != first_topic)
+        r4 = self.create_session(self.s1, count=11, order="order", topics=[first_topic, second_topic])
+        s4 = r4.json()
+        self.assertEqual((s4["topics"], s4["total"], s4["questions"][10]["topic"]), ([first_topic, second_topic], 11, second_topic))
+        self.assertEqual(self.submit(self.s1, s4["id"], 1, self.answer_for(s4["questions"][0], True)).status_code, 200)
+        self.assertEqual(self.submit(self.s1, s4["id"], 11, self.answer_for(s4["questions"][10], False)).status_code, 200)
+        res = self.client.get(f"/api/practice/sessions/{s4['id']}/result", headers=self.s1).json()
+        self.assertEqual((res["status"], res["total"], res["answered"], res["unanswered"], res["correct"], res["wrong"]), ("active", 11, 2, 9, 1, 1))
+        stats = {t["topic"]: t for t in res["topicStats"]}
+        self.assertEqual(set(stats), {first_topic, second_topic})
+        self.assertEqual((stats[first_topic]["total"], stats[first_topic]["answered"], stats[first_topic]["correct"], stats[first_topic]["wrong"], stats[first_topic]["unanswered"]), (10, 1, 1, 0, 9))
+        self.assertEqual((stats[second_topic]["total"], stats[second_topic]["answered"], stats[second_topic]["correct"], stats[second_topic]["wrong"], stats[second_topic]["unanswered"]), (1, 1, 0, 1, 0))
+
+    # ---------------------------------------------------------------- 增量迁移
+    def test_p0_incremental_migration_on_legacy_db_is_idempotent(self):
+        legacy = Path(tempfile.mkdtemp(prefix="xiaoju_legacy_")) / "legacy.db"
+        raw = sqlite3.connect(legacy)
+        raw.executescript(
+            """
+            CREATE TABLE attempts (
+              id INTEGER PRIMARY KEY AUTOINCREMENT, student_id TEXT NOT NULL, question_id TEXT NOT NULL,
+              content_hash TEXT NOT NULL, presented_ids TEXT NOT NULL, chosen_id TEXT NOT NULL,
+              is_correct INTEGER NOT NULL, client_attempt_id TEXT, created_at TEXT NOT NULL
+            );
+            CREATE TABLE users (
+              id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL, username_key TEXT NOT NULL UNIQUE,
+              phone TEXT UNIQUE, password_hash TEXT, role TEXT NOT NULL DEFAULT 'student',
+              wechat_openid TEXT UNIQUE, wechat_unionid TEXT, avatar_url TEXT,
+              created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+            );
+            INSERT INTO attempts (student_id, question_id, content_hash, presented_ids, chosen_id, is_correct, client_attempt_id, created_at)
+            VALUES ('1', 'q1', 'h', '[]', '0', 1, 'legacy-1', '2026-01-01T00:00:00+00:00');
+            INSERT INTO users (username, username_key, role, created_at, updated_at)
+            VALUES ('旧学生', '旧学生', 'student', '2026-01-01T00:00:00+00:00', '2026-01-01T00:00:00+00:00');
+            """
+        )
+        raw.commit()
+        raw.close()
+        with mock.patch.object(config, "DB_PATH", legacy):
+            init_db()
+            init_db()  # 连续执行两次：幂等
+            conn = connect()
+            try:
+                cols = {r["name"] for r in conn.execute("PRAGMA table_info(attempts)").fetchall()}
+                self.assertIn("session_id", cols)
+                row = conn.execute("SELECT * FROM attempts WHERE client_attempt_id = 'legacy-1'").fetchone()
+                self.assertEqual((row["student_id"], row["question_id"], row["chosen_id"], row["session_id"]), ("1", "q1", "0", None))
+                tables = {r["name"] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+                for t in ("student_prefs", "practice_sessions", "practice_session_items", "attempts", "users", "questions", "notes", "review_log"):
+                    self.assertIn(t, tables)
+                indexes = {r["name"] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='index'").fetchall()}
+                self.assertIn("idx_attempts_session", indexes)
+                self.assertEqual(conn.execute("SELECT COUNT(*) FROM users").fetchone()[0], 1)
+                self.assertEqual(conn.execute("SELECT COUNT(*) FROM attempts").fetchone()[0], 1)
+            finally:
+                conn.close()

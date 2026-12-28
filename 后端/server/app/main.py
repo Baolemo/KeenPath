@@ -138,6 +138,26 @@ class WechatExchangeIn(BaseModel):
     ticket: str = Field(min_length=1, max_length=256)
 
 
+class PrefsIn(BaseModel):
+    grade: int = Field(ge=7, le=9)
+    subject: str = Field(min_length=1, max_length=20)
+
+
+class SessionIn(BaseModel):
+    grade: int = Field(ge=7, le=9)
+    subject: str = Field(min_length=1, max_length=20)
+    topics: list[str] = Field(default_factory=list, max_length=50)
+    count: int = Field(ge=1, le=500)
+    order: Literal["random", "order"] = "random"
+
+
+class SessionAnswerIn(BaseModel):
+    seq: int = Field(ge=1, le=500)
+    optionId: str = Field(min_length=1, max_length=8)
+    contentVersion: str | None = Field(default=None, max_length=32)
+    clientAttemptId: str | None = Field(default=None, min_length=8, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+
+
 class UsernameIn(BaseModel):
     username: str = Field(min_length=1, max_length=40)
 
@@ -316,6 +336,62 @@ def stats(student_id: str = Depends(require_student), conn=Depends(db_conn)) -> 
 def overview(student_id: str = Depends(require_student), conn=Depends(db_conn)) -> dict[str, Any]:
     """学生端首页只读汇总（今日进度、连续天数、累计、学科进度、最近答题）。"""
     return core.get_overview(conn, student_id)
+
+
+# ------------------------------------------------------------------ 学习偏好 / 练习会话 / 首页摘要（P0）
+
+@app.get("/api/prefs")
+def prefs_get(student_id: str = Depends(require_student), conn=Depends(db_conn)) -> dict[str, Any]:
+    """当前生效的学习偏好：已保存 > 老账号沿用上次学科（derived）> 需要首次设置（onboarding）。"""
+    return core.get_prefs(conn, student_id)
+
+
+@app.put("/api/prefs")
+def prefs_put(body: PrefsIn, student_id: str = Depends(require_student), conn=Depends(db_conn)) -> dict[str, Any]:
+    """保存首次/修改学习偏好（年级 + 首选学科），只接受有已上架题目的组合。"""
+    return core.set_prefs(conn, student_id, body.grade, body.subject)
+
+
+@app.get("/api/home")
+def home(student_id: str = Depends(require_student), conn=Depends(db_conn)) -> dict[str, Any]:
+    """学生首页只读汇总。读操作不创建会话、不改变学习数据。"""
+    return core.get_home(conn, student_id)
+
+
+@app.post("/api/practice/sessions")
+def practice_session_create(body: SessionIn, student_id: str = Depends(require_student), conn=Depends(db_conn)) -> dict[str, Any]:
+    """学生点击「开始练习」后创建练习会话并冻结题序；该生之前未完成的会话标记为已放弃。"""
+    return core.create_session(conn, student_id, body.grade, body.subject, body.topics, body.count, body.order)
+
+
+@app.get("/api/practice/sessions/active")
+def practice_session_active(student_id: str = Depends(require_student), conn=Depends(db_conn)) -> dict[str, Any]:
+    """当前未完成的练习会话摘要（只读）。"""
+    return {"session": core.get_active_session(conn, student_id)}
+
+
+@app.get("/api/practice/sessions/{session_id}")
+def practice_session_get(session_id: str, student_id: str = Depends(require_student), conn=Depends(db_conn)) -> dict[str, Any]:
+    """恢复指定会话（只读，不自动提交任何答案）。"""
+    return core.get_session(conn, student_id, session_id)
+
+
+@app.post("/api/practice/sessions/{session_id}/answers")
+def practice_session_answer(session_id: str, body: SessionAnswerIn, student_id: str = Depends(require_student), conn=Depends(db_conn)) -> dict[str, Any]:
+    """会话内提交一题：同一会话同一题只记一次分；重复提交 / 重试返回首次判分结果。"""
+    return core.submit_session_answer(conn, student_id, session_id, body.seq, body.optionId, body.contentVersion, body.clientAttemptId)
+
+
+@app.post("/api/practice/sessions/{session_id}/abandon")
+def practice_session_abandon(session_id: str, student_id: str = Depends(require_student), conn=Depends(db_conn)) -> dict[str, Any]:
+    """放弃未完成练习（已作答记录保留）。"""
+    return core.abandon_session(conn, student_id, session_id)
+
+
+@app.get("/api/practice/sessions/{session_id}/result")
+def practice_session_result(session_id: str, student_id: str = Depends(require_student), conn=Depends(db_conn)) -> dict[str, Any]:
+    """答题完成结果页数据（后端统计：题量、对错、正确率、用时、知识点掌握、错题列表）。"""
+    return core.get_session_result(conn, student_id, session_id)
 
 
 # ------------------------------------------------------------------ 后台接口

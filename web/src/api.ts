@@ -281,3 +281,205 @@ export interface Overview {
 }
 
 export const getOverview = () => request<Overview>('/overview')
+
+
+// ---------------------------------------------------------------- P0：学习偏好 / 练习会话 / 首页摘要
+
+export interface SuggestedTarget {
+  grade: number
+  subject: string
+}
+
+export interface CatalogSubject {
+  subject: string
+  count: number
+}
+
+export interface CatalogGrade {
+  grade: number
+  subjectCount: number
+  questionCount: number
+  subjects: CatalogSubject[]
+}
+
+/** 已上架题目的动态统计：subjectCount 为跨年级去重后的学科种数，不是各年级之和 */
+export interface Catalog {
+  subjectCount: number
+  totalPublished: number
+  grades: CatalogGrade[]
+}
+
+/** GET /api/prefs */
+export interface PrefsState {
+  set: boolean
+  step: 'saved' | 'derived' | 'onboarding'
+  needsOnboarding: boolean
+  grade: number | null
+  subject: string | null
+  updatedAt: string | null
+  saved: { grade: number; subject: string; updatedAt: string } | null
+  hasRecords: boolean
+  suggested: SuggestedTarget | null
+}
+
+export interface HomePrefs {
+  grade: number
+  subject: string
+  source: 'saved' | 'derived'
+  updatedAt: string | null
+}
+
+export interface HomeNote {
+  topic: string
+  note: string
+  count: number
+}
+
+export interface HomeSuggestion {
+  grade: number
+  subject: string
+  available: number
+  count: number
+  note: HomeNote | null
+  topicCount: number
+}
+
+/** 未完成练习的摘要（只读，来自 GET /api/home 或 /api/practice/sessions/active） */
+export interface ActiveSessionSummary {
+  id: string
+  grade: number
+  subject: string
+  topics: string[]
+  order: 'random' | 'order'
+  total: number
+  answered: number
+  remaining: number
+  currentSeq: number | null
+  startedAt: string
+  lastActivityAt: string
+}
+
+/** GET /api/home：学生首页只读汇总（读取不会创建会话或改动学习数据） */
+export interface HomeData {
+  needsOnboarding: boolean
+  hasRecords: boolean
+  prefs: HomePrefs | null
+  suggested: { grade: number; subject: string; updatedAt?: string | null } | null
+  catalog: Catalog
+  overview: Overview
+  activeSession: ActiveSessionSummary | null
+  notesTotal: number
+  suggestion: HomeSuggestion | null
+}
+
+export interface SessionQuestion extends PublicQuestion {
+  /** 在本次练习中的序号（从 1 开始） */
+  seq: number
+  answered: boolean
+  /** 题目在会话开始后被下架或改版时为 false（此时不能提交） */
+  available: boolean
+}
+
+/** 练习会话：题序在创建时冻结，全部题目与答案判定由后端基于会话内的题目 ID 完成 */
+export interface PracticeSession {
+  id: string
+  grade: number
+  subject: string
+  topics: string[]
+  order: 'random' | 'order'
+  status: 'active' | 'completed' | 'abandoned'
+  total: number
+  answered: number
+  remaining: number
+  currentSeq: number | null
+  startedAt: string
+  lastActivityAt: string
+  completedAt: string | null
+  elapsedSeconds: number
+  questions: SessionQuestion[]
+}
+
+export interface SessionAnswerResult extends AttemptResult {
+  progress: { answered: number; total: number; completed: boolean }
+}
+
+export interface SessionTopicStat {
+  topic: string
+  total: number
+  answered: number
+  correct: number
+  wrong: number
+  unanswered: number
+}
+
+export interface SessionWrongItem {
+  seq: number
+  questionId: string
+  topic: string
+  prompt: string
+  choices: Choice[]
+  chosenOptionId: string
+  answerOptionId: string
+  explanation: string
+  studyNote: string
+  contentVersion: string
+}
+
+/** GET /api/practice/sessions/{id}/result：结果页统计全部由后端生成 */
+export interface SessionResult {
+  sessionId: string
+  status: 'active' | 'completed' | 'abandoned'
+  grade: number
+  subject: string
+  topics: string[]
+  order: 'random' | 'order'
+  total: number
+  answered: number
+  unanswered: number
+  correct: number
+  wrong: number
+  accuracy: number
+  elapsedSeconds: number
+  startedAt: string
+  completedAt: string | null
+  topicStats: SessionTopicStat[]
+  wrongItems: SessionWrongItem[]
+}
+
+export const getPrefs = () => request<PrefsState>('/prefs')
+
+export const putPrefs = (grade: number, subject: string) =>
+  request<{ set: boolean; grade: number; subject: string; updatedAt: string }>('/prefs', {
+    method: 'PUT',
+    body: JSON.stringify({ grade, subject }),
+  })
+
+export const getHome = () => request<HomeData>('/home')
+
+export const createPracticeSession = (payload: {
+  grade: number
+  subject: string
+  topics: string[]
+  count: number
+  order: 'random' | 'order'
+}) => request<PracticeSession>('/practice/sessions', { method: 'POST', body: JSON.stringify(payload) })
+
+export const getPracticeSession = (sessionId: string) =>
+  request<PracticeSession>('/practice/sessions/' + encodeURIComponent(sessionId))
+
+export const submitSessionAnswer = (
+  sessionId: string,
+  payload: { seq: number; optionId: string; contentVersion?: string; clientAttemptId?: string },
+) =>
+  request<SessionAnswerResult>('/practice/sessions/' + encodeURIComponent(sessionId) + '/answers', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+
+export const abandonPracticeSession = (sessionId: string) =>
+  request<{ ok: boolean; id: string; status: string }>('/practice/sessions/' + encodeURIComponent(sessionId) + '/abandon', {
+    method: 'POST',
+  })
+
+export const getSessionResult = (sessionId: string) =>
+  request<SessionResult>('/practice/sessions/' + encodeURIComponent(sessionId) + '/result')

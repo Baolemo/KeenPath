@@ -50,6 +50,7 @@ CREATE TABLE IF NOT EXISTS attempts (
   chosen_id TEXT NOT NULL,
   is_correct INTEGER NOT NULL,
   client_attempt_id TEXT,
+  session_id TEXT,
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_attempts_student ON attempts(student_id, question_id);
@@ -116,6 +117,44 @@ CREATE TABLE IF NOT EXISTS wechat_tickets (
   consumed_at TEXT,
   created_at TEXT NOT NULL
 );
+-- 学生学习偏好（首次登录的年级 + 首选学科）。每个学生一行。
+CREATE TABLE IF NOT EXISTS student_prefs (
+  student_id TEXT PRIMARY KEY,
+  grade INTEGER NOT NULL,
+  subject TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+-- 练习会话：只有学生点击「开始练习」才创建。题序在创建时冻结到 practice_session_items，后续上下架不影响本次题序。
+CREATE TABLE IF NOT EXISTS practice_sessions (
+  id TEXT PRIMARY KEY,
+  student_id TEXT NOT NULL,
+  grade INTEGER NOT NULL,
+  subject TEXT NOT NULL,
+  topics_json TEXT NOT NULL DEFAULT '[]',
+  order_mode TEXT NOT NULL DEFAULT 'random' CHECK(order_mode IN ('random', 'order')),
+  total INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active', 'completed', 'abandoned')),
+  active_ms INTEGER NOT NULL DEFAULT 0,
+  started_at TEXT NOT NULL,
+  last_activity_at TEXT NOT NULL,
+  completed_at TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_practice_sessions_student ON practice_sessions(student_id, status, created_at);
+-- 会话题目冻结表：seq 从 1 开始；answered_at 非空表示该题已提交（每题只记一次分）。
+CREATE TABLE IF NOT EXISTS practice_session_items (
+  session_id TEXT NOT NULL,
+  seq INTEGER NOT NULL,
+  question_id TEXT NOT NULL,
+  content_hash TEXT NOT NULL,
+  answered_at TEXT,
+  chosen_id TEXT,
+  is_correct INTEGER,
+  attempt_id INTEGER,
+  PRIMARY KEY (session_id, seq),
+  UNIQUE (session_id, question_id)
+);
 """
 
 # 旧版（手机号验证码）users 表重建时拷贝的公共列
@@ -176,6 +215,11 @@ def _migrate(conn: sqlite3.Connection) -> None:
             conn.execute("PRAGMA foreign_keys = ON")
     # 验证码登录已下线：删除旧表及其索引
     conn.execute("DROP TABLE IF EXISTS verification_codes")
+    # 增量迁移：attempts 记录所属练习会话（只加列，不重建表；旧记录保持 NULL）
+    attempt_cols = {row["name"] for row in conn.execute("PRAGMA table_info(attempts)").fetchall()}
+    if attempt_cols and "session_id" not in attempt_cols:
+        conn.execute("ALTER TABLE attempts ADD COLUMN session_id TEXT")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_attempts_session ON attempts(session_id)")
     # 清理过期的微信 state / ticket（已消费的保留到过期，便于排查）
     now = now_iso()
     conn.execute("DELETE FROM wechat_states WHERE expires_at <= ?", (now,))
