@@ -483,3 +483,97 @@ export const abandonPracticeSession = (sessionId: string) =>
 
 export const getSessionResult = (sessionId: string) =>
   request<SessionResult>('/practice/sessions/' + encodeURIComponent(sessionId) + '/result')
+
+// ---------------------------------------------------------------- P3-A：会员与订单 / 反馈
+
+export interface MembershipPlan {
+  id: number
+  code: string
+  name: string
+  description: string
+  durationDays: number
+  priceCents: number
+  originalPriceCents: number
+  features: string[]
+  sortOrder: number
+  enabled: boolean
+}
+
+export interface MembershipPlansResponse {
+  enabled: boolean
+  paymentMode: 'mock' | 'wechat'
+  plans: MembershipPlan[]
+}
+
+export interface MembershipEntitlement {
+  id: number
+  planId: number
+  orderId: number
+  planName: string | null
+  orderNo: string | null
+  startsAt: string
+  expiresAt: string
+  status: 'active' | 'expired' | 'revoked'
+  daysLeft: number
+}
+
+export interface MembershipMe {
+  active: boolean
+  planName: string | null
+  startsAt: string | null
+  expiresAt: string | null
+  daysLeft: number
+  history: MembershipEntitlement[]
+}
+
+export interface MembershipOrder {
+  id: number
+  orderNo: string
+  planName: string
+  durationDays: number
+  amountCents: number
+  status: 'pending' | 'paid' | 'cancelled' | 'refunded'
+  paymentMethod: 'mock' | 'wechat'
+  createdAt: string
+  paidAt: string | null
+  cancelledAt: string | null
+  refundedAt: string | null
+}
+
+export const getMembershipPlans = () => request<MembershipPlansResponse>('/membership/plans')
+
+export const getMembershipMe = () => request<MembershipMe>('/membership/me')
+
+export const createMembershipOrder = (planId: number) =>
+  request<{ order: MembershipOrder; paymentMode: 'mock' | 'wechat' }>('/membership/orders', {
+    method: 'POST',
+    body: JSON.stringify({ planId }),
+  })
+
+export const getMembershipOrders = () => request<MembershipOrder[]>('/membership/orders')
+
+export const mockPayOrder = (orderId: number) =>
+  request<{ order: MembershipOrder; entitlement: MembershipEntitlement | null }>(
+    '/membership/orders/' + orderId + '/mock-pay',
+    { method: 'POST' },
+  )
+
+export const cancelMembershipOrder = (orderId: number) =>
+  request<{ order: MembershipOrder }>('/membership/orders/' + orderId + '/cancel', { method: 'POST' })
+
+export interface FeedbackItem {
+  id: number
+  questionId: string | null
+  type: 'question_error' | 'suggestion' | 'other'
+  content: string
+  status: 'open' | 'resolved' | 'rejected'
+  createdAt: string
+  resolvedAt: string | null
+  resolvedBy: string | null
+  resolutionNote: string
+}
+
+export const submitFeedback = (payload: { type: 'question_error' | 'suggestion' | 'other'; questionId?: string; content: string }) =>
+  request<FeedbackItem>('/feedback', { method: 'POST', body: JSON.stringify(payload) })
+
+export const getMyFeedback = () => request<FeedbackItem[]>('/feedback/mine')

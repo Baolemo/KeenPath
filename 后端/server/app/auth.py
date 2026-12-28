@@ -174,6 +174,9 @@ def get_session_user(token: str) -> dict[str, Any] | None:
         conn.close()
     if row is None:
         return None
+    if row["disabled"]:
+        # 已禁用的账号（管理员）立即失效：禁用操作会删除其会话，这里再兜底拦截。
+        return None
     now = _now_dt()
     if datetime.fromisoformat(row["session_expires_at"]) <= now:
         with transaction() as tx:
@@ -401,6 +404,8 @@ def password_login(identifier: str, password: str) -> dict[str, Any]:
         raise ApiError(401, "账号或密码错误")
     if row["role"] != "admin":
         raise ApiError(403, "这是学生账号，请到用户端使用微信登录")
+    if row["disabled"]:
+        raise ApiError(403, "该管理员账号已被禁用，请联系其他管理员")
     if not row["password_hash"] or not verify_password(password, row["password_hash"]):
         raise ApiError(401, "账号或密码错误")
     with transaction() as tx:
@@ -408,15 +413,28 @@ def password_login(identifier: str, password: str) -> dict[str, Any]:
     return {"token": token, "expiresAt": expires_at, "user": public_user(row)}
 
 
-def admin_setup(username: str, password: str, phone: str | None = None) -> dict[str, Any]:
-    """创建首个管理员账号（仅在没有任何管理员时可用）：用户名 + 密码（+ 可选手机号）。"""
+def _prepare_admin_fields(username: str, password: str, phone: str | None) -> tuple[str, str, str | None, str]:
+    """新增/首次创建管理员共用的字段校验：用户名、密码、手机号，返回 (name, key, phone, password_hash)。"""
     name = validate_username(username)
     validate_password(password)
     phone_value = (phone or "").strip()
     phone_value = normalize_phone(phone_value) if phone_value else None
-    key = name.lower()
-    pw_hash = hash_password(password)
-    now_s = now_iso()
+    return name, name.lower(), phone_value, hash_password(password)
+
+
+def _insert_admin(tx: sqlite3.Connection, name: str, key: str, phone_value: str | None, pw_hash: str) -> int:
+    now_s = _now_dt().isoformat()
+    cur = tx.execute(
+        "INSERT INTO users (username, username_key, phone, password_hash, role, wechat_openid, wechat_unionid, avatar_url, disabled, created_at, updated_at) "
+        "VALUES (?,?,?,?,'admin',NULL,NULL,NULL,0,?,?)",
+        (name, key, phone_value, pw_hash, now_s, now_s),
+    )
+    return int(cur.lastrowid)
+
+
+def admin_setup(username: str, password: str, phone: str | None = None) -> dict[str, Any]:
+    """创建首个管理员账号（仅在没有任何管理员时可用）：用户名 + 密码（+ 可选手机号）。"""
+    name, key, phone_value, pw_hash = _prepare_admin_fields(username, password, phone)
     with transaction() as tx:
         if not needs_admin_setup(tx):
             raise ApiError(409, "管理员账号已存在，请直接登录")
@@ -424,14 +442,23 @@ def admin_setup(username: str, password: str, phone: str | None = None) -> dict[
             raise ApiError(409, "用户名已被使用，请换一个")
         if phone_value and tx.execute("SELECT 1 FROM users WHERE phone = ?", (phone_value,)).fetchone():
             raise ApiError(409, "该手机号已被使用，请换一个")
-        cur = tx.execute(
-            "INSERT INTO users (username, username_key, phone, password_hash, role, wechat_openid, wechat_unionid, avatar_url, created_at, updated_at) VALUES (?,?,?,?,'admin',NULL,NULL,NULL,?,?)",
-            (name, key, phone_value, pw_hash, now_s, now_s),
-        )
-        user_id = int(cur.lastrowid)
+        user_id = _insert_admin(tx, name, key, phone_value, pw_hash)
         token, expires_at = _create_session(tx, user_id)
         user = tx.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
     return {"token": token, "expiresAt": expires_at, "user": public_user(user)}
+
+
+def create_admin(username: str, password: str, phone: str | None = None) -> dict[str, Any]:
+    """后台新增管理员账号（P3-A）。校验规则与首次创建一致；不创建会话。"""
+    name, key, phone_value, pw_hash = _prepare_admin_fields(username, password, phone)
+    with transaction() as tx:
+        if tx.execute("SELECT 1 FROM users WHERE username_key = ?", (key,)).fetchone():
+            raise ApiError(409, "用户名已被使用，请换一个")
+        if phone_value and tx.execute("SELECT 1 FROM users WHERE phone = ?", (phone_value,)).fetchone():
+            raise ApiError(409, "该手机号已被使用，请换一个")
+        user_id = _insert_admin(tx, name, key, phone_value, pw_hash)
+        row = tx.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+    return public_user(row)
 
 
 # ---------------------------------------------------------------- 账号设置

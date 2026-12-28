@@ -30,7 +30,7 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="小橘练习 API", version="0.1.0-test", lifespan=lifespan, docs_url="/api/docs", redoc_url=None, openapi_url="/api/openapi.json")
+app = FastAPI(title="小橘练习 API", version=config.APP_VERSION, lifespan=lifespan, docs_url="/api/docs", redoc_url=None, openapi_url="/api/openapi.json")
 
 
 @app.exception_handler(ApiError)
@@ -500,6 +500,57 @@ class QuarantineResolveIn(BaseModel):
     note: str = Field(default="", max_length=300)
 
 
+class OrderCreateIn(BaseModel):
+    planId: int = Field(ge=1)
+
+
+class FeedbackIn(BaseModel):
+    type: Literal["question_error", "suggestion", "other"]
+    questionId: str | None = Field(default=None, max_length=64)
+    content: str = Field(min_length=1, max_length=1000)
+
+
+class PlanSaveIn(BaseModel):
+    code: str = Field(min_length=1, max_length=20)
+    name: str = Field(min_length=1, max_length=20)
+    description: str = Field(default="", max_length=200)
+    durationDays: int = Field(ge=1, le=3650)
+    priceCents: int = Field(ge=0, le=10_000_000)
+    originalPriceCents: int = Field(default=0, ge=0, le=10_000_000)
+    features: list[str] = Field(default_factory=list, max_length=10)
+    enabled: bool = True
+    sortOrder: int = Field(default=0, ge=0, le=9999)
+
+
+class PlanToggleIn(BaseModel):
+    enabled: bool
+
+
+class RefundIn(BaseModel):
+    note: str = Field(default="", max_length=300)
+
+
+class FeedbackResolveIn(BaseModel):
+    action: Literal["resolve", "reject"]
+    note: str = Field(default="", max_length=300)
+
+
+class AdminCreateIn(BaseModel):
+    username: str = Field(min_length=1, max_length=40)
+    password: str = Field(min_length=1, max_length=128)
+    phone: str | None = Field(default=None, max_length=20)
+
+
+class AdminResetPasswordIn(BaseModel):
+    password: str = Field(min_length=1, max_length=128)
+
+
+class SystemSettingsIn(BaseModel):
+    membership_enabled: bool | None = None
+    feedback_enabled: bool | None = None
+    site_notice: str | None = Field(default=None, max_length=200)
+
+
 @app.post("/api/admin/import/preview")
 def admin_import_preview(body: ImportIn, _: Annotated[dict[str, Any], Depends(require_admin)], conn=Depends(db_conn)) -> dict[str, Any]:
     """只读预检：不写库，返回每行的处理动作与统计。"""
@@ -679,6 +730,183 @@ def admin_capacity(_: Annotated[dict[str, Any], Depends(require_admin)], conn=De
 @app.post("/api/admin/capacity/cleanup")
 def admin_capacity_cleanup(admin: Annotated[dict[str, Any], Depends(require_admin)], conn=Depends(db_conn)) -> dict[str, Any]:
     return core.admin_capacity_cleanup(conn, actor=admin["username"])
+
+
+# ------------------------------------------------------------------ P3-A 学生端：会员与订单
+
+@app.get("/api/membership/plans")
+def membership_plans(student_id: Annotated[str, Depends(require_student)], conn=Depends(db_conn)) -> dict[str, Any]:
+    return core.membership_plans(conn)
+
+
+@app.get("/api/membership/me")
+def membership_me(student_id: Annotated[str, Depends(require_student)], conn=Depends(db_conn)) -> dict[str, Any]:
+    return core.membership_me(conn, int(student_id))
+
+
+@app.post("/api/membership/orders")
+def membership_create_order(body: OrderCreateIn, student_id: Annotated[str, Depends(require_student)], conn=Depends(db_conn)) -> dict[str, Any]:
+    return core.membership_create_order(int(student_id), body.planId)
+
+
+@app.get("/api/membership/orders")
+def membership_orders(student_id: Annotated[str, Depends(require_student)], conn=Depends(db_conn)) -> list[dict[str, Any]]:
+    return core.membership_orders(conn, int(student_id))
+
+
+@app.post("/api/membership/orders/{order_id}/mock-pay")
+def membership_mock_pay(order_id: int, student_id: Annotated[str, Depends(require_student)], conn=Depends(db_conn)) -> dict[str, Any]:
+    return core.membership_mock_pay(int(student_id), order_id)
+
+
+@app.post("/api/membership/orders/{order_id}/cancel")
+def membership_cancel_order(order_id: int, student_id: Annotated[str, Depends(require_student)], conn=Depends(db_conn)) -> dict[str, Any]:
+    return core.membership_cancel_order(int(student_id), order_id)
+
+
+@app.post("/api/membership/orders/{order_id}/prepay")
+def membership_prepay(order_id: int, student_id: Annotated[str, Depends(require_student)], conn=Depends(db_conn)) -> dict[str, Any]:
+    return core.membership_prepay(int(student_id), order_id)
+
+
+# ------------------------------------------------------------------ P3-A 学生端：反馈
+
+@app.post("/api/feedback")
+def feedback_create(body: FeedbackIn, student_id: Annotated[str, Depends(require_student)], conn=Depends(db_conn)) -> dict[str, Any]:
+    return core.student_feedback_create(conn, int(student_id), body.model_dump())
+
+
+@app.get("/api/feedback/mine")
+def feedback_mine(student_id: Annotated[str, Depends(require_student)], conn=Depends(db_conn)) -> list[dict[str, Any]]:
+    return core.student_feedback_mine(conn, int(student_id))
+
+
+# ------------------------------------------------------------------ P3-A 管理端：套餐 / 订单 / 会员
+
+@app.get("/api/admin/plans")
+def admin_plans(_: Annotated[dict[str, Any], Depends(require_admin)], conn=Depends(db_conn)) -> dict[str, Any]:
+    return core.admin_plans_list(conn)
+
+
+@app.post("/api/admin/plans")
+def admin_plan_create(body: PlanSaveIn, admin: Annotated[dict[str, Any], Depends(require_admin)], conn=Depends(db_conn)) -> dict[str, Any]:
+    return core.admin_plan_save(conn, body.model_dump(), actor=admin["username"])
+
+
+@app.put("/api/admin/plans/{plan_id}")
+def admin_plan_update(plan_id: int, body: PlanSaveIn, admin: Annotated[dict[str, Any], Depends(require_admin)], conn=Depends(db_conn)) -> dict[str, Any]:
+    return core.admin_plan_save(conn, body.model_dump(), row_id=plan_id, actor=admin["username"])
+
+
+@app.post("/api/admin/plans/{plan_id}/toggle")
+def admin_plan_toggle(plan_id: int, body: PlanToggleIn, admin: Annotated[dict[str, Any], Depends(require_admin)], conn=Depends(db_conn)) -> dict[str, Any]:
+    return core.admin_plan_toggle(conn, plan_id, body.enabled, actor=admin["username"])
+
+
+@app.get("/api/admin/orders")
+def admin_orders(
+    _: Annotated[dict[str, Any], Depends(require_admin)],
+    status: Annotated[str | None, Query(max_length=20)] = None,
+    q: Annotated[str | None, Query(max_length=64)] = None,
+    page: Annotated[int, Query(ge=1)] = 1,
+    pageSize: Annotated[int, Query(ge=1, le=100)] = 20,
+    conn=Depends(db_conn),
+) -> dict[str, Any]:
+    return core.admin_orders_list(conn, status=status or None, q=q or None, page=page, page_size=pageSize)
+
+
+@app.post("/api/admin/orders/{order_id}/refund")
+def admin_order_refund(order_id: int, body: RefundIn, admin: Annotated[dict[str, Any], Depends(require_admin)], conn=Depends(db_conn)) -> dict[str, Any]:
+    return core.admin_order_refund(conn, order_id, body.note.strip(), actor=admin["username"])
+
+
+@app.get("/api/admin/members")
+def admin_members(
+    _: Annotated[dict[str, Any], Depends(require_admin)],
+    status: Annotated[str, Query(max_length=20)] = "active",
+    q: Annotated[str | None, Query(max_length=40)] = None,
+    conn=Depends(db_conn),
+) -> dict[str, Any]:
+    return core.admin_members_list(conn, status=status, q=q or None)
+
+
+@app.get("/api/admin/users/{user_id}")
+def admin_user_detail(user_id: int, _: Annotated[dict[str, Any], Depends(require_admin)], conn=Depends(db_conn)) -> dict[str, Any]:
+    return core.admin_user_detail(conn, user_id)
+
+
+# ------------------------------------------------------------------ P3-A 管理端：反馈
+
+@app.get("/api/admin/feedback")
+def admin_feedback(
+    _: Annotated[dict[str, Any], Depends(require_admin)],
+    status: Annotated[str | None, Query(max_length=20)] = None,
+    type: Annotated[str | None, Query(max_length=20)] = None,
+    page: Annotated[int, Query(ge=1)] = 1,
+    pageSize: Annotated[int, Query(ge=1, le=100)] = 20,
+    conn=Depends(db_conn),
+) -> dict[str, Any]:
+    return core.admin_feedback_list(conn, status=status or None, type_=type or None, page=page, page_size=pageSize)
+
+
+@app.post("/api/admin/feedback/{feedback_id}/resolve")
+def admin_feedback_resolve(feedback_id: int, body: FeedbackResolveIn, admin: Annotated[dict[str, Any], Depends(require_admin)], conn=Depends(db_conn)) -> dict[str, Any]:
+    return core.admin_feedback_resolve(conn, feedback_id, body.action, body.note.strip(), actor=admin["username"])
+
+
+# ------------------------------------------------------------------ P3-A 管理端：管理员账号
+
+@app.get("/api/admin/admins")
+def admin_admins(admin: Annotated[dict[str, Any], Depends(require_admin)], conn=Depends(db_conn)) -> list[dict[str, Any]]:
+    return core.admin_admins_list(conn, int(admin["id"]))
+
+
+@app.post("/api/admin/admins")
+def admin_admin_create(body: AdminCreateIn, admin: Annotated[dict[str, Any], Depends(require_admin)], conn=Depends(db_conn)) -> dict[str, Any]:
+    return core.admin_admin_create(body.model_dump(), actor=admin["username"])
+
+
+@app.post("/api/admin/admins/{admin_id}/disable")
+def admin_admin_disable(admin_id: int, admin: Annotated[dict[str, Any], Depends(require_admin)], conn=Depends(db_conn)) -> dict[str, Any]:
+    return core.admin_admin_set_disabled(admin_id, True, self_id=int(admin["id"]), actor=admin["username"])
+
+
+@app.post("/api/admin/admins/{admin_id}/enable")
+def admin_admin_enable(admin_id: int, admin: Annotated[dict[str, Any], Depends(require_admin)], conn=Depends(db_conn)) -> dict[str, Any]:
+    return core.admin_admin_set_disabled(admin_id, False, self_id=int(admin["id"]), actor=admin["username"])
+
+
+@app.post("/api/admin/admins/{admin_id}/reset-password")
+def admin_admin_reset_password(
+    admin_id: int,
+    body: AdminResetPasswordIn,
+    admin: Annotated[dict[str, Any], Depends(require_admin)],
+    authorization: Annotated[str | None, Header()] = None,
+    conn=Depends(db_conn),
+) -> dict[str, Any]:
+    return core.admin_admin_reset_password(admin_id, body.password, actor=admin["username"], keep_token=extract_token(authorization))
+
+
+# ------------------------------------------------------------------ P3-A 管理端：系统设置与数据备份
+
+@app.get("/api/admin/system")
+def admin_system(_: Annotated[dict[str, Any], Depends(require_admin)], conn=Depends(db_conn)) -> dict[str, Any]:
+    return core.admin_system_info(conn)
+
+
+@app.put("/api/admin/system/settings")
+def admin_system_settings(body: SystemSettingsIn, admin: Annotated[dict[str, Any], Depends(require_admin)], conn=Depends(db_conn)) -> dict[str, Any]:
+    return core.admin_system_settings_update(conn, body.model_dump(), actor=admin["username"])
+
+
+@app.post("/api/admin/system/backup")
+def admin_system_backup(admin: Annotated[dict[str, Any], Depends(require_admin)], conn=Depends(db_conn)) -> dict[str, Any]:
+    return core.admin_system_backup(conn, actor=admin["username"])
+
+
+@app.get("/api/admin/system/backups")
+def admin_system_backups(_: Annotated[dict[str, Any], Depends(require_admin)], conn=Depends(db_conn)) -> list[dict[str, Any]]:
+    return core.admin_system_backups(conn)
 
 
 # ------------------------------------------------------------------ 静态资源（前端与管理后台）

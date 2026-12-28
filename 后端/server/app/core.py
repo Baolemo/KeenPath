@@ -367,6 +367,26 @@ def get_stats(conn: sqlite3.Connection, student_id: str) -> dict[str, Any]:
     }
 
 
+def _streak_days(conn: sqlite3.Connection, student_id: str) -> int:
+    """连续学习天数：按本地日期去重，从今天往前数；今天还没练则从昨天往前数。"""
+    day_rows = conn.execute(
+        "SELECT DISTINCT date(created_at, 'localtime') AS d FROM attempts WHERE student_id = ?",
+        (student_id,),
+    ).fetchall()
+    day_set = {r["d"] for r in day_rows if r["d"]}
+    clock = conn.execute("SELECT date('now', 'localtime') AS today, date('now', 'localtime', '-1 day') AS yesterday").fetchone()
+    streak_days = 0
+    cursor: date | None = None
+    if clock["today"] in day_set:
+        cursor = date.fromisoformat(clock["today"])
+    elif clock["yesterday"] in day_set:
+        cursor = date.fromisoformat(clock["yesterday"])
+    while cursor is not None and cursor.isoformat() in day_set:
+        streak_days += 1
+        cursor -= timedelta(days=1)
+    return streak_days
+
+
 def get_overview(conn: sqlite3.Connection, student_id: str) -> dict[str, Any]:
     """首页只读汇总。口径见 docs/UI-优化方案.md 2.5；totals / mistakeCount / favoriteCount 复用 get_stats。"""
     stats = get_stats(conn, student_id)
@@ -392,22 +412,7 @@ def get_overview(conn: sqlite3.Connection, student_id: str) -> dict[str, Any]:
     ]
     subjects.sort(key=lambda s: (s["grade"], subject_rank(s["subject"]), s["subject"]))
 
-    # 连续学习天数：按本地日期去重，从今天往前数；今天还没练则从昨天往前数
-    day_rows = conn.execute(
-        "SELECT DISTINCT date(created_at, 'localtime') AS d FROM attempts WHERE student_id = ?",
-        (student_id,),
-    ).fetchall()
-    day_set = {r["d"] for r in day_rows if r["d"]}
-    clock = conn.execute("SELECT date('now', 'localtime') AS today, date('now', 'localtime', '-1 day') AS yesterday").fetchone()
-    streak_days = 0
-    cursor: date | None = None
-    if clock["today"] in day_set:
-        cursor = date.fromisoformat(clock["today"])
-    elif clock["yesterday"] in day_set:
-        cursor = date.fromisoformat(clock["yesterday"])
-    while cursor is not None and cursor.isoformat() in day_set:
-        streak_days += 1
-        cursor -= timedelta(days=1)
+    streak_days = _streak_days(conn, student_id)
 
     # 最近 5 条答题记录（题目已下架也返回）
     recent_rows = conn.execute(
@@ -1009,7 +1014,9 @@ def admin_summary(conn: sqlite3.Connection) -> dict[str, Any]:
     learning["accuracy"] = round(att["ok"] * 100 / att["c"], 1) if att["c"] else 0.0
     settings = get_app_settings(conn)
     quarantine_open = conn.execute("SELECT COUNT(*) AS c FROM quarantine_items WHERE status = 'open'").fetchone()["c"]
-    return {"totals": totals, "groups": groups, "learning": learning, "settings": settings, "quarantineOpen": quarantine_open}
+    feedback_open = conn.execute("SELECT COUNT(*) AS c FROM feedback WHERE status = 'open'").fetchone()["c"]
+    return {"totals": totals, "groups": groups, "learning": learning, "settings": settings,
+            "quarantineOpen": quarantine_open, "feedbackOpen": feedback_open}
 
 
 def admin_batch_preview(conn: sqlite3.Connection, action: str, scope: dict[str, Any]) -> dict[str, Any]:
@@ -2582,6 +2589,7 @@ def admin_users_list(conn: sqlite3.Connection, page: int = 1, page_size: int = 2
         where.append("u.username LIKE ?")
         args.append(f"%{q}%")
     clause = " AND ".join(where)
+    now = now_iso()
     total = conn.execute(f"SELECT COUNT(*) AS c FROM users u WHERE {clause}", args).fetchone()["c"]
     page = max(1, page)
     page_size = min(100, max(1, page_size))
@@ -2590,18 +2598,22 @@ def admin_users_list(conn: sqlite3.Connection, page: int = 1, page_size: int = 2
                    (SELECT COUNT(*) FROM attempts a WHERE a.student_id = CAST(u.id AS TEXT)) AS attempts,
                    (SELECT COALESCE(SUM(a.is_correct), 0) FROM attempts a WHERE a.student_id = CAST(u.id AS TEXT)) AS correct,
                    (SELECT MAX(a.created_at) FROM attempts a WHERE a.student_id = CAST(u.id AS TEXT)) AS last_active_at,
-                   p.grade AS pref_grade, p.subject AS pref_subject
+                   p.grade AS pref_grade, p.subject AS pref_subject,
+                   (SELECT CASE
+                             WHEN EXISTS (SELECT 1 FROM user_entitlements e WHERE e.user_id = u.id AND e.status = 'active' AND e.expires_at > ?) THEN 'active'
+                             WHEN EXISTS (SELECT 1 FROM user_entitlements e WHERE e.user_id = u.id AND e.status IN ('active', 'expired')) THEN 'expired'
+                             ELSE 'none' END) AS membership
             FROM users u LEFT JOIN student_prefs p ON p.student_id = CAST(u.id AS TEXT)
             WHERE {clause}
-            ORDER BY u.created_at DESC, u.id DESC
+            ORDER BY last_active_at DESC, u.created_at DESC, u.id DESC
             LIMIT ? OFFSET ?""",
-        args + [page_size, (page - 1) * page_size],
+        [now] + args + [page_size, (page - 1) * page_size],
     ).fetchall()
     # 只返回最小化字段：不返回 openid / 手机号 / 密码哈希
     items = [
         {"id": r["id"], "username": r["username"], "createdAt": r["created_at"], "attempts": r["attempts"],
          "accuracy": _pct(r["correct"], r["attempts"]), "lastActiveAt": r["last_active_at"],
-         "prefGrade": r["pref_grade"], "prefSubject": r["pref_subject"]}
+         "prefGrade": r["pref_grade"], "prefSubject": r["pref_subject"], "membership": r["membership"]}
         for r in rows
     ]
     return {"total": total, "page": page, "pageSize": page_size, "items": items}
@@ -2611,6 +2623,7 @@ CAPACITY_TABLES = (
     "questions", "notes", "attempts", "mistakes", "favorites", "review_log", "users", "sessions",
     "wechat_states", "wechat_tickets", "student_prefs", "practice_sessions", "practice_session_items",
     "question_versions", "question_validations", "quarantine_items", "ai_models", "ai_call_logs", "review_jobs", "app_settings",
+    "membership_plans", "orders", "payment_events", "user_entitlements", "feedback",
 )
 
 
@@ -2636,3 +2649,831 @@ def admin_capacity_cleanup(conn: sqlite3.Connection, actor: str = "admin") -> di
         deleted = cleanup_ai_logs(tx)
         _log(tx, None, "capacity_cleanup", actor or "admin", f"清理过期 AI 调用日志 {deleted} 条", "")
     return {"deleted": deleted}
+
+
+# ================================================================ P3-A 商业闭环与用户体系
+
+PLAN_CODE_RE = re.compile(r"^[a-z0-9_]{2,20}$")
+FEEDBACK_TYPES = ("question_error", "suggestion", "other")
+ORDER_STATUSES = ("pending", "paid", "cancelled", "refunded")
+FEEDBACK_STATUSES = ("open", "resolved", "rejected")
+MEMBER_STATUSES = ("active", "expired", "revoked", "all")
+
+
+def payment_mode() -> str:
+    """支付模式：WECHAT_PAY_* 环境变量全部非空为 wechat，否则 mock（测试模式）。"""
+    return str(config.payment_config()["mode"])
+
+
+def _plan_public(row: sqlite3.Row) -> dict[str, Any]:
+    try:
+        features = json.loads(row["features_json"] or "[]")
+    except ValueError:
+        features = []
+    if not isinstance(features, list):
+        features = []
+    return {
+        "id": row["id"], "code": row["code"], "name": row["name"], "description": row["description"],
+        "durationDays": row["duration_days"], "priceCents": row["price_cents"],
+        "originalPriceCents": row["original_price_cents"], "features": features,
+        "sortOrder": row["sort_order"], "enabled": bool(row["enabled"]),
+        "createdAt": row["created_at"], "updatedAt": row["updated_at"],
+    }
+
+
+def _order_public(row: sqlite3.Row, *, with_user: bool = False) -> dict[str, Any]:
+    data: dict[str, Any] = {
+        "id": row["id"], "orderNo": row["order_no"], "planName": row["plan_name"],
+        "durationDays": row["duration_days"], "amountCents": row["amount_cents"],
+        "status": row["status"], "paymentMethod": row["payment_method"], "createdAt": row["created_at"],
+        "paidAt": row["paid_at"], "cancelledAt": row["cancelled_at"], "refundedAt": row["refunded_at"],
+    }
+    if with_user:
+        data["userId"] = row["user_id"]
+        if "username" in row.keys():
+            data["username"] = row["username"]
+    return data
+
+
+def _ent_public(row: sqlite3.Row, *, plan_name: str | None = None, order_no: str | None = None) -> dict[str, Any]:
+    now = now_iso()
+    status = row["status"]
+    if status == "active" and row["expires_at"] <= now:
+        status = "expired"
+    return {
+        "id": row["id"], "planId": row["plan_id"], "orderId": row["order_id"],
+        "planName": plan_name, "orderNo": order_no,
+        "startsAt": row["starts_at"], "expiresAt": row["expires_at"],
+        "status": status, "daysLeft": _days_left(row["expires_at"]),
+    }
+
+
+def _days_left(expires_at: str) -> int:
+    try:
+        delta = datetime.fromisoformat(expires_at) - datetime.fromisoformat(now_iso())
+    except ValueError:
+        return 0
+    return max(0, math.ceil(delta.total_seconds() / 86400))
+
+
+def _money_yuan(cents: int) -> str:
+    return f"{cents / 100:.2f}"
+
+
+# ---------------------------------------------------------------- 学生端：会员与订单
+
+def membership_plans(conn: sqlite3.Connection) -> dict[str, Any]:
+    mode = payment_mode()
+    if _get_setting(conn, "membership_enabled", "1") != "1":
+        return {"enabled": False, "paymentMode": mode, "plans": []}
+    rows = conn.execute("SELECT * FROM membership_plans WHERE enabled = 1 ORDER BY sort_order, id").fetchall()
+    return {"enabled": True, "paymentMode": mode, "plans": [_plan_public(r) for r in rows]}
+
+
+def membership_me(conn: sqlite3.Connection, user_id: int) -> dict[str, Any]:
+    rows = conn.execute(
+        """SELECT e.*, COALESCE(o.plan_name, p.name) AS plan_name, o.order_no AS order_no
+           FROM user_entitlements e
+           LEFT JOIN orders o ON o.id = e.order_id
+           LEFT JOIN membership_plans p ON p.id = e.plan_id
+           WHERE e.user_id = ?
+           ORDER BY e.expires_at DESC, e.id DESC""",
+        (user_id,),
+    ).fetchall()
+    now = now_iso()
+    history = [_ent_public(r, plan_name=r["plan_name"], order_no=r["order_no"]) for r in rows]
+    active = next((r for r in rows if r["status"] == "active" and r["expires_at"] > now), None)
+    if active is None:
+        return {"active": False, "planName": None, "startsAt": None, "expiresAt": None, "daysLeft": 0, "history": history}
+    ent = _ent_public(active, plan_name=active["plan_name"], order_no=active["order_no"])
+    return {
+        "active": True, "planName": ent["planName"], "startsAt": ent["startsAt"],
+        "expiresAt": ent["expiresAt"], "daysLeft": ent["daysLeft"], "history": history,
+    }
+
+
+def _generate_order_no(tx: sqlite3.Connection) -> str:
+    for _ in range(20):
+        candidate = "XJ" + time.strftime("%Y%m%d%H%M%S") + f"{random.randrange(10000):04d}"
+        if tx.execute("SELECT 1 FROM orders WHERE order_no = ?", (candidate,)).fetchone() is None:
+            return candidate
+    raise ApiError(500, "订单号生成失败，请重试")
+
+
+def membership_create_order(user_id: int, plan_id: int) -> dict[str, Any]:
+    mode = payment_mode()
+    with transaction() as tx:
+        if _get_setting(tx, "membership_enabled", "1") != "1":
+            raise ApiError(409, "会员功能暂未开放")
+        plan = tx.execute("SELECT * FROM membership_plans WHERE id = ?", (plan_id,)).fetchone()
+        if plan is None:
+            raise ApiError(404, "套餐不存在")
+        if not plan["enabled"]:
+            raise ApiError(409, "该套餐已停用，请选择其他套餐")
+        order_no = _generate_order_no(tx)
+        now = now_iso()
+        cur = tx.execute(
+            """INSERT INTO orders (order_no, user_id, plan_id, plan_code, plan_name, duration_days, amount_cents,
+                                   status, payment_method, transaction_id, created_at)
+               VALUES (?,?,?,?,?,?,?, 'pending', ?, '', ?)""",
+            (order_no, user_id, plan["id"], plan["code"], plan["name"],
+             plan["duration_days"], plan["price_cents"], mode, now),
+        )
+        order_id = int(cur.lastrowid)
+        tx.execute(
+            "INSERT INTO payment_events (order_id, event_type, provider, idempotency_key, payload_json, created_at) "
+            "VALUES (?, 'created', ?, ?, '{}', ?)",
+            (order_id, mode, f"create:{order_no}", now),
+        )
+        order = tx.execute("SELECT * FROM orders WHERE id = ?", (order_id,)).fetchone()
+    return {"order": _order_public(order), "paymentMode": mode}
+
+
+def membership_orders(conn: sqlite3.Connection, user_id: int) -> list[dict[str, Any]]:
+    rows = conn.execute(
+        "SELECT * FROM orders WHERE user_id = ? ORDER BY id DESC LIMIT 50", (user_id,)
+    ).fetchall()
+    return [_order_public(r) for r in rows]
+
+
+def membership_mock_pay(user_id: int, order_id: int) -> dict[str, Any]:
+    """测试模式支付：幂等；权益到期时间顺延（不覆盖未到期时间）。"""
+    mode = payment_mode()
+    if mode != "mock":
+        raise ApiError(409, "当前为微信支付模式，请使用微信支付")
+    now = now_iso()
+    with transaction() as tx:
+        order = tx.execute("SELECT * FROM orders WHERE id = ? AND user_id = ?", (order_id, user_id)).fetchone()
+        if order is None:
+            raise ApiError(404, "订单不存在")
+        if order["status"] == "paid":
+            ent = tx.execute(
+                "SELECT * FROM user_entitlements WHERE order_id = ? ORDER BY id DESC LIMIT 1", (order_id,)
+            ).fetchone()
+            return {"order": _order_public(order), "entitlement": _ent_public(ent) if ent is not None else None}
+        if order["status"] != "pending":
+            raise ApiError(409, "订单已取消或已退款，不能支付")
+        tx.execute(
+            "UPDATE orders SET status = 'paid', paid_at = ?, transaction_id = ? WHERE id = ?",
+            (now, f"mock-{order['order_no']}", order_id),
+        )
+        tx.execute(
+            "INSERT INTO payment_events (order_id, event_type, provider, idempotency_key, payload_json, created_at) "
+            "VALUES (?, 'paid', 'mock', ?, '{}', ?)",
+            (order_id, f"mock-pay:{order_id}", now),
+        )
+        latest = tx.execute(
+            "SELECT MAX(expires_at) AS m FROM user_entitlements WHERE user_id = ? AND status = 'active' AND expires_at > ?",
+            (user_id, now),
+        ).fetchone()["m"]
+        starts_at = max(now, latest) if latest else now
+        expires_at = (datetime.fromisoformat(starts_at) + timedelta(days=int(order["duration_days"]))).isoformat()
+        tx.execute(
+            "INSERT INTO user_entitlements (user_id, plan_id, order_id, starts_at, expires_at, status, created_at) "
+            "VALUES (?,?,?,?,?, 'active', ?)",
+            (user_id, order["plan_id"], order_id, starts_at, expires_at, now),
+        )
+        ent = tx.execute(
+            "SELECT * FROM user_entitlements WHERE order_id = ? ORDER BY id DESC LIMIT 1", (order_id,)
+        ).fetchone()
+        order = tx.execute("SELECT * FROM orders WHERE id = ?", (order_id,)).fetchone()
+    return {"order": _order_public(order), "entitlement": _ent_public(ent)}
+
+
+def membership_cancel_order(user_id: int, order_id: int) -> dict[str, Any]:
+    with transaction() as tx:
+        order = tx.execute("SELECT * FROM orders WHERE id = ? AND user_id = ?", (order_id, user_id)).fetchone()
+        if order is None:
+            raise ApiError(404, "订单不存在")
+        if order["status"] != "pending":
+            raise ApiError(409, "仅待支付订单可以取消")
+        now = now_iso()
+        tx.execute("UPDATE orders SET status = 'cancelled', cancelled_at = ? WHERE id = ?", (now, order_id))
+        tx.execute(
+            "INSERT INTO payment_events (order_id, event_type, provider, idempotency_key, payload_json, created_at) "
+            "VALUES (?, 'cancelled', 'student', ?, '{}', ?)",
+            (order_id, f"cancel:{order_id}", now),
+        )
+        order = tx.execute("SELECT * FROM orders WHERE id = ?", (order_id,)).fetchone()
+    return {"order": _order_public(order)}
+
+
+def membership_prepay(user_id: int, order_id: int) -> dict[str, Any]:
+    """微信支付下单：本轮不实现真实扣款，wechat 模式 501 说明原因；mock 模式 409 引导测试支付。"""
+    with transaction() as tx:
+        order = tx.execute("SELECT 1 FROM orders WHERE id = ? AND user_id = ?", (order_id, user_id)).fetchone()
+    if order is None:
+        raise ApiError(404, "订单不存在")
+    if payment_mode() == "wechat":
+        raise ApiError(501, "微信支付接入待完成（需商户号、API v3 密钥与证书，当前测试版未启用真实扣款）")
+    raise ApiError(409, "当前为测试模式，请使用测试支付")
+
+
+# ---------------------------------------------------------------- 管理端：套餐
+
+def _plan_counts(conn: sqlite3.Connection) -> dict[str, Any]:
+    now = now_iso()
+    return {
+        "enabledPlans": conn.execute("SELECT COUNT(*) AS c FROM membership_plans WHERE enabled = 1").fetchone()["c"],
+        "paidOrders": conn.execute("SELECT COUNT(*) AS c FROM orders WHERE status IN ('paid', 'refunded')").fetchone()["c"],
+        "pendingOrders": conn.execute("SELECT COUNT(*) AS c FROM orders WHERE status = 'pending'").fetchone()["c"],
+        "paidCents": conn.execute("SELECT COALESCE(SUM(amount_cents), 0) AS c FROM orders WHERE status IN ('paid', 'refunded')").fetchone()["c"],
+        "activeMembers": conn.execute(
+            "SELECT COUNT(DISTINCT user_id) AS c FROM user_entitlements WHERE status = 'active' AND expires_at > ?", (now,)
+        ).fetchone()["c"],
+    }
+
+
+def admin_plans_list(conn: sqlite3.Connection) -> dict[str, Any]:
+    rows = conn.execute(
+        """SELECT p.*,
+                  (SELECT COUNT(*) FROM orders o WHERE o.plan_id = p.id) AS orders_count,
+                  (SELECT COUNT(*) FROM orders o WHERE o.plan_id = p.id AND o.status IN ('paid', 'refunded')) AS paid_count
+           FROM membership_plans p
+           ORDER BY p.sort_order, p.id"""
+    ).fetchall()
+    items = []
+    for r in rows:
+        item = _plan_public(r)
+        item["ordersCount"] = r["orders_count"]
+        item["paidCount"] = r["paid_count"]
+        items.append(item)
+    return {"summary": _plan_counts(conn), "items": items}
+
+
+def _validate_plan_body(body: dict[str, Any]) -> dict[str, Any]:
+    code = (body.get("code") or "").strip()
+    name = (body.get("name") or "").strip()
+    description = (body.get("description") or "").strip()
+    duration_days = body.get("durationDays")
+    price_cents = body.get("priceCents")
+    original_price_cents = body.get("originalPriceCents", 0)
+    features = body.get("features")
+    sort_order = body.get("sortOrder", 0)
+    if not isinstance(code, str) or not PLAN_CODE_RE.fullmatch(code):
+        raise ApiError(422, "套餐代码需为 2–20 位小写字母、数字或下划线")
+    if not isinstance(name, str) or not (1 <= len(name) <= 20):
+        raise ApiError(422, "套餐名称需为 1–20 字")
+    if len(description) > 200:
+        raise ApiError(422, "套餐描述不能超过 200 字")
+    for label, value in (("时长", duration_days), ("现价", price_cents), ("原价", original_price_cents), ("排序", sort_order)):
+        if not isinstance(value, int) or isinstance(value, bool):
+            raise ApiError(422, f"{label}必须是整数")
+    if not (1 <= duration_days <= 3650):
+        raise ApiError(422, "时长需为 1–3650 天")
+    if not (0 <= price_cents <= 10_000_000):
+        raise ApiError(422, "现价需为 0–100000 元")
+    if not (0 <= original_price_cents <= 10_000_000):
+        raise ApiError(422, "原价需为 0–100000 元")
+    if not (0 <= sort_order <= 9999):
+        raise ApiError(422, "排序需为 0–9999")
+    if features is None:
+        features = []
+    if not isinstance(features, list) or len(features) > 10:
+        raise ApiError(422, "权益最多 10 条")
+    features = [str(f).strip()[:100] for f in features]
+    features = [f for f in features if f]
+    return {
+        "code": code, "name": name, "description": description, "durationDays": duration_days,
+        "priceCents": price_cents, "originalPriceCents": original_price_cents,
+        "features": features, "sortOrder": sort_order, "enabled": bool(body.get("enabled", True)),
+    }
+
+
+def admin_plan_save(conn: sqlite3.Connection, body: dict[str, Any], row_id: int | None = None, actor: str = "admin") -> dict[str, Any]:
+    fields = _validate_plan_body(body)
+    now = now_iso()
+    with transaction() as tx:
+        dup = tx.execute(
+            "SELECT id FROM membership_plans WHERE code = ? AND id <> ?", (fields["code"], row_id or 0)
+        ).fetchone()
+        if dup is not None:
+            raise ApiError(409, "套餐代码已存在，请换一个")
+        if row_id is None:
+            cur = tx.execute(
+                """INSERT INTO membership_plans
+                     (code, name, description, duration_days, price_cents, original_price_cents,
+                      features_json, enabled, sort_order, created_at, updated_at)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+                (fields["code"], fields["name"], fields["description"], fields["durationDays"],
+                 fields["priceCents"], fields["originalPriceCents"],
+                 json.dumps(fields["features"], ensure_ascii=False), 1 if fields["enabled"] else 0,
+                 fields["sortOrder"], now, now),
+            )
+            plan_id = int(cur.lastrowid)
+            _log(tx, None, "plan_create", actor, f"新增套餐 {fields['name']}（{fields['code']}）", "")
+        else:
+            if tx.execute("SELECT 1 FROM membership_plans WHERE id = ?", (row_id,)).fetchone() is None:
+                raise ApiError(404, "套餐不存在")
+            tx.execute(
+                """UPDATE membership_plans
+                   SET code = ?, name = ?, description = ?, duration_days = ?, price_cents = ?,
+                       original_price_cents = ?, features_json = ?, enabled = ?, sort_order = ?, updated_at = ?
+                   WHERE id = ?""",
+                (fields["code"], fields["name"], fields["description"], fields["durationDays"],
+                 fields["priceCents"], fields["originalPriceCents"],
+                 json.dumps(fields["features"], ensure_ascii=False), 1 if fields["enabled"] else 0,
+                 fields["sortOrder"], now, row_id),
+            )
+            plan_id = row_id
+            _log(tx, None, "plan_update", actor, f"更新套餐 {fields['name']}（{fields['code']}）", "")
+        out = tx.execute("SELECT * FROM membership_plans WHERE id = ?", (plan_id,)).fetchone()
+    return _plan_public(out)
+
+
+def admin_plan_toggle(conn: sqlite3.Connection, row_id: int, enabled: bool, actor: str = "admin") -> dict[str, Any]:
+    with transaction() as tx:
+        row = tx.execute("SELECT * FROM membership_plans WHERE id = ?", (row_id,)).fetchone()
+        if row is None:
+            raise ApiError(404, "套餐不存在")
+        tx.execute(
+            "UPDATE membership_plans SET enabled = ?, updated_at = ? WHERE id = ?",
+            (1 if enabled else 0, now_iso(), row_id),
+        )
+        _log(tx, None, "plan_toggle", actor,
+             f"{'启用' if enabled else '停用'}套餐 {row['name']}（停用不影响已购权益）", "")
+        out = tx.execute("SELECT * FROM membership_plans WHERE id = ?", (row_id,)).fetchone()
+    return _plan_public(out)
+
+
+# ---------------------------------------------------------------- 管理端：订单与会员
+
+def admin_orders_list(conn: sqlite3.Connection, *, status: str | None = None, q: str | None = None,
+                      page: int = 1, page_size: int = 20) -> dict[str, Any]:
+    where = []
+    args: list[Any] = []
+    if status:
+        if status not in ORDER_STATUSES:
+            raise ApiError(422, "无效的订单状态")
+        where.append("o.status = ?")
+        args.append(status)
+    if q:
+        where.append("(o.order_no LIKE ? OR u.username LIKE ?)")
+        args.extend([f"%{q}%", f"%{q}%"])
+    clause = ("WHERE " + " AND ".join(where)) if where else ""
+    base = f"FROM orders o JOIN users u ON u.id = o.user_id {clause}"
+    total = conn.execute(f"SELECT COUNT(*) AS c {base}", args).fetchone()["c"]
+    page = max(1, page)
+    page_size = min(100, max(1, page_size))
+    rows = conn.execute(
+        f"SELECT o.*, u.username AS username {base} ORDER BY o.id DESC LIMIT ? OFFSET ?",
+        args + [page_size, (page - 1) * page_size],
+    ).fetchall()
+    summary = {
+        "todayOrders": conn.execute(
+            "SELECT COUNT(*) AS c FROM orders WHERE date(created_at, 'localtime') = date('now', 'localtime')"
+        ).fetchone()["c"],
+        "todayPaidCents": conn.execute(
+            "SELECT COALESCE(SUM(amount_cents), 0) AS c FROM orders WHERE status = 'paid' "
+            "AND date(paid_at, 'localtime') = date('now', 'localtime')"
+        ).fetchone()["c"],
+        "totalPaidCents": conn.execute(
+            "SELECT COALESCE(SUM(amount_cents), 0) AS c FROM orders WHERE status IN ('paid', 'refunded')"
+        ).fetchone()["c"],
+        "paidCount": conn.execute("SELECT COUNT(*) AS c FROM orders WHERE status = 'paid'").fetchone()["c"],
+        "refundedCount": conn.execute("SELECT COUNT(*) AS c FROM orders WHERE status = 'refunded'").fetchone()["c"],
+        "pendingCount": conn.execute("SELECT COUNT(*) AS c FROM orders WHERE status = 'pending'").fetchone()["c"],
+    }
+    items = []
+    for r in rows:
+        item = _order_public(r, with_user=True)
+        item["username"] = r["username"]
+        items.append(item)
+    return {"total": total, "page": page, "pageSize": page_size, "summary": summary, "items": items}
+
+
+def admin_order_refund(conn: sqlite3.Connection, order_id: int, note: str, actor: str = "admin") -> dict[str, Any]:
+    note = (note or "").strip()
+    if len(note) > 300:
+        raise ApiError(422, "退款备注不能超过 300 字")
+    now = now_iso()
+    with transaction() as tx:
+        order = tx.execute("SELECT * FROM orders WHERE id = ?", (order_id,)).fetchone()
+        if order is None:
+            raise ApiError(404, "订单不存在")
+        if order["status"] == "refunded":
+            revoked = tx.execute(
+                "SELECT COUNT(*) AS c FROM user_entitlements WHERE order_id = ? AND status = 'revoked'", (order_id,)
+            ).fetchone()["c"]
+            return {"order": _order_public(order, with_user=True), "entitlementsRevoked": revoked, "alreadyRefunded": True}
+        if order["status"] != "paid":
+            raise ApiError(409, "仅已支付订单可以退款")
+        tx.execute("UPDATE orders SET status = 'refunded', refunded_at = ? WHERE id = ?", (now, order_id))
+        cur = tx.execute(
+            "UPDATE user_entitlements SET status = 'revoked', revoked_at = ? WHERE order_id = ? AND status <> 'revoked'",
+            (now, order_id),
+        )
+        revoked = cur.rowcount
+        tx.execute(
+            "INSERT INTO payment_events (order_id, event_type, provider, idempotency_key, payload_json, created_at) "
+            "VALUES (?, 'refunded', 'admin', ?, '{}', ?)",
+            (order_id, f"refund:{order_id}", now),
+        )
+        _log(tx, None, "order_refund", actor,
+             f"退款订单 {order['order_no']}（{_money_yuan(order['amount_cents'])} 元），已撤销对应权益", note)
+        order = tx.execute("SELECT * FROM orders WHERE id = ?", (order_id,)).fetchone()
+    return {"order": _order_public(order, with_user=True), "entitlementsRevoked": revoked, "alreadyRefunded": False}
+
+
+def admin_members_list(conn: sqlite3.Connection, *, status: str = "active", q: str | None = None) -> dict[str, Any]:
+    if status not in MEMBER_STATUSES:
+        raise ApiError(422, "无效的会员状态")
+    now = now_iso()
+    where_sql: list[str] = []
+    args: list[Any] = []
+    if status != "all":
+        where_sql.append(
+            "CASE WHEN e.status = 'revoked' THEN 'revoked' "
+            "WHEN e.status = 'active' AND e.expires_at > ? THEN 'active' ELSE 'expired' END = ?"
+        )
+        args.extend([now, status])
+    if q:
+        where_sql.append("u.username LIKE ?")
+        args.append(f"%{q}%")
+    clause = ("WHERE " + " AND ".join(where_sql)) if where_sql else ""
+    rows = conn.execute(
+        f"""SELECT e.*, u.username AS username, COALESCE(o.plan_name, p.name) AS plan_name, o.order_no AS order_no
+            FROM user_entitlements e
+            JOIN users u ON u.id = e.user_id
+            LEFT JOIN orders o ON o.id = e.order_id
+            LEFT JOIN membership_plans p ON p.id = e.plan_id
+            {clause}
+            ORDER BY e.expires_at DESC, e.id DESC""",
+        args,
+    ).fetchall()
+    summary = {
+        "activeMembers": conn.execute(
+            "SELECT COUNT(DISTINCT user_id) AS c FROM user_entitlements WHERE status = 'active' AND expires_at > ?", (now,)
+        ).fetchone()["c"],
+        "todayNew": conn.execute(
+            "SELECT COUNT(DISTINCT user_id) AS c FROM user_entitlements WHERE date(created_at, 'localtime') = date('now', 'localtime')"
+        ).fetchone()["c"],
+        "expiring7d": conn.execute(
+            "SELECT COUNT(DISTINCT user_id) AS c FROM user_entitlements WHERE status = 'active' AND expires_at > ? AND expires_at <= ?",
+            (now, (datetime.fromisoformat(now) + timedelta(days=7)).isoformat()),
+        ).fetchone()["c"],
+        "totalMembers": conn.execute("SELECT COUNT(DISTINCT user_id) AS c FROM user_entitlements").fetchone()["c"],
+    }
+    items = []
+    for r in rows:
+        eff = "revoked" if r["status"] == "revoked" else ("active" if (r["status"] == "active" and r["expires_at"] > now) else "expired")
+        items.append({
+            "userId": r["user_id"], "username": r["username"], "planName": r["plan_name"],
+            "startsAt": r["starts_at"], "expiresAt": r["expires_at"], "daysLeft": _days_left(r["expires_at"]),
+            "orderNo": r["order_no"], "status": eff,
+        })
+    return {"total": len(items), "summary": summary, "items": items}
+
+
+# ---------------------------------------------------------------- 管理端：用户与学习档案 / 反馈
+
+def admin_user_detail(conn: sqlite3.Connection, user_id: int) -> dict[str, Any]:
+    user = conn.execute("SELECT id, username, created_at, role FROM users WHERE id = ?", (user_id,)).fetchone()
+    if user is None or user["role"] != "student":
+        raise ApiError(404, "学生不存在")
+    sid = str(user_id)
+    prefs_row = conn.execute(
+        "SELECT grade, subject FROM student_prefs WHERE student_id = ?", (sid,)
+    ).fetchone()
+    a = conn.execute(
+        "SELECT COUNT(*) AS total, COALESCE(SUM(is_correct), 0) AS correct FROM attempts WHERE student_id = ?", (sid,)
+    ).fetchone()
+    mistakes_count = conn.execute("SELECT COUNT(*) AS c FROM mistakes WHERE student_id = ?", (sid,)).fetchone()["c"]
+    favorites_count = conn.execute("SELECT COUNT(*) AS c FROM favorites WHERE student_id = ?", (sid,)).fetchone()["c"]
+    sessions_count = conn.execute("SELECT COUNT(*) AS c FROM practice_sessions WHERE student_id = ?", (sid,)).fetchone()["c"]
+    sessions = conn.execute(
+        "SELECT id, grade, subject, total, status, created_at FROM practice_sessions "
+        "WHERE student_id = ? ORDER BY created_at DESC, id DESC LIMIT 5",
+        (sid,),
+    ).fetchall()
+    attempts = conn.execute(
+        """SELECT a.question_id, a.is_correct, a.created_at, q.subject, q.topic
+           FROM attempts a JOIN questions q ON q.id = a.question_id
+           WHERE a.student_id = ? ORDER BY a.created_at DESC, a.id DESC LIMIT 10""",
+        (sid,),
+    ).fetchall()
+    now = now_iso()
+    ent = conn.execute(
+        """SELECT e.*, COALESCE(o.plan_name, p.name) AS plan_name
+           FROM user_entitlements e
+           LEFT JOIN orders o ON o.id = e.order_id
+           LEFT JOIN membership_plans p ON p.id = e.plan_id
+           WHERE e.user_id = ? AND e.status = 'active' AND e.expires_at > ?
+           ORDER BY e.expires_at DESC LIMIT 1""",
+        (user_id, now),
+    ).fetchone()
+    orders = conn.execute(
+        "SELECT * FROM orders WHERE user_id = ? ORDER BY id DESC LIMIT 20", (user_id,)
+    ).fetchall()
+    feedback_count = conn.execute("SELECT COUNT(*) AS c FROM feedback WHERE user_id = ?", (user_id,)).fetchone()["c"]
+    return {
+        "user": {"id": user["id"], "username": user["username"], "createdAt": user["created_at"]},
+        "prefs": {"grade": prefs_row["grade"], "subject": prefs_row["subject"]} if prefs_row is not None else None,
+        "stats": {
+            "attempts": a["total"], "correct": a["correct"], "accuracy": _pct(a["correct"], a["total"]),
+            "streakDays": _streak_days(conn, sid), "mistakes": mistakes_count,
+            "favorites": favorites_count, "sessions": sessions_count,
+        },
+        "recentSessions": [
+            {"id": r["id"], "grade": r["grade"], "subject": r["subject"], "total": r["total"],
+             "status": r["status"], "createdAt": r["created_at"]}
+            for r in sessions
+        ],
+        "recentAttempts": [
+            {"questionId": r["question_id"], "subject": r["subject"], "topic": r["topic"],
+             "isCorrect": bool(r["is_correct"]), "createdAt": r["created_at"]}
+            for r in attempts
+        ],
+        "membership": {
+            "active": ent is not None,
+            "planName": ent["plan_name"] if ent is not None else None,
+            "expiresAt": ent["expires_at"] if ent is not None else None,
+            "orders": [_order_public(r) for r in orders],
+        },
+        "feedbackCount": feedback_count,
+    }
+
+
+def _feedback_public(row: sqlite3.Row, *, with_user: bool = False) -> dict[str, Any]:
+    data: dict[str, Any] = {
+        "id": row["id"], "questionId": row["question_id"], "type": row["type"], "content": row["content"],
+        "status": row["status"], "createdAt": row["created_at"], "resolvedAt": row["resolved_at"],
+        "resolvedBy": row["resolved_by"], "resolutionNote": row["resolution_note"],
+    }
+    if with_user:
+        data["userId"] = row["user_id"]
+        if "username" in row.keys():
+            data["username"] = row["username"]
+    return data
+
+
+def student_feedback_create(conn: sqlite3.Connection, user_id: int, body: dict[str, Any]) -> dict[str, Any]:
+    if _get_setting(conn, "feedback_enabled", "1") != "1":
+        raise ApiError(409, "反馈功能暂未开放")
+    type_ = body.get("type")
+    if type_ not in FEEDBACK_TYPES:
+        raise ApiError(422, "无效的反馈类型")
+    question_id = (body.get("questionId") or "").strip() or None
+    content = (body.get("content") or "").strip()
+    if not (5 <= len(content) <= 500):
+        raise ApiError(422, "反馈内容需为 5–500 字")
+    if question_id is not None and conn.execute(
+        "SELECT 1 FROM questions WHERE id = ?", (question_id,)
+    ).fetchone() is None:
+        raise ApiError(422, "关联题目不存在")
+    with transaction() as tx:
+        cur = tx.execute(
+            "INSERT INTO feedback (user_id, question_id, type, content, status, created_at) "
+            "VALUES (?,?,?,?, 'open', ?)",
+            (user_id, question_id, type_, content, now_iso()),
+        )
+        row = tx.execute("SELECT * FROM feedback WHERE id = ?", (int(cur.lastrowid),)).fetchone()
+    return _feedback_public(row)
+
+
+def student_feedback_mine(conn: sqlite3.Connection, user_id: int) -> list[dict[str, Any]]:
+    rows = conn.execute(
+        "SELECT * FROM feedback WHERE user_id = ? ORDER BY id DESC LIMIT 50", (user_id,)
+    ).fetchall()
+    return [_feedback_public(r) for r in rows]
+
+
+def admin_feedback_list(conn: sqlite3.Connection, *, status: str | None = None, type_: str | None = None,
+                        page: int = 1, page_size: int = 20) -> dict[str, Any]:
+    where = []
+    args: list[Any] = []
+    if status:
+        if status not in FEEDBACK_STATUSES:
+            raise ApiError(422, "无效的反馈状态")
+        where.append("f.status = ?")
+        args.append(status)
+    if type_:
+        if type_ not in FEEDBACK_TYPES:
+            raise ApiError(422, "无效的反馈类型")
+        where.append("f.type = ?")
+        args.append(type_)
+    clause = ("WHERE " + " AND ".join(where)) if where else ""
+    base = f"FROM feedback f JOIN users u ON u.id = f.user_id {clause}"
+    total = conn.execute(f"SELECT COUNT(*) AS c {base}", args).fetchone()["c"]
+    page = max(1, page)
+    page_size = min(100, max(1, page_size))
+    rows = conn.execute(
+        f"SELECT f.*, u.username AS username {base} ORDER BY f.id DESC LIMIT ? OFFSET ?",
+        args + [page_size, (page - 1) * page_size],
+    ).fetchall()
+    summary = {
+        "open": conn.execute("SELECT COUNT(*) AS c FROM feedback WHERE status = 'open'").fetchone()["c"],
+        "resolved": conn.execute("SELECT COUNT(*) AS c FROM feedback WHERE status = 'resolved'").fetchone()["c"],
+        "rejected": conn.execute("SELECT COUNT(*) AS c FROM feedback WHERE status = 'rejected'").fetchone()["c"],
+        "questionError": conn.execute("SELECT COUNT(*) AS c FROM feedback WHERE type = 'question_error'").fetchone()["c"],
+        "suggestion": conn.execute("SELECT COUNT(*) AS c FROM feedback WHERE type = 'suggestion'").fetchone()["c"],
+    }
+    items = [_feedback_public(r, with_user=True) for r in rows]
+    return {"total": total, "page": page, "pageSize": page_size, "summary": summary, "items": items}
+
+
+def admin_feedback_resolve(conn: sqlite3.Connection, feedback_id: int, action: str, note: str, actor: str = "admin") -> dict[str, Any]:
+    if action not in ("resolve", "reject"):
+        raise ApiError(422, "无效的处理动作")
+    note = (note or "").strip()
+    if len(note) > 300:
+        raise ApiError(422, "处理备注不能超过 300 字")
+    with transaction() as tx:
+        row = tx.execute("SELECT * FROM feedback WHERE id = ?", (feedback_id,)).fetchone()
+        if row is None:
+            raise ApiError(404, "反馈不存在")
+        if row["status"] != "open":
+            raise ApiError(409, "该反馈已处理，请刷新列表")
+        now = now_iso()
+        tx.execute(
+            "UPDATE feedback SET status = ?, resolved_at = ?, resolved_by = ?, resolution_note = ? WHERE id = ?",
+            ("resolved" if action == "resolve" else "rejected", now, actor, note, feedback_id),
+        )
+        _log(tx, row["question_id"], "feedback_resolve", actor,
+             f"{'已处理' if action == 'resolve' else '已驳回'}反馈 #{feedback_id}", note)
+        out = tx.execute("SELECT * FROM feedback WHERE id = ?", (feedback_id,)).fetchone()
+    return _feedback_public(out)
+
+
+# ---------------------------------------------------------------- 管理端：管理员账号
+
+def _mask_phone(phone: str | None) -> str:
+    value = (phone or "").strip()
+    if len(value) == 11:
+        return value[:3] + "****" + value[7:]
+    if len(value) > 4:
+        return "****" + value[-4:]
+    return ""
+
+
+def admin_admins_list(conn: sqlite3.Connection, self_id: int) -> list[dict[str, Any]]:
+    rows = conn.execute(
+        "SELECT id, username, phone, created_at, disabled FROM users WHERE role = 'admin' ORDER BY id"
+    ).fetchall()
+    return [
+        {"id": r["id"], "username": r["username"], "phoneMasked": _mask_phone(r["phone"]),
+         "createdAt": r["created_at"], "disabled": bool(r["disabled"]), "isSelf": r["id"] == self_id}
+        for r in rows
+    ]
+
+
+def admin_admin_create(body: dict[str, Any], actor: str = "admin") -> dict[str, Any]:
+    # 局部导入：auth 在模块加载期依赖 core（ApiError），运行期互相可用。
+    from . import auth
+
+    user = auth.create_admin(
+        (body.get("username") or "").strip(),
+        body.get("password") or "",
+        ((body.get("phone") or "").strip() or None),
+    )
+    with transaction() as tx:
+        _log(tx, None, "admin_create", actor, f"新增管理员 {user['username']}", "")
+    return user
+
+
+def admin_admin_set_disabled(admin_id: int, disabled: bool, self_id: int, actor: str = "admin") -> dict[str, Any]:
+    with transaction() as tx:
+        row = tx.execute("SELECT * FROM users WHERE id = ? AND role = 'admin'", (admin_id,)).fetchone()
+        if row is None:
+            raise ApiError(404, "管理员不存在")
+        if disabled:
+            if admin_id == self_id:
+                raise ApiError(409, "不能禁用自己")
+            enabled_count = tx.execute(
+                "SELECT COUNT(*) AS c FROM users WHERE role = 'admin' AND disabled = 0"
+            ).fetchone()["c"]
+            if not row["disabled"] and enabled_count <= 1:
+                raise ApiError(409, "不能禁用最后一个可用管理员")
+            tx.execute("UPDATE users SET disabled = 1, updated_at = ? WHERE id = ?", (now_iso(), admin_id))
+            tx.execute("DELETE FROM sessions WHERE user_id = ?", (admin_id,))
+            _log(tx, None, "admin_disable", actor, f"禁用管理员 {row['username']}（已注销其会话）", "")
+        else:
+            tx.execute("UPDATE users SET disabled = 0, updated_at = ? WHERE id = ?", (now_iso(), admin_id))
+            _log(tx, None, "admin_enable", actor, f"启用管理员 {row['username']}", "")
+        out = tx.execute("SELECT id, username, disabled FROM users WHERE id = ?", (admin_id,)).fetchone()
+    return {"id": out["id"], "username": out["username"], "disabled": bool(out["disabled"])}
+
+
+def admin_admin_reset_password(admin_id: int, password: str, actor: str = "admin", keep_token: str | None = None) -> dict[str, Any]:
+    from . import auth
+
+    pw_hash = auth.hash_password(auth.validate_password(password))
+    keep_hash = hashlib.sha256(keep_token.encode("utf-8")).hexdigest() if keep_token else None
+    with transaction() as tx:
+        row = tx.execute("SELECT * FROM users WHERE id = ? AND role = 'admin'", (admin_id,)).fetchone()
+        if row is None:
+            raise ApiError(404, "管理员不存在")
+        tx.execute("UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?", (pw_hash, now_iso(), admin_id))
+        if keep_hash:
+            tx.execute("DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?", (admin_id, keep_hash))
+        else:
+            tx.execute("DELETE FROM sessions WHERE user_id = ?", (admin_id,))
+        _log(tx, None, "admin_reset_password", actor, f"重置管理员 {row['username']} 的密码（已注销其其他会话）", "")
+    return {"id": admin_id, "username": row["username"]}
+
+
+# ---------------------------------------------------------------- 管理端：系统设置与数据备份
+
+def _list_backups() -> list[dict[str, Any]]:
+    backup_dir = config.DATA_DIR / "backups"
+    items: list[dict[str, Any]] = []
+    if backup_dir.is_dir():
+        for path in backup_dir.glob("*.db"):
+            try:
+                stat = path.stat()
+            except OSError:
+                continue
+            items.append({
+                "name": path.name,
+                "sizeBytes": stat.st_size,
+                "createdAt": datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).replace(microsecond=0).isoformat(),
+            })
+    items.sort(key=lambda x: str(x["createdAt"]), reverse=True)
+    return items
+
+
+def admin_system_info(conn: sqlite3.Connection) -> dict[str, Any]:
+    now = now_iso()
+    wechat_web = config.wechat_config()
+    wechat_mini = config.wechat_mini_config()
+    pay = config.payment_config()
+    try:
+        db_size = config.DB_PATH.stat().st_size
+    except OSError:
+        db_size = 0
+    try:
+        db_path = config.DB_PATH.relative_to(config.PROJECT_DIR).as_posix()
+    except ValueError:
+        db_path = str(config.DB_PATH)
+    counts = {
+        "questions": conn.execute("SELECT COUNT(*) AS c FROM questions").fetchone()["c"],
+        "users": conn.execute("SELECT COUNT(*) AS c FROM users WHERE role = 'student'").fetchone()["c"],
+        "attempts": conn.execute("SELECT COUNT(*) AS c FROM attempts").fetchone()["c"],
+        "orders": conn.execute("SELECT COUNT(*) AS c FROM orders").fetchone()["c"],
+        "activeMembers": conn.execute(
+            "SELECT COUNT(DISTINCT user_id) AS c FROM user_entitlements WHERE status = 'active' AND expires_at > ?", (now,)
+        ).fetchone()["c"],
+    }
+    return {
+        "version": config.APP_VERSION,
+        "dbSizeBytes": db_size,
+        "dbPath": db_path,
+        "counts": counts,
+        "config": {
+            "wechatWeb": {"enabled": bool(wechat_web["enabled"]), "mock": not wechat_web["enabled"]},
+            "wechatMini": {"enabled": bool(wechat_mini["enabled"]), "mock": not wechat_mini["enabled"]},
+            "payment": {"mode": pay["mode"], "configured": bool(pay["configured"])},
+            "backupDir": str(config.DATA_DIR / "backups"),
+        },
+        "settings": {
+            "membership_enabled": _get_setting(conn, "membership_enabled", "1"),
+            "feedback_enabled": _get_setting(conn, "feedback_enabled", "1"),
+            "site_notice": _get_setting(conn, "site_notice", ""),
+        },
+        "backups": _list_backups(),
+    }
+
+
+def admin_system_settings_update(conn: sqlite3.Connection, body: dict[str, Any], actor: str = "admin") -> dict[str, Any]:
+    updates: dict[str, str] = {}
+    if body.get("membership_enabled") is not None:
+        updates["membership_enabled"] = "1" if body["membership_enabled"] else "0"
+    if body.get("feedback_enabled") is not None:
+        updates["feedback_enabled"] = "1" if body["feedback_enabled"] else "0"
+    if body.get("site_notice") is not None:
+        notice = str(body["site_notice"]).strip()
+        if len(notice) > 200:
+            raise ApiError(422, "站点公告不能超过 200 字")
+        updates["site_notice"] = notice
+    if not updates:
+        raise ApiError(422, "没有需要保存的设置")
+    with transaction() as tx:
+        for key, value in updates.items():
+            _set_setting(tx, key, value)
+        _log(tx, None, "system_settings", actor, "更新系统设置：" + "、".join(sorted(updates)), "")
+        result = {key: _get_setting(tx, key, "") for key in ("membership_enabled", "feedback_enabled", "site_notice")}
+    return result
+
+
+def admin_system_backup(conn: sqlite3.Connection, actor: str = "admin") -> dict[str, Any]:
+    backup_dir = config.DATA_DIR / "backups"
+    backup_dir.mkdir(parents=True, exist_ok=True)
+    name = f"xiaoju-manual-{time.strftime('%Y%m%d-%H%M%S')}.db"
+    dest = backup_dir / name
+    dst = sqlite3.connect(dest)
+    try:
+        conn.backup(dst)
+    finally:
+        dst.close()
+    with transaction() as tx:
+        _log(tx, None, "system_backup", actor, f"在线备份到 {name}", "")
+    stat = dest.stat()
+    return {
+        "name": name,
+        "sizeBytes": stat.st_size,
+        "createdAt": datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).replace(microsecond=0).isoformat(),
+    }
+
+
+def admin_system_backups(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+    return _list_backups()

@@ -12,6 +12,8 @@ PROJECT_DIR = BACKEND_DIR.parent                     # 项目根 D:\初中
 DATA_DIR = Path(os.environ.get("XIAOJU_DATA_DIR") or (BACKEND_DIR / "data")).resolve()
 DB_PATH = Path(os.environ.get("XIAOJU_DB") or (DATA_DIR / "xiaoju.db")).resolve()
 
+APP_VERSION = "0.1.0-test"
+
 
 def _read_dotenv(path: Path) -> dict[str, str]:
     values: dict[str, str] = {}
@@ -60,4 +62,37 @@ def wechat_config() -> dict[str, object]:
         "appSecret": app_secret,
         "redirectUri": redirect_uri,
         "enabled": bool(app_id and app_secret),
+    }
+
+
+def wechat_mini_config() -> dict[str, object]:
+    """微信小程序登录参数（P3-A 系统设置页配置状态展示用；本轮未实现小程序登录）。"""
+    app_id = (os.environ.get("WECHAT_MINI_APP_ID") or "").strip()
+    app_secret = (os.environ.get("WECHAT_MINI_APP_SECRET") or "").strip()
+    return {
+        "appId": app_id,
+        "appSecret": app_secret,
+        "enabled": bool(app_id and app_secret),
+    }
+
+
+def payment_config() -> dict[str, object]:
+    """微信支付商户参数检测。全部非空视为 wechat 模式，否则 mock（测试模式，不发起真实扣款）。
+
+    只返回 mode / configured 与原始读取值；任何接口都不得把商户参数原样返回给前端。
+    """
+    keys = (
+        "WECHAT_PAY_MCH_ID",
+        "WECHAT_PAY_APP_ID",
+        "WECHAT_PAY_API_V3_KEY",
+        "WECHAT_PAY_CERT_SERIAL",
+        "WECHAT_PAY_PRIVATE_KEY_PATH",
+        "WECHAT_PAY_NOTIFY_URL",
+    )
+    values = {key: (os.environ.get(key) or "").strip() for key in keys}
+    configured = all(values.values())
+    return {
+        "values": values,
+        "configured": configured,
+        "mode": "wechat" if configured else "mock",
     }

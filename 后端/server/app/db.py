@@ -1,6 +1,7 @@
 """SQLite 访问层。所有连接按请求短生命周期打开，写操作用 IMMEDIATE 事务。"""
 from __future__ import annotations
 
+import json
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -89,6 +90,7 @@ CREATE TABLE IF NOT EXISTS users (
   wechat_openid TEXT UNIQUE,
   wechat_unionid TEXT,
   avatar_url TEXT,
+  disabled INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
@@ -271,6 +273,80 @@ CREATE TABLE IF NOT EXISTS app_settings (
   value TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+-- P3-A 会员套餐：价格以「分」存储；测试版价格为演示价，正式商用前需核价。
+CREATE TABLE IF NOT EXISTS membership_plans (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  code TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  duration_days INTEGER NOT NULL,
+  price_cents INTEGER NOT NULL,
+  original_price_cents INTEGER NOT NULL DEFAULT 0,
+  features_json TEXT NOT NULL DEFAULT '[]',
+  enabled INTEGER NOT NULL DEFAULT 1,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+-- P3-A 订单：金额与套餐信息在下单时快照，不随套餐后续修改变化。
+CREATE TABLE IF NOT EXISTS orders (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  order_no TEXT NOT NULL UNIQUE,
+  user_id INTEGER NOT NULL,
+  plan_id INTEGER NOT NULL,
+  plan_code TEXT NOT NULL,
+  plan_name TEXT NOT NULL,
+  duration_days INTEGER NOT NULL,
+  amount_cents INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'paid', 'cancelled', 'refunded')),
+  payment_method TEXT NOT NULL DEFAULT 'mock' CHECK(payment_method IN ('mock', 'wechat')),
+  transaction_id TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  paid_at TEXT,
+  cancelled_at TEXT,
+  refunded_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status, created_at);
+-- P3-A 支付事件：幂等键唯一，重复回调/重复支付不重复发权益。
+CREATE TABLE IF NOT EXISTS payment_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  order_id INTEGER NOT NULL,
+  event_type TEXT NOT NULL CHECK(event_type IN ('created', 'paid', 'cancelled', 'refunded')),
+  provider TEXT NOT NULL DEFAULT 'mock',
+  idempotency_key TEXT NOT NULL UNIQUE,
+  payload_json TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL
+);
+-- P3-A 会员权益：一笔已支付订单对应一条权益；退款时置 revoked。
+CREATE TABLE IF NOT EXISTS user_entitlements (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  plan_id INTEGER NOT NULL,
+  order_id INTEGER NOT NULL,
+  starts_at TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active', 'expired', 'revoked')),
+  created_at TEXT NOT NULL,
+  revoked_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_ent_user ON user_entitlements(user_id, status, expires_at);
+CREATE INDEX IF NOT EXISTS idx_ent_order ON user_entitlements(order_id);
+-- P3-A 用户反馈 / 题目纠错。
+CREATE TABLE IF NOT EXISTS feedback (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  question_id TEXT,
+  type TEXT NOT NULL DEFAULT 'other' CHECK(type IN ('question_error', 'suggestion', 'other')),
+  content TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open', 'resolved', 'rejected')),
+  created_at TEXT NOT NULL,
+  resolved_at TEXT,
+  resolved_by TEXT,
+  resolution_note TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_feedback_status ON feedback(status, created_at);
+CREATE INDEX IF NOT EXISTS idx_feedback_user ON feedback(user_id, created_at);
 """
 
 # 旧版（手机号验证码）users 表重建时拷贝的公共列
@@ -313,6 +389,7 @@ def _migrate(conn: sqlite3.Connection) -> None:
                   wechat_openid TEXT UNIQUE,
                   wechat_unionid TEXT,
                   avatar_url TEXT,
+                  disabled INTEGER NOT NULL DEFAULT 0,
                   created_at TEXT NOT NULL,
                   updated_at TEXT NOT NULL
                 )
@@ -348,6 +425,10 @@ def _migrate(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE attempts ADD COLUMN question_version_id INTEGER")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_attempts_created ON attempts(created_at)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_attempts_question ON attempts(question_id, created_at)")
+    # P3-A 增量列：管理员可禁用（禁用后不能登录、现有会话立即失效；学生账号保持 0）
+    user_cols_now = {row["name"] for row in conn.execute("PRAGMA table_info(users)").fetchall()}
+    if user_cols_now and "disabled" not in user_cols_now:
+        conn.execute("ALTER TABLE users ADD COLUMN disabled INTEGER NOT NULL DEFAULT 0")
     # P2 回填：为没有 v1 版本行的存量题插入 question_versions(version=1)（重复启动不重复插入）
     conn.execute(
         """INSERT INTO question_versions
@@ -383,6 +464,32 @@ def _migrate(conn: sqlite3.Connection) -> None:
                  SELECT 1 FROM ai_models WHERE provider = '智谱 AI' AND model_id = ? AND purpose = 'both'
                )""",
             (model_id, settings_now, settings_now, model_id),
+        )
+    # P3-A 默认设置（重复启动不覆盖已修改的值）
+    for key, value in (
+        ("membership_enabled", "1"),
+        ("feedback_enabled", "1"),
+        ("site_notice", ""),
+    ):
+        conn.execute(
+            "INSERT INTO app_settings (key, value, updated_at) VALUES (?,?,?) "
+            "ON CONFLICT(key) DO NOTHING",
+            (key, value, settings_now),
+        )
+    # P3-A 套餐种子（enabled=1，测试版价格为演示价；重复启动不重复插入）
+    plan_features = json.dumps(["全部学科题库", "错题本与知识点速记", "学习数据分析"], ensure_ascii=False)
+    for code, name, desc, days, price, orig, sort in (
+        ("month", "月卡", "适合短期冲刺，按月灵活续费", 30, 1990, 2990, 1),
+        ("quarter", "季卡", "覆盖一个学期，灵活备考", 90, 4990, 8970, 2),
+        ("year", "年卡", "全年畅学，超值一年装", 365, 16800, 35880, 3),
+    ):
+        conn.execute(
+            """INSERT INTO membership_plans
+                 (code, name, description, duration_days, price_cents, original_price_cents,
+                  features_json, enabled, sort_order, created_at, updated_at)
+               SELECT ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?
+               WHERE NOT EXISTS (SELECT 1 FROM membership_plans WHERE code = ?)""",
+            (code, name, desc, days, price, orig, plan_features, sort, settings_now, settings_now, code),
         )
     # 清理过期的微信 state / ticket（已消费的保留到过期，便于排查）
     now = now_iso()

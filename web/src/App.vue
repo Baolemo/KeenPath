@@ -9,6 +9,7 @@ import FavoriteList from './components/FavoriteList.vue'
 import NotesView from './components/NotesView.vue'
 import LoginView from './components/LoginView.vue'
 import ProfileView from './components/ProfileView.vue'
+import MembershipView from './components/MembershipView.vue'
 import SetupView from './components/SetupView.vue'
 import FocusQuiz from './components/FocusQuiz.vue'
 import ResultView from './components/ResultView.vue'
@@ -28,8 +29,8 @@ interface PracticePreset {
 const GRADE_NAME: Record<number, string> = { 7: '七年级', 8: '八年级', 9: '九年级' }
 
 const tab = ref<Tab>('home')
-/** 首页快捷入口进入的收藏子视图（不占底部导航位置） */
-const subview = ref<'favorites' | null>(null)
+/** 首页快捷入口进入的收藏子视图 / 我的进入的会员中心子视图（不占底部导航位置） */
+const subview = ref<'favorites' | 'membership' | null>(null)
 /** 当前登录用户；null 表示未登录（只显示登录页，不渲染主界面和 KeepAlive 缓存） */
 const user = ref<User | null>(null)
 const authChecked = ref(false)
@@ -76,8 +77,8 @@ const onboarding = computed(
   () => !!user.value && tab.value === 'home' && !focus.value && !replaying.value && !result.value && !setupEdit.value && !!home.value?.needsOnboarding,
 )
 
-/** 专注答题 / 错题重练回放 / 结果页 / 首次引导：全屏，不显示全局品牌头与底部导航 */
-const immersive = computed(() => !!(focus.value || replaying.value || result.value || onboarding.value))
+/** 专注答题 / 错题重练回放 / 结果页 / 首次引导 / 会员中心：全屏，不显示全局品牌头与底部导航 */
+const immersive = computed(() => !!(focus.value || replaying.value || result.value || onboarding.value || subview.value === 'membership'))
 
 /** 错题本 / 速记 / 我的 沿用全局品牌头；首页自带问候栏，练习设置页自带页面头 */
 const showTop = computed(
@@ -286,7 +287,9 @@ watch(user, (u) => {
 
 watch(tab, (t) => {
   if (!user.value) return
-  if (t !== 'home' || focus.value || result.value || replaying.value) subview.value = null
+  // 收藏子视图只在首页有效；会员中心只在「我的」有效，切走时关闭
+  if (subview.value === 'favorites' && (t !== 'home' || focus.value || result.value || replaying.value)) subview.value = null
+  if (subview.value === 'membership' && t !== 'profile') subview.value = null
   if (t === 'home') {
     // 从其它页回到首页时静默刷新（不闪骨架）
     loadHome(true)
@@ -526,6 +529,11 @@ async function toggleFavorite(q: PublicQuestion) {
             @changed="refreshLearning"
             @back="subview = null"
           />
+          <MembershipView
+            v-else-if="subview === 'membership'"
+            @back="subview = null"
+            @notify="showToast"
+          />
           <HomeView
             v-else-if="tab === 'home' && home"
             :user="user"
@@ -563,6 +571,7 @@ async function toggleFavorite(q: PublicQuestion) {
             @updated="onUserUpdated"
             @logout="doLogout"
             @notify="showToast"
+            @open-membership="subview = 'membership'"
           />
         </KeepAlive>
       </main>

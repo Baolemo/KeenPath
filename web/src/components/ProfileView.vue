@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onActivated, onMounted, ref, watch } from 'vue'
 import * as api from '../api'
-import type { User } from '../api'
+import type { FeedbackItem, MembershipMe, User } from '../api'
 
 const props = defineProps<{ user: User }>()
 const emit = defineEmits<{
   (e: 'updated', user: User): void
   (e: 'logout'): void
   (e: 'notify', text: string): void
+  (e: 'open-membership'): void
 }>()
 
 const username = ref('')
@@ -19,6 +20,94 @@ const avatarBroken = ref(false)
 const initial = computed(() => (props.user.username || '?').slice(0, 1))
 const isAdmin = computed(() => props.user.role === 'admin')
 const showAvatar = computed(() => !!props.user.avatarUrl && !avatarBroken.value)
+
+// ---- 会员状态卡（只读展示；详情与购买在「会员中心」子视图）
+const membership = ref<MembershipMe | null>(null)
+const memberChecked = ref(false)
+
+async function loadMembership() {
+  try {
+    membership.value = await api.getMembershipMe()
+  } catch {
+    /* 会员状态加载失败不打断「我的」页，按未开通展示 */
+    membership.value = null
+  } finally {
+    memberChecked.value = true
+  }
+}
+
+// ---- 意见反馈
+const fbType = ref<'question_error' | 'suggestion' | 'other'>('question_error')
+const fbQuestionId = ref('')
+const fbContent = ref('')
+const fbBusy = ref(false)
+const fbErr = ref('')
+const fbList = ref<FeedbackItem[]>([])
+const FB_TYPES: { key: 'question_error' | 'suggestion' | 'other'; label: string }[] = [
+  { key: 'question_error', label: '题目纠错' },
+  { key: 'suggestion', label: '功能建议' },
+  { key: 'other', label: '其他' },
+]
+const FB_STATUS: Record<FeedbackItem['status'], [string, string]> = {
+  open: ['待处理', 'st-pending'],
+  resolved: ['已处理', 'st-paid'],
+  rejected: ['已驳回', 'st-cancelled'],
+}
+
+async function loadFeedback() {
+  try {
+    fbList.value = await api.getMyFeedback()
+  } catch {
+    /* 我的反馈加载失败不打断页面 */
+  }
+}
+
+async function submitFeedback() {
+  fbErr.value = ''
+  const content = fbContent.value.trim()
+  if (content.length < 5) {
+    fbErr.value = '反馈内容至少 5 个字'
+    return
+  }
+  if (content.length > 500) {
+    fbErr.value = '反馈内容不能超过 500 字'
+    return
+  }
+  fbBusy.value = true
+  try {
+    const questionId = fbQuestionId.value.trim()
+    await api.submitFeedback({
+      type: fbType.value,
+      questionId: questionId || undefined,
+      content,
+    })
+    fbContent.value = ''
+    fbQuestionId.value = ''
+    emit('notify', '反馈已提交，感谢！处理结果会显示在下方')
+    await loadFeedback()
+  } catch (e) {
+    fbErr.value = (e as Error).message || '提交失败，请重试'
+  } finally {
+    fbBusy.value = false
+  }
+}
+
+function fmtDateTime(iso: string | null): string {
+  if (!iso) return '—'
+  const d = new Date(iso)
+  if (isNaN(d.getTime())) return String(iso).replace('T', ' ').slice(0, 16)
+  const p = (n: number) => (n < 10 ? '0' : '') + n
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes())
+}
+
+onMounted(() => {
+  loadMembership()
+  loadFeedback()
+})
+onActivated(() => {
+  loadMembership()
+  loadFeedback()
+})
 
 watch(
   () => props.user.avatarUrl,
@@ -70,6 +159,51 @@ async function saveUsername() {
       </div>
     </section>
 
+    <section v-if="memberChecked" class="card member-card">
+      <div class="member-ico" aria-hidden="true">👑</div>
+      <div class="member-info">
+        <b>{{ membership?.active ? (membership.planName || '会员') + '会员 · 生效中' : '未开通会员' }}</b>
+        <small v-if="membership?.active">有效期至 {{ fmtDateTime(membership.expiresAt).slice(0, 10) }} · 剩余 {{ membership.daysLeft }} 天</small>
+        <small v-else>开通会员，解锁全部学科题库与学习分析</small>
+      </div>
+      <button class="btn-member" type="button" @click="emit('open-membership')">会员中心 →</button>
+    </section>
+
+    <section class="card form-card">
+      <h3>意见反馈</h3>
+      <p class="tip">遇到题目解析有误或想提建议，可以在这里告诉我们；处理结果会显示在下方。</p>
+      <div class="fb-types" role="radiogroup" aria-label="反馈类型">
+        <button
+          v-for="t in FB_TYPES"
+          :key="t.key"
+          type="button"
+          class="fb-type"
+          :class="{ on: fbType === t.key }"
+          :aria-pressed="fbType === t.key"
+          @click="fbType = t.key"
+        >
+          {{ t.label }}
+        </button>
+      </div>
+      <form novalidate @submit.prevent="submitFeedback">
+        <input v-model="fbQuestionId" class="inp" type="text" maxlength="64" autocomplete="off" placeholder="关联题号（可选）：如 J7-m06-01" aria-label="关联题号" />
+        <textarea v-model="fbContent" class="inp fb-text" maxlength="500" placeholder="请描述问题或建议（5–500 字）…" aria-label="反馈内容"></textarea>
+        <div v-if="fbErr" class="err" role="alert">{{ fbErr }}</div>
+        <button class="btn-secondary" type="submit" :disabled="fbBusy || !fbContent.trim()">{{ fbBusy ? '提交中…' : '提交反馈' }}</button>
+      </form>
+      <div v-if="fbList.length" class="fb-list">
+        <div v-for="f in fbList" :key="f.id" class="fb-item">
+          <div class="fb-item-head">
+            <span class="tag blue">{{ f.type === 'question_error' ? '题目纠错' : (f.type === 'suggestion' ? '功能建议' : '其他') }}</span>
+            <span class="tag" :class="FB_STATUS[f.status][1]">{{ FB_STATUS[f.status][0] }}</span>
+            <span class="fb-time">{{ fmtDateTime(f.createdAt) }}</span>
+          </div>
+          <div class="fb-content">{{ f.content }}</div>
+          <div v-if="f.status !== 'open' && f.resolutionNote" class="fb-note">处理备注：{{ f.resolutionNote }}</div>
+        </div>
+      </div>
+    </section>
+
     <section class="card form-card">
       <h3>修改用户名</h3>
       <p class="tip">用户名是你在小橘练习里展示的名字：2–16 位中文、字母、数字或下划线，不能是纯数字，且不能与他人重复。当前用户名：<b>{{ user.username }}</b></p>
@@ -112,6 +246,31 @@ async function saveUsername() {
 .name-text { font-size: 18px; font-weight: 800; overflow-wrap: anywhere; }
 .me-sub { font-size: 13px; color: var(--muted); }
 
+.tag { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; }
+.tag.gray { background: #eef2f0; color: #7b8f89; }
+.tag.blue { background: #eef4ff; color: #3a6ed6; }
+.tag.st-pending { background: #fff1da; color: #a65f07; }
+.tag.st-paid { background: #e6f5ef; color: #00795f; }
+.tag.st-cancelled { background: #eef2f0; color: #7b8f89; }
+
+.member-card { display: flex; align-items: center; gap: 12px; padding: 14px 16px; margin-top: 12px; }
+.member-ico { flex: none; width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; font-size: 20px; background: linear-gradient(135deg, #ffe9c2, #ffd08a); }
+.member-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.member-info b { font-size: 14.5px; font-weight: 800; }
+.member-info small { font-size: 12px; color: var(--muted); }
+.btn-member {
+  flex: none;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 11px;
+  background: var(--green-50);
+  color: var(--green-700);
+  font-size: 13px;
+  font-weight: 700;
+  transition: background 0.15s;
+}
+.btn-member:hover { background: #d6efe6; }
+
 .form-card { margin-top: 12px; padding: 16px; }
 .form-card h3 { font-size: 16px; font-weight: 800; }
 .tip { margin-top: 5px; font-size: 13px; line-height: 1.65; color: var(--muted); overflow-wrap: anywhere; }
@@ -130,6 +289,7 @@ async function saveUsername() {
 }
 .inp::placeholder { color: #9aada7; }
 .inp:focus { border-color: var(--green-600); outline: none; box-shadow: 0 0 0 3px rgba(10, 143, 116, 0.16); }
+.fb-text { min-height: 96px; padding: 11px 13px; font-size: 14.5px; line-height: 1.6; resize: vertical; }
 .err {
   font-size: 13.5px;
   font-weight: 600;
@@ -140,6 +300,26 @@ async function saveUsername() {
   line-height: 1.55;
 }
 .form-card .btn-secondary { min-height: 46px; }
+
+.fb-types { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.fb-type {
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: #fff;
+  color: var(--ink-2);
+  font-size: 13.5px;
+  font-weight: 700;
+  transition: all 0.15s;
+}
+.fb-type.on { background: var(--green-600); border-color: var(--green-600); color: #fff; }
+.fb-list { margin-top: 14px; border-top: 1px dashed var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+.fb-item { background: #f8fbfa; border: 1px solid var(--line-soft); border-radius: 12px; padding: 10px 12px; }
+.fb-item-head { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.fb-time { margin-left: auto; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.fb-content { margin-top: 6px; font-size: 13px; line-height: 1.65; overflow-wrap: anywhere; }
+.fb-note { margin-top: 6px; font-size: 12px; color: var(--green-700); line-height: 1.6; }
 
 .btn-logout {
   margin-top: 16px;
@@ -156,3 +336,4 @@ async function saveUsername() {
 .btn-logout:hover { background: var(--red-50); }
 .foot-note { margin-top: 12px; font-size: 12.5px; line-height: 1.7; color: var(--muted); text-align: center; }
 </style>
+
