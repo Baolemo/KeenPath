@@ -119,5 +119,5 @@ $env:PYTHONUTF8 = "1"
 - 本目录是**测试版实现**：SQLite 单库、FastAPI 单体、原生 HTML 后台；`初中后台开发包\` 里的 PostgreSQL 双端 + worker + AI 审题方案**尚未实现**，仅作为正式版参考保留。
 - 当前库中 348 题是批量上架的，**没有逐题人工审核**（审核备注已写明），正式使用前请在后台逐题复核。
 - 学生端微信登录已按微信开放平台「网站应用」OAuth2 流程实现，但**尚未用真实微信参数联调**（单元测试里用 mock 替换了换码函数，E2E 里只验证了授权 URL 与测试模式；未实际访问微信服务器）。未配置 `WECHAT_APP_ID / WECHAT_APP_SECRET` 时运行在「测试模式·模拟微信登录」，只适合本地演示与内部测试；正式对外前需配置真实参数、部署到已备案的 HTTPS 公网域名（`127.0.0.1` 收不到微信回调）并完成联调。
-- 真实库 `data\xiaoju.db` 现状（收尾时只读核对）：questions 348（全部 `approved` 且 `published = 1`）、notes 78、attempts 84、favorites 10、mistakes 2、review_log 33、users 2（学生 `小橘679980` 与管理员 `Admin`）、sessions 5、wechat_states 2、wechat_tickets 0；其中 sessions 5 / wechat_states 2 包含用户本人在真实站点登录产生的记录（上一轮收尾时为 sessions 2 / wechat_states 0），不是测试数据。接口测试与端到端测试都使用隔离的临时数据目录，不会写入真实库。
+- 真实库 `data\xiaoju.db` 现状（收尾时只读核对）：questions 348（全部 `approved` 且 `published = 1`）、notes 78、attempts 84、favorites 10、mistakes 2、review_log 33、users 2（学生 `小橘679980` 与管理员 `Admin`）、sessions 5、wechat_states 0、wechat_tickets 0。其中 sessions 5 包含用户本人在真实站点登录产生的记录（上一轮收尾时为 sessions 2 / wechat_states 0）；用户在 07:48–07:55 登录产生的 2 条 `wechat_states` 是一次性 state（5 分钟有效），重启服务时由 `init_db()` 按设计清理过期记录（`server\app\db.py`），不是测试数据，也没有手工删除。接口测试与端到端测试都使用隔离的临时数据目录，不会写入真实库。
 - 旧的匿名学生记录（`attempts` 等表里 `student_id` 为旧设备 ID 的数据）仍保留在库中，但不会归到新注册的账号名下。
