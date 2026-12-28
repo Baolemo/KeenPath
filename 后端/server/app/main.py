@@ -441,6 +441,246 @@ def admin_logs(_: Annotated[dict[str, Any], Depends(require_admin)], limit: Anno
     return {"items": core.admin_logs(conn, limit)}
 
 
+# ------------------------------------------------------------------ 后台接口（P2）：题库导入 / 知识点 / AI 模型 / 自动审核 / 异常隔离 / 学习分析
+
+class ImportIn(BaseModel):
+    text: str | None = Field(default=None, max_length=2_200_000)
+    bank: list[dict[str, Any]] | None = None
+
+
+class NoteUpsertIn(BaseModel):
+    grade: int = Field(ge=7, le=9)
+    subject: str = Field(min_length=1, max_length=20)
+    topic: str = Field(min_length=1, max_length=40)
+    note: str = Field(min_length=1, max_length=500)
+    count: int | None = Field(default=None, ge=0, le=1_000_000)
+    previousNote: str | None = Field(default=None, max_length=500)
+
+
+class AiModelIn(BaseModel):
+    provider: str = Field(min_length=1, max_length=40)
+    model_id: str = Field(min_length=1, max_length=80)
+    purpose: Literal["review", "explain", "both"] = "review"
+    base_url: str = Field(min_length=1, max_length=300)
+    api_key_env: str = Field(min_length=1, max_length=60)
+    free_status: Literal["free", "pending", "unknown"] = "pending"
+    license_basis: str = Field(default="", max_length=200)
+    verified_at: str | None = Field(default=None, max_length=40)
+    daily_limit: int = Field(default=50, ge=1, le=1000)
+    enabled: bool = False
+
+
+class AutoReviewRunIn(BaseModel):
+    scope: dict[str, Any] = Field(default_factory=dict)
+    useAi: bool = False
+    limit: int = Field(default=50, ge=1, le=100)
+
+
+class AutoReviewExplainIn(BaseModel):
+    question_id: str = Field(min_length=1, max_length=64)
+    apply: bool = False
+
+
+class AutoReviewPauseIn(BaseModel):
+    paused: bool
+
+
+class AutoReviewSettingsIn(BaseModel):
+    auto_publish_enabled: bool | None = None
+    source_original_confirmed: bool | None = None
+    ai_log_retention_days: int | None = Field(default=None, ge=1, le=365)
+
+
+class QuarantineRevalidateIn(BaseModel):
+    useAi: bool = False
+
+
+class QuarantineResolveIn(BaseModel):
+    action: Literal["approve_publish", "approve", "reject", "release"]
+    note: str = Field(default="", max_length=300)
+
+
+@app.post("/api/admin/import/preview")
+def admin_import_preview(body: ImportIn, _: Annotated[dict[str, Any], Depends(require_admin)], conn=Depends(db_conn)) -> dict[str, Any]:
+    """只读预检：不写库，返回每行的处理动作与统计。"""
+    return core.admin_import_preview(conn, body.model_dump())
+
+
+@app.post("/api/admin/import/commit")
+def admin_import_commit(body: ImportIn, admin: Annotated[dict[str, Any], Depends(require_admin)], conn=Depends(db_conn)) -> dict[str, Any]:
+    """事务导入：新题待审未上架；内容变化的题生成新版本并重置待审。"""
+    return core.admin_import_commit(conn, body.model_dump(), actor=admin["username"])
+
+
+@app.get("/api/admin/topics")
+def admin_topics(
+    _: Annotated[dict[str, Any], Depends(require_admin)],
+    grade: Annotated[int | None, Query(ge=7, le=9)] = None,
+    subject: Annotated[str | None, Query(max_length=20)] = None,
+    q: Annotated[str | None, Query(max_length=40)] = None,
+    conn=Depends(db_conn),
+) -> dict[str, Any]:
+    return core.admin_topics(conn, grade=grade, subject=subject or None, q=q or None)
+
+
+@app.get("/api/admin/notes")
+def admin_notes(
+    _: Annotated[dict[str, Any], Depends(require_admin)],
+    grade: Annotated[int | None, Query(ge=7, le=9)] = None,
+    subject: Annotated[str | None, Query(max_length=20)] = None,
+    topic: Annotated[str | None, Query(max_length=40)] = None,
+    conn=Depends(db_conn),
+) -> dict[str, Any]:
+    return {"items": core.admin_notes_list(conn, grade=grade, subject=subject or None, topic=topic or None)}
+
+
+@app.put("/api/admin/notes")
+def admin_note_upsert(body: NoteUpsertIn, admin: Annotated[dict[str, Any], Depends(require_admin)], conn=Depends(db_conn)) -> dict[str, Any]:
+    return core.admin_note_upsert(conn, body.model_dump(), actor=admin["username"])
+
+
+@app.get("/api/admin/ai/models")
+def admin_ai_models(_: Annotated[dict[str, Any], Depends(require_admin)], conn=Depends(db_conn)) -> dict[str, Any]:
+    return core.admin_ai_models_list(conn)
+
+
+@app.post("/api/admin/ai/models")
+def admin_ai_model_create(body: AiModelIn, admin: Annotated[dict[str, Any], Depends(require_admin)], conn=Depends(db_conn)) -> dict[str, Any]:
+    return core.admin_ai_model_save(conn, body.model_dump(), actor=admin["username"])
+
+
+@app.put("/api/admin/ai/models/{model_id}")
+def admin_ai_model_update(model_id: int, body: AiModelIn, admin: Annotated[dict[str, Any], Depends(require_admin)], conn=Depends(db_conn)) -> dict[str, Any]:
+    return core.admin_ai_model_save(conn, body.model_dump(), row_id=model_id, actor=admin["username"])
+
+
+@app.post("/api/admin/ai/models/{model_id}/test")
+def admin_ai_model_test(model_id: int, admin: Annotated[dict[str, Any], Depends(require_admin)], conn=Depends(db_conn)) -> dict[str, Any]:
+    return core.admin_ai_model_test(conn, model_id, actor=admin["username"])
+
+
+@app.get("/api/admin/ai/calls")
+def admin_ai_calls(
+    _: Annotated[dict[str, Any], Depends(require_admin)],
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    conn=Depends(db_conn),
+) -> dict[str, Any]:
+    return {"items": core.admin_ai_calls(conn, limit)}
+
+
+@app.post("/api/admin/ai/calls/cleanup")
+def admin_ai_calls_cleanup(admin: Annotated[dict[str, Any], Depends(require_admin)], conn=Depends(db_conn)) -> dict[str, Any]:
+    """清理已过期的 AI 调用日志（与容量页清理同口径）。"""
+    return core.admin_capacity_cleanup(conn, actor=admin["username"])
+
+
+@app.get("/api/admin/auto-review/summary")
+def admin_auto_review_summary(_: Annotated[dict[str, Any], Depends(require_admin)], conn=Depends(db_conn)) -> dict[str, Any]:
+    return core.admin_auto_review_summary(conn)
+
+
+@app.post("/api/admin/auto-review/run")
+def admin_auto_review_run(body: AutoReviewRunIn, admin: Annotated[dict[str, Any], Depends(require_admin)], conn=Depends(db_conn)) -> dict[str, Any]:
+    return core.admin_auto_review_run(conn, body.scope, body.useAi, body.limit, actor=admin["username"])
+
+
+@app.post("/api/admin/auto-review/explain")
+def admin_auto_review_explain(body: AutoReviewExplainIn, admin: Annotated[dict[str, Any], Depends(require_admin)], conn=Depends(db_conn)) -> dict[str, Any]:
+    return core.admin_auto_review_explain(conn, body.question_id, body.apply, actor=admin["username"])
+
+
+@app.get("/api/admin/auto-review/jobs")
+def admin_auto_review_jobs(
+    _: Annotated[dict[str, Any], Depends(require_admin)],
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    conn=Depends(db_conn),
+) -> dict[str, Any]:
+    return core.admin_auto_review_jobs(conn, limit)
+
+
+@app.post("/api/admin/auto-review/pause")
+def admin_auto_review_pause(body: AutoReviewPauseIn, admin: Annotated[dict[str, Any], Depends(require_admin)], conn=Depends(db_conn)) -> dict[str, Any]:
+    return core.admin_auto_review_pause(conn, body.paused, actor=admin["username"])
+
+
+@app.put("/api/admin/auto-review/settings")
+def admin_auto_review_settings(body: AutoReviewSettingsIn, admin: Annotated[dict[str, Any], Depends(require_admin)], conn=Depends(db_conn)) -> dict[str, Any]:
+    return core.admin_auto_review_settings(conn, body.model_dump(exclude_none=True), actor=admin["username"])
+
+
+@app.get("/api/admin/quarantine")
+def admin_quarantine(
+    _: Annotated[dict[str, Any], Depends(require_admin)],
+    status: Annotated[str, Query(max_length=20)] = "open",
+    grade: Annotated[int | None, Query(ge=7, le=9)] = None,
+    subject: Annotated[str | None, Query(max_length=20)] = None,
+    reason: Annotated[str | None, Query(max_length=40)] = None,
+    conn=Depends(db_conn),
+) -> dict[str, Any]:
+    return core.admin_quarantine_list(conn, status=status, grade=grade, subject=subject or None, reason=reason or None)
+
+
+@app.post("/api/admin/quarantine/{item_id}/revalidate")
+def admin_quarantine_revalidate(item_id: int, body: QuarantineRevalidateIn, admin: Annotated[dict[str, Any], Depends(require_admin)], conn=Depends(db_conn)) -> dict[str, Any]:
+    return core.admin_quarantine_revalidate(conn, item_id, body.useAi, actor=admin["username"])
+
+
+@app.post("/api/admin/quarantine/{item_id}/resolve")
+def admin_quarantine_resolve(item_id: int, body: QuarantineResolveIn, admin: Annotated[dict[str, Any], Depends(require_admin)], conn=Depends(db_conn)) -> dict[str, Any]:
+    return core.admin_quarantine_resolve(conn, item_id, body.action, body.note.strip(), actor=admin["username"])
+
+
+@app.get("/api/admin/analytics/overview")
+def admin_analytics_overview(
+    _: Annotated[dict[str, Any], Depends(require_admin)],
+    days: Annotated[int, Query(ge=1, le=60)] = 14,
+    conn=Depends(db_conn),
+) -> dict[str, Any]:
+    return core.admin_analytics_overview(conn, days)
+
+
+@app.get("/api/admin/analytics/questions")
+def admin_analytics_questions(
+    _: Annotated[dict[str, Any], Depends(require_admin)],
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    grade: Annotated[int | None, Query(ge=7, le=9)] = None,
+    subject: Annotated[str | None, Query(max_length=20)] = None,
+    conn=Depends(db_conn),
+) -> dict[str, Any]:
+    return core.admin_analytics_questions(conn, limit, grade=grade, subject=subject or None)
+
+
+@app.get("/api/admin/analytics/topics")
+def admin_analytics_topics(
+    _: Annotated[dict[str, Any], Depends(require_admin)],
+    grade: Annotated[int | None, Query(ge=7, le=9)] = None,
+    subject: Annotated[str | None, Query(max_length=20)] = None,
+    conn=Depends(db_conn),
+) -> dict[str, Any]:
+    return core.admin_analytics_topics(conn, grade=grade, subject=subject or None)
+
+
+@app.get("/api/admin/users")
+def admin_users(
+    _: Annotated[dict[str, Any], Depends(require_admin)],
+    page: Annotated[int, Query(ge=1)] = 1,
+    pageSize: Annotated[int, Query(ge=1, le=100)] = 20,
+    q: Annotated[str | None, Query(max_length=40)] = None,
+    conn=Depends(db_conn),
+) -> dict[str, Any]:
+    return core.admin_users_list(conn, page=page, page_size=pageSize, q=q or None)
+
+
+@app.get("/api/admin/capacity")
+def admin_capacity(_: Annotated[dict[str, Any], Depends(require_admin)], conn=Depends(db_conn)) -> dict[str, Any]:
+    return core.admin_capacity(conn)
+
+
+@app.post("/api/admin/capacity/cleanup")
+def admin_capacity_cleanup(admin: Annotated[dict[str, Any], Depends(require_admin)], conn=Depends(db_conn)) -> dict[str, Any]:
+    return core.admin_capacity_cleanup(conn, actor=admin["username"])
+
+
 # ------------------------------------------------------------------ 静态资源（前端与管理后台）
 
 @app.get("/admin", include_in_schema=False)

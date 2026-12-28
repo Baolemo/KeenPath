@@ -396,6 +396,57 @@
   .form-ok { margin-top:8px; font-size:13px; font-weight:600; color:var(--green-700); line-height:1.55; }
   .toast { position:fixed; left:50%; bottom:26px; transform:translateX(-50%); background:rgba(18,51,44,.92); color:#fff; font-size:13.5px; padding:9px 16px; border-radius:999px; z-index:90; max-width:88vw; text-align:center; box-shadow:0 14px 30px -14px rgba(0,0,0,.5); }
 
+  /* ---------- P2：题库导入 / 知识点 / 隔离 / AI 模型 / 自动审核 / 学习分析 ---------- */
+  .warn-bar { display:flex; align-items:flex-start; gap:9px; padding:10px 14px; background:var(--orange-100); color:#7a4707; font-size:12.5px; line-height:1.6; border-radius:12px; margin-bottom:12px; }
+  .warn-bar b { font-weight:800; }
+  .flow { display:flex; align-items:center; gap:6px; flex-wrap:wrap; padding:12px 16px; border-bottom:1px solid var(--line-soft); }
+  .flow-step { display:inline-flex; align-items:center; gap:7px; height:30px; padding:0 11px; border-radius:999px; background:var(--line-soft); font-size:12px; font-weight:700; color:var(--ink-2); white-space:nowrap; }
+  .flow-step i { width:18px; height:18px; border-radius:50%; background:#fff; color:var(--green-700); display:grid; place-items:center; font-style:normal; font-size:11px; font-weight:800; flex:none; }
+  .flow-step.end { background:var(--green-700); color:#fff; }
+  .flow-step.end i { background:rgba(255,255,255,.2); color:#fff; }
+  .flow-arrow { color:#b8c8c2; font-size:12px; flex:none; }
+  .mini-kpis { display:grid; grid-template-columns:repeat(5,1fr); gap:10px; padding:12px 16px; }
+  .mini-kpi { border:1px solid var(--line-soft); border-radius:12px; padding:9px 12px; background:#fbfdfc; }
+  .mini-kpi b { display:block; font-size:20px; font-weight:800; font-variant-numeric:tabular-nums; }
+  .mini-kpi b.good { color:var(--green-700); }
+  .mini-kpi b.bad { color:var(--red-600); }
+  .mini-kpi small { display:block; font-size:11.5px; color:var(--muted); margin-top:1px; }
+  .import-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:14px; align-items:start; }
+  #importText { width:100%; min-height:300px; resize:vertical; border:1px solid var(--line-strong); border-radius:12px; padding:10px 12px; font:12.5px/1.6 Consolas,"SFMono-Regular",Menlo,monospace; color:var(--ink); background:#fff; }
+  #importText:focus { outline:none; border-color:var(--green-600); box-shadow:0 0 0 3px rgba(0,122,95,.12); }
+  .act-chip { display:inline-block; height:21px; line-height:21px; padding:0 8px; border-radius:999px; font-size:11px; font-weight:800; white-space:nowrap; }
+  .act-chip.new { background:var(--green-50); color:var(--green-700); }
+  .act-chip.unchanged, .act-chip.duplicate { background:#eef2f0; color:#7b8f89; }
+  .act-chip.update, .act-chip.reset_published { background:var(--orange-100); color:#a65f07; }
+  .act-chip.invalid, .act-chip.conflict { background:var(--red-50); color:var(--red-600); }
+  .reason-box { margin-top:10px; padding:9px 12px; border-radius:11px; background:var(--red-50); color:#8f2f1c; font-size:12.5px; line-height:1.65; }
+  .rules-list { margin:0; padding:0 16px 14px; list-style:none; }
+  .rules-list li { display:flex; gap:8px; padding:7px 0; font-size:12.5px; line-height:1.65; color:var(--ink-2); border-top:1px dashed var(--line); }
+  .rules-list li:first-child { border-top:0; }
+  .rules-list li::before { content:"✓"; color:var(--green-700); font-weight:800; flex:none; }
+  .check-row { display:inline-flex; align-items:center; gap:7px; font-size:13px; font-weight:600; color:var(--ink-2); white-space:nowrap; }
+  .check-row input { width:16px; height:16px; accent-color:var(--green-700); }
+  .check-row input:disabled { cursor:not-allowed; }
+  .bar-chart { display:flex; align-items:flex-end; gap:6px; height:170px; padding:8px 16px 6px; }
+  .bar-col { flex:1 1 0; min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:4px; height:100%; }
+  .bar-col .val { font-size:10.5px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .bar-col .bar { width:100%; max-width:34px; border-radius:6px 6px 2px 2px; background:linear-gradient(180deg,#0a8f74,#3fbd9a); min-height:2px; }
+  .bar-col .day { font-size:10.5px; color:var(--muted); white-space:nowrap; }
+  .range-toggle { display:flex; gap:4px; padding:3px; background:var(--line-soft); border-radius:10px; }
+  .range-toggle button { height:30px; padding:0 12px; border-radius:8px; font-size:12.5px; font-weight:700; color:var(--ink-2); }
+  .range-toggle button.on { background:#fff; color:var(--green-800); box-shadow:0 1px 3px rgba(18,51,44,.1); }
+  .cap-rows { padding:4px 16px 12px; }
+  .cap-row { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 0; border-top:1px dashed var(--line); font-size:13px; }
+  .cap-row:first-child { border-top:0; }
+  .cap-row b { font-variant-numeric:tabular-nums; }
+  .modal-card textarea { width:100%; min-height:90px; margin-top:10px; border:1px solid var(--line-strong); border-radius:11px; padding:9px 12px; font:inherit; font-size:13.5px; background:#fff; resize:vertical; }
+  .modal-card textarea:focus { border-color:var(--green-700); outline:none; box-shadow:0 0 0 3px rgba(0,121,95,.14); }
+  .modal-card select { width:100%; min-height:42px; margin-top:10px; border:1px solid var(--line-strong); border-radius:11px; padding:0 12px; font-size:14px; background:#fff; }
+  .modal-card .field-hint { font-size:11.5px; color:var(--muted); margin-top:4px; line-height:1.55; }
+  .qt-grid { display:grid; grid-template-columns:400px minmax(0,1fr); gap:14px; margin-top:12px; align-items:start; }
+  @media (max-width:1180px) { .qt-grid { grid-template-columns:340px minmax(0,1fr); } .import-grid { grid-template-columns:1fr; } }
+  @media (max-width:1080px) { .qt-grid { grid-template-columns:1fr; } .mini-kpis { grid-template-columns:repeat(2,1fr); } }
+
   /* ---------- 响应式 ---------- */
   @media (max-width:1180px) {
     .cols { grid-template-columns:minmax(0,1fr) 340px; }
@@ -549,6 +600,15 @@
       <a href="#/overview" data-nav="overview"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>运营概览</a>
       <a href="#/review" data-nav="review"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5h9a3 3 0 0 1 3 3V21H8a3 3 0 0 1-3-3z"/><path d="m8.5 11 2 2 4-4"/></svg>题目审核<span class="num" id="navPending" hidden>0</span></a>
       <a href="#/subjects" data-nav="subjects"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5C4 4.7 4.7 4 5.5 4H19v16H5.5C4.7 20 4 19.3 4 18.5z"/><path d="M4 9h15M4 14h15"/></svg>学科与上架<span class="dim" id="navSubjects">—</span></a>
+      <div class="nav-group">题库管理</div>
+      <a href="#/import" data-nav="import"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V5"/><path d="m7.5 9.5 4.5-4.5 4.5 4.5"/><path d="M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg>题库导入</a>
+      <a href="#/topics" data-nav="topics"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.5h16M4 12h10M4 17.5h7"/></svg>知识点管理</a>
+      <a href="#/quarantine" data-nav="quarantine"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 3.5 19h17z"/><path d="M12 10v4M12 16.5v.5"/></svg>异常隔离<span class="num" id="navQuarantine" hidden>0</span></a>
+      <div class="nav-group">AI 管理</div>
+      <a href="#/ai-models" data-nav="ai-models"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 4.5v2M12 17.5v2M4.5 12h2M17.5 12h2M6.7 6.7l1.4 1.4M15.9 15.9l1.4 1.4M17.3 6.7l-1.4 1.4M8.1 15.9l-1.4 1.4"/></svg>AI 模型</a>
+      <a href="#/auto-review" data-nav="auto-review"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4.5 12.5 4.5 4.5L19.5 6.5"/></svg>自动审核</a>
+      <div class="nav-group">学习数据</div>
+      <a href="#/analytics" data-nav="analytics"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5h16"/><path d="M7 19.5v-6M12 19.5V8M17 19.5v-9"/></svg>学习分析</a>
       <div class="nav-group">管理</div>
       <a href="#/logs" data-nav="logs"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg>操作日志<span class="dim" id="navLogs">—</span></a>
       <button type="button" class="nav-settings" id="navSettings" data-act="settings"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.9 2.8l-.1-.1a1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-.3-1.9V9a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0 1-1.5z"/></svg>账号设置</button>
@@ -591,7 +651,7 @@
         <div class="err-bar" id="ovErr" hidden></div>
         <div class="kpis" id="kpis"></div>
         <div class="kpis learn-kpis" id="learnKpis" style="margin-top:12px"></div>
-        <p class="ai-note" id="aiNote">AI 审核与程序验证尚未接入后台，当前仅展示真实库统计；未接入的能力不显示估算数字。</p>
+        <p class="ai-note" id="aiNote">AI 审核与程序验证已接入（见「AI 管理」）：未配置免费模型密钥时自动审核仅运行规则校验，不显示估算数字。</p>
         <div class="cols">
           <section class="panel" id="gradePanel">
             <div class="panel-head">
@@ -705,6 +765,248 @@
           <div id="logsBody"></div>
         </div>
       </section>
+      <!-- ============ 视图五：题库导入（P2） ============ -->
+      <section class="view" id="view-import" hidden aria-label="题库导入">
+        <div class="pagehead">
+          <div>
+            <h1>题库导入</h1>
+            <p>支持 bank.json 格式；新题一律待审未上架，内容变化的已上架题会自动退回待审并下架</p>
+          </div>
+        </div>
+        <div class="import-grid">
+          <section class="panel">
+            <div class="panel-head">
+              <div><h2>导入内容</h2><p>粘贴 JSON 或选择 bank.json 文件（≤ 2MB / 1000 题）</p></div>
+              <button class="btn" id="importFileBtn" type="button">选择文件</button>
+              <input type="file" id="importFile" accept=".json,application/json" hidden />
+            </div>
+            <div style="padding:0 16px 14px">
+              <textarea id="importText" spellcheck="false" placeholder='[ { "id": "J7-m01-01", "grade": 7, "subject": "数学", "topic": "有理数加法", "prompt": "…", "choices": […], "answer": "0", "explanation": "…", "studyNote": "…" } ]' aria-label="题库 JSON"></textarea>
+              <div style="display:flex; align-items:center; gap:8px; margin-top:10px">
+                <button class="btn" id="importPreviewBtn" type="button" data-act="import-preview">预检</button>
+                <button class="btn primary" id="importCommitBtn" type="button" data-act="import-commit">确认导入</button>
+                <span class="tb-hint">确认导入前会再次显示预检统计</span>
+              </div>
+            </div>
+          </section>
+          <section class="panel">
+            <div class="panel-head">
+              <div><h2>预检报告</h2><p>只读预检，不写入数据库；确认后才执行导入</p></div>
+              <span class="tag idle" id="importChip">未预检</span>
+            </div>
+            <div class="mini-kpis" style="grid-template-columns:repeat(5,1fr)" id="importStats"></div>
+            <div class="tbl-wrap"><table class="ptable" id="importItems"></table></div>
+          </section>
+        </div>
+        <section class="panel" style="margin-top:14px">
+          <div class="panel-head"><div><h2>导入说明</h2><p>与现有题库导入规则一致</p></div></div>
+          <ul class="rules-list">
+            <li>新题一律「待审核、未上架」，学生端不可见；需审核或自动审核通过后才上架。</li>
+            <li>同题号且内容一致：跳过，不重复入库；同题号内容变化：生成新版本并重置待审。</li>
+            <li>已上架题内容变化会自动下架并记录「内容变更退回待审核」日志，旧版本保留在题目版本表。</li>
+            <li>外部文件里的 published / review / status 字段一律忽略，不继承发布权限。</li>
+          </ul>
+        </section>
+      </section>
+
+      <!-- ============ 视图六：知识点管理（P2） ============ -->
+      <section class="view" id="view-topics" hidden aria-label="知识点管理">
+        <div class="pagehead">
+          <div>
+            <h1>知识点管理</h1>
+            <p>按年级 / 学科汇总知识点题量与速记；速记按知识点集中保存，避免每道题重复存储</p>
+          </div>
+          <div class="top-actions">
+            <select class="sel" id="tpGrade" aria-label="年级筛选">
+              <option value="">全部年级</option><option value="7">七年级</option><option value="8">八年级</option><option value="9">九年级</option>
+            </select>
+            <select class="sel" id="tpSubject" aria-label="学科筛选"><option value="">全部学科</option></select>
+            <input class="sel" id="tpQ" type="search" placeholder="搜索知识点" style="width:150px" aria-label="搜索知识点" />
+            <button class="btn" id="tpExport" type="button" data-act="topics-export">导出速记</button>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="list-head"><b>知识点列表</b><span id="tpCount"></span></div>
+          <div class="tbl-wrap"><table class="ptable" id="tpTable"></table></div>
+        </div>
+      </section>
+
+      <!-- ============ 视图七：异常隔离（P2） ============ -->
+      <section class="view" id="view-quarantine" hidden aria-label="异常隔离">
+        <div class="pagehead">
+          <div>
+            <h1>异常隔离</h1>
+            <p>答案冲突、题意不明确、来源未核实或解析无效的题目不会下发给学生；处理结果全部写入操作日志</p>
+          </div>
+          <div class="top-actions">
+            <select class="sel" id="qtStatus" aria-label="状态筛选">
+              <option value="open">待处理</option><option value="released">已移出</option><option value="rejected">已驳回</option><option value="all">全部</option>
+            </select>
+            <select class="sel" id="qtGrade" aria-label="年级筛选">
+              <option value="">全部年级</option><option value="7">七年级</option><option value="8">八年级</option><option value="9">九年级</option>
+            </select>
+            <select class="sel" id="qtSubject" aria-label="学科筛选"><option value="">全部学科</option></select>
+          </div>
+        </div>
+        <div class="kpis" id="qtKpis"></div>
+        <div class="qt-grid">
+          <section class="panel list">
+            <div class="list-head"><b>隔离列表</b><span id="qtCount"></span></div>
+            <div id="qtList" aria-live="polite"></div>
+          </section>
+          <aside class="panel drawer" id="qtDrawer" aria-label="隔离详情">
+            <div class="dw-head"><b>隔离详情</b><button class="dw-close" id="qtClose" type="button" aria-label="关闭详情" data-act="qt-close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+            <div class="dw-body" id="qtBody" style="display:none"></div>
+            <div class="dw-foot" id="qtFoot" style="display:none"></div>
+            <div class="dw-empty" id="qtEmpty">
+              <span class="ico" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 3.5 19h17z"/><path d="M12 10v4M12 16.5v.5"/></svg></span>
+              <b>从左侧隔离列表选择题目</b>
+              <p>这里会显示题目内容、规则校验逐项结果、AI 结论与隔离原因，并可以重新验证或人工处理。</p>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ============ 视图八：AI 模型（P2） ============ -->
+      <section class="view" id="view-ai-models" hidden aria-label="AI 模型">
+        <div class="pagehead">
+          <div>
+            <h1>AI 模型管理</h1>
+            <p>仅接入线上免费模型；API Key 只保存在服务端环境变量，前端不回显明文，不自动切换付费模型</p>
+          </div>
+          <button class="btn primary" id="amAdd" type="button" data-act="am-add">+ 新增模型</button>
+        </div>
+        <div class="warn-bar" id="amWarn" hidden><span id="amWarnText"></span></div>
+        <div class="kpis" id="amKpis"></div>
+        <section class="panel" style="margin-top:14px">
+          <div class="panel-head">
+            <div><h2>模型配置</h2><p>供应商与模型 ID 可在后台配置；启用前请核实免费额度、商用许可与禁止扣款能力</p></div>
+            <button class="btn sm" type="button" data-act="am-refresh">刷新</button>
+          </div>
+          <div class="tbl-wrap"><table class="ptable" id="amTable"></table></div>
+        </section>
+        <div class="cols" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+          <section class="panel">
+            <div class="panel-head">
+              <div><h2>调用统计</h2><p>最近 50 条调用记录；日志保留 <span id="amRetention">—</span> 天，不记录密钥与学生个人信息</p></div>
+              <button class="btn sm" type="button" data-act="am-cleanup">清理过期日志</button>
+            </div>
+            <div class="tbl-wrap"><table class="ptable" id="amCalls"></table></div>
+          </section>
+          <section class="panel">
+            <div class="panel-head"><div><h2>调用规则</h2><p>免费模型接入的硬性约束</p></div></div>
+            <ul class="rules-list">
+              <li>只发送年级、学科、题干与四个选项（盲审），不发送标准答案、解析、速记或学生数据。</li>
+              <li>模型一致只是信号，不能单独作为发布依据；计算题还需程序独立计算通过。</li>
+              <li>超时、429、401/403 或网络错误：记录日志并暂停队列，不自动重试、不切换付费模型。</li>
+              <li>API Key 只从服务端环境变量读取，数据库只存环境变量名，前端只显示「已配置 / 未配置」。</li>
+              <li>每日调用次数达到限额自动暂停；免费额度耗尽时不影响学生端已发布题目。</li>
+            </ul>
+          </section>
+        </div>
+      </section>
+
+      <!-- ============ 视图九：自动审核（P2） ============ -->
+      <section class="view" id="view-auto-review" hidden aria-label="自动审核">
+        <div class="pagehead">
+          <div>
+            <h1>自动审核</h1>
+            <p>规则校验 + 可选免费模型盲审；冲突与不确定进入隔离库，不自动切换付费模型</p>
+          </div>
+          <button class="btn" id="arPauseBtn" type="button" data-act="ar-pause">暂停自动审核</button>
+        </div>
+        <div class="kpis" id="arKpis"></div>
+        <section class="panel" style="margin-top:14px">
+          <div class="flow" aria-label="自动审核流程">
+            <span class="flow-step"><i>1</i>格式检查</span><span class="flow-arrow">→</span>
+            <span class="flow-step"><i>2</i>四选项唯一性</span><span class="flow-arrow">→</span>
+            <span class="flow-step"><i>3</i>数学程序独立计算</span><span class="flow-arrow">→</span>
+            <span class="flow-step"><i>4</i>AI 独立解题（盲审）</span><span class="flow-arrow">→</span>
+            <span class="flow-step"><i>5</i>比对答案</span><span class="flow-arrow">→</span>
+            <span class="flow-step"><i>6</i>解析生成与验证</span><span class="flow-arrow">→</span>
+            <span class="flow-step"><i>7</i>来源授权</span><span class="flow-arrow">→</span>
+            <span class="flow-step end"><i>8</i>合格发布 / 隔离</span>
+          </div>
+          <div class="panel-head">
+            <div><h2>运行自动审核</h2><p>同步执行，并发 1；每次最多 50 题；受暂停开关与模型每日限额约束</p></div>
+            <span class="tag idle" id="arQueueChip">队列：空闲</span>
+          </div>
+          <div style="padding:0 16px 14px">
+            <div class="tb-row">
+              <select class="sel" id="arScopeType" aria-label="范围类型">
+                <option value="pending">全部待审题目</option><option value="all">全部题目</option>
+              </select>
+              <select class="sel" id="arGrade" aria-label="年级筛选">
+                <option value="">全部年级</option><option value="7">七年级</option><option value="8">八年级</option><option value="9">九年级</option>
+              </select>
+              <select class="sel" id="arSubject" aria-label="学科筛选"><option value="">全部学科</option></select>
+              <label class="check-row"><input type="checkbox" id="arUseAi" /> 使用 AI 盲审<span id="arUseAiHint" style="font-weight:700"></span></label>
+              <label class="check-row"><input type="checkbox" id="arAutoPub" checked /> 规则通过后自动上架</label>
+              <span style="flex:1"></span>
+              <button class="btn primary" id="arRunBtn" type="button" data-act="ar-run">开始自动审核</button>
+            </div>
+            <p class="tb-hint" style="margin-top:9px; margin-left:0">规则通道：格式 + 四选项唯一性 + 数学程序独立计算 + 解析校验 + 来源授权全部通过 → 通过并上架；非模板题需 AI 盲审一致或人工证据，否则保持待验证或进入隔离库。</p>
+          </div>
+        </section>
+        <div class="cols" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+          <section class="panel">
+            <div class="panel-head"><div><h2>任务队列</h2><p>最近 50 条任务；429 / 超时 / 401 会暂停队列并记录原因</p></div></div>
+            <div class="tbl-wrap"><table class="ptable" id="arJobs"></table></div>
+          </section>
+          <section class="panel">
+            <div class="panel-head"><div><h2>最近结果</h2><p>结论写入验证记录；隔离题不会下发给学生</p></div></div>
+            <div class="tbl-wrap"><table class="ptable" id="arRecent"></table></div>
+          </section>
+        </div>
+      </section>
+
+      <!-- ============ 视图十：学习分析（P2） ============ -->
+      <section class="view" id="view-analytics" hidden aria-label="学习分析">
+        <div class="pagehead">
+          <div>
+            <h1>学习数据分析</h1>
+            <p>全部来自真实答题记录（attempts），按本地日期统计；只读汇总，不展示学生隐私字段</p>
+          </div>
+          <div class="range-toggle" role="group" aria-label="统计范围">
+            <button type="button" class="on" data-act="an-range" data-days="14">近 14 天</button>
+            <button type="button" data-act="an-range" data-days="30">近 30 天</button>
+          </div>
+        </div>
+        <div class="kpis" id="anKpis"></div>
+        <section class="panel" style="margin-top:14px">
+          <div class="panel-head"><div><h2 id="anChartTitle">近 14 天答题趋势</h2><p>按本地自然日统计答题次数；无记录日期显示为 0</p></div><span class="tag blue">数据来自 attempts</span></div>
+          <div class="bar-chart" id="anChart"></div>
+        </section>
+        <div class="cols" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+          <section class="panel">
+            <div class="panel-head"><div><h2>学科分布</h2><p>按学科汇总答题数与正确率</p></div></div>
+            <div class="tbl-wrap"><table class="ptable" id="anSubjects"></table></div>
+          </section>
+          <section class="panel">
+            <div class="panel-head"><div><h2>错题 Top 5</h2><p>按错误次数排序，来自 attempts</p></div></div>
+            <div class="tbl-wrap"><table class="ptable" id="anWrong"></table></div>
+          </section>
+        </div>
+        <div class="cols" style="grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)">
+          <section class="panel">
+            <div class="panel-head"><div><h2>知识点掌握</h2><p>正确率 ≥ 80% 掌握 · 60–80% 巩固 · &lt; 60% 薄弱</p></div></div>
+            <div class="tbl-wrap"><table class="ptable" id="anTopics"></table></div>
+          </section>
+          <div class="sidecol">
+            <section class="panel">
+              <div class="panel-head"><div><h2>学生列表</h2><p>只读最小化字段，不返回 openid / 手机号</p></div></div>
+              <div class="tbl-wrap"><table class="ptable" id="anUsers"></table></div>
+            </section>
+            <section class="panel">
+              <div class="panel-head">
+                <div><h2>数据库容量</h2><p>只读统计；AI 调用日志按保留期清理</p></div>
+                <button class="btn sm" type="button" data-act="an-cleanup">清理过期日志</button>
+              </div>
+              <div class="cap-rows" id="anCapacity"></div>
+            </section>
+          </div>
+        </div>
+      </section>
     </main>
   </div>
 </div>
@@ -733,20 +1035,66 @@
     </form>
   </div>
 </div>
+<div id="noteModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="noteModalTitle">
+  <div class="modal-card">
+    <div class="modal-head"><h2 id="noteModalTitle">编辑速记</h2><button class="btn sm" id="noteModalClose" type="button">关闭</button></div>
+    <p class="modal-sub" id="noteModalSub">—</p>
+    <form id="noteForm" novalidate>
+      <h3>速记内容</h3>
+      <p class="tip">速记按「年级 + 学科 + 知识点」集中保存；保存后学生端下次刷新即生效。</p>
+      <textarea id="noteText" maxlength="500" placeholder="输入该知识点的速记（最多 500 字）" aria-label="速记内容"></textarea>
+      <div class="form-err" id="noteErr" role="alert"></div>
+      <button class="btn primary" id="noteSubmit" type="submit">保存速记</button>
+    </form>
+  </div>
+</div>
+<div id="amModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="amModalTitle">
+  <div class="modal-card">
+    <div class="modal-head"><h2 id="amModalTitle">新增模型</h2><button class="btn sm" id="amModalClose" type="button">关闭</button></div>
+    <p class="modal-sub">只接入线上免费模型；API Key 只保存在服务端环境变量，这里只填变量名。</p>
+    <form id="amForm" novalidate>
+      <h3>模型配置</h3>
+      <input id="amProvider" type="text" maxlength="40" placeholder="供应商，如：智谱 AI" aria-label="供应商" />
+      <input id="amModelId" type="text" maxlength="80" placeholder="模型 ID，如：glm-4.5-flash" aria-label="模型 ID" />
+      <select id="amPurpose" aria-label="用途">
+        <option value="review">仅自动审核</option><option value="explain">仅解析生成</option><option value="both">自动审核 + 解析生成</option>
+      </select>
+      <input id="amBaseUrl" type="text" maxlength="300" placeholder="接口地址（https:// 开头）" aria-label="接口地址" />
+      <input id="amEnv" type="text" maxlength="60" placeholder="服务端密钥环境变量名，如：ZHIPU_API_KEY" aria-label="密钥环境变量名" />
+      <p class="field-hint">密钥保存在服务端环境变量中（如启动服务的系统环境或 .env），不会写入数据库或页面。</p>
+      <select id="amFreeStatus" aria-label="免费状态">
+        <option value="free">免费</option><option value="pending">待核实</option><option value="unknown">未知</option>
+      </select>
+      <input id="amLicense" type="text" maxlength="200" placeholder="许可依据（如：官方免费额度，商用待核实）" aria-label="许可依据" />
+      <input id="amDailyLimit" type="number" min="1" max="1000" placeholder="每日调用限额（1-1000）" aria-label="每日调用限额" />
+      <label class="check-row" style="margin-top:10px"><input type="checkbox" id="amEnabled" /> 启用该模型（未启用时 AI 功能不可用）</label>
+      <div class="form-err" id="amErr" role="alert"></div>
+      <button class="btn primary" id="amSubmit" type="submit">保存模型</button>
+    </form>
+  </div>
+</div>
 <div id="toast" class="toast" hidden role="status"></div>
 
 <script>
 (function () {
   'use strict'
   var TOKEN_KEY = 'xiaoju_admin_token'
-  var VIEWS = { overview: '运营概览', review: '题目审核', subjects: '学科与上架', logs: '操作日志' }
+  var VIEWS = {
+    overview: '运营概览', review: '题目审核', subjects: '学科与上架', logs: '操作日志',
+    import: '题库导入', topics: '知识点管理', quarantine: '异常隔离',
+    'ai-models': 'AI 模型', 'auto-review': '自动审核', analytics: '学习分析'
+  }
   var GRADE = { 7: '七年级', 8: '八年级', 9: '九年级' }
   var STATUS = { pending: '待审核', approved: '已通过', rejected: '已驳回' }
   var ACTION_LABEL = { approve_publish: '通过并上架', approve: '仅通过', unpublish: '下架', reset: '重置审核', reject: '驳回' }
   var LOG_LABEL = {
     review_approve: '审核通过', review_reject: '驳回', review_reset: '重置审核', publish: '上架', unpublish: '下架',
     batch_approve_publish: '批量通过并上架', batch_approve: '批量通过', batch_unpublish: '批量下架', batch_reset: '批量重置审核', batch_reject: '批量驳回',
-    auto_reset_on_change: '内容变更退回待审核'
+    auto_reset_on_change: '内容变更退回待审核',
+    import_bank: '题库导入', note_update: '速记更新', ai_model_save: 'AI 模型配置',
+    auto_approve_publish: '自动审核通过并上架', auto_review_pause: '暂停自动审核', auto_review_resume: '恢复自动审核', settings_update: '更新自动审核设置',
+    quarantine_revalidate: '隔离重新验证', quarantine_approve_publish: '隔离人工通过并上架', quarantine_approve: '隔离仅通过', quarantine_reject: '隔离驳回', quarantine_release: '移出隔离',
+    ai_explain_apply: '解析生成应用', capacity_cleanup: '清理 AI 日志'
   }
   var LOG_FILTERS = [['all', '全部'], ['publish', '上架'], ['unpublish', '下架'], ['approve', '审核通过'], ['reject', '驳回'], ['batch', '批量操作'], ['other', '其他']]
   var PHONE_RE = /^1[3-9]\d{9}$/
@@ -759,7 +1107,13 @@
     page: 1, pageSize: 20, total: 0, list: [], listSeq: 0, listLoading: false, listErr: '',
     selectedId: null, selected: null, busy: false,
     subjGrade: 'all', subjQ: '',
-    logs: [], logsErr: '', logsLoading: false, logFilter: 'all'
+    logs: [], logsErr: '', logsLoading: false, logFilter: 'all',
+    importPlan: null, importBusy: false,
+    topics: [], topicsLoading: false,
+    quarantine: { items: [], counts: null, loading: false, selectedId: null, selected: null, busy: false },
+    aiModels: { items: [], calls: [], loading: false, editId: null },
+    autoReview: { summary: null, jobs: [], recent: [], running: false },
+    analytics: { days: 14, loading: false }
   }
   var $ = function (id) { return document.getElementById(id) }
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] }) }
@@ -949,11 +1303,12 @@
     state.subjGrade = 'all'; state.subjQ = ''
     state.logs = []; state.logsErr = ''; state.logsLoading = false; state.logFilter = 'all'
     state.view = ''
-    ;['kpis', 'gradeRows', 'todoCard', 'feedBody', 'list', 'pager', 'statusTabs', 'subjTable', 'subjTabs', 'logsBody', 'logChips', 'learnKpis'].forEach(function (id) { var el = $(id); if (el) el.innerHTML = '' })
+    ;['kpis', 'gradeRows', 'todoCard', 'feedBody', 'list', 'pager', 'statusTabs', 'subjTable', 'subjTabs', 'logsBody', 'logChips', 'learnKpis',
+      'importStats', 'importItems', 'tpTable', 'qtList', 'qtKpis', 'amKpis', 'amTable', 'amCalls', 'arKpis', 'arJobs', 'arRecent', 'anKpis', 'anChart', 'anSubjects', 'anWrong', 'anTopics', 'anUsers', 'anCapacity'].forEach(function (id) { var el = $(id); if (el) el.innerHTML = '' })
     $('listCount').textContent = ''; $('subjCount').textContent = ''; $('ovErr').hidden = true
     $('gradeSub').textContent = '—'; $('gradeFootText').textContent = '—'
     $('navPending').hidden = true; $('navPending').textContent = '0'
-    $('navSubjects').textContent = '—'; $('navLogs').textContent = '—'
+    $('navSubjects').textContent = '—'; $('navLogs').textContent = '—'; $('navQuarantine').hidden = true; $('navQuarantine').textContent = '0'
     $('fGrade').value = ''; $('fQ').value = ''; $('bGrade').value = ''; $('subjQ').value = ''
     $('fSubject').innerHTML = '<option value="">全部学科</option>'; $('bSubject').innerHTML = '<option value="">全部学科</option>'
     closeDrawer()
@@ -979,7 +1334,7 @@
   }
 
   function viewFromHash() {
-    var m = /^#\/([a-z]+)/.exec(location.hash || '')
+    var m = /^#\/([a-z-]+)/.exec(location.hash || '')
     var v = m && m[1]
     return VIEWS[v] ? v : 'overview'
   }
@@ -1008,6 +1363,12 @@
     else if (view === 'review') { loadList({ autoSelect: true }) }
     else if (view === 'subjects') { renderSubjects() }
     else if (view === 'logs') { loadLogsAll(true) }
+    else if (view === 'import') { renderImportPlan() }
+    else if (view === 'topics') { loadTopics() }
+    else if (view === 'quarantine') { loadQuarantine() }
+    else if (view === 'ai-models') { loadAiModels() }
+    else if (view === 'auto-review') { loadAutoReview() }
+    else if (view === 'analytics') { loadAnalytics() }
   }
 
   // ------------------------------------------------------------ 登录 / 创建管理员 / 退出
@@ -1202,6 +1563,9 @@
     $('navPending').textContent = t ? String(t.pending) : '0'
     $('navSubjects').textContent = state.summary ? String(state.summary.groups.length) : '—'
     $('navLogs').textContent = state.logs.length ? String(state.logs.length) : '—'
+    var qOpen = state.summary ? Number(state.summary.quarantineOpen) || 0 : 0
+    $('navQuarantine').hidden = !qOpen
+    $('navQuarantine').textContent = String(qOpen)
   }
 
   function renderKpis() {
@@ -1595,6 +1959,12 @@
       return '<div class="opt' + (right ? ' right' : '') + '"><i>' + 'ABCDEFGH'.charAt(i) + '</i><span>' + esc(c.text) + '</span>' + (right ? '<em>✓ 标准答案</em>' : '') + '</div>'
     }).join('')
     var vrfOk = vrfPass(q)
+    var valStatus = q.validationStatus || ''
+    var valMap = { '': ['idle', '未运行'], passed: ['ok', '已通过'], pending: ['todo', '待 AI 盲审'], quarantined: ['red', '已隔离'], failed: ['red', '校验失败'] }
+    var valTag = valMap[valStatus] || ['idle', '未运行']
+    var valText = q.validation && q.validation.reasonText ? esc(q.validation.reasonText) : ''
+    var settings = state.summary ? (state.summary.settings || {}) : {}
+    var sourceOk = String(q.source || '') === 'original_draft' && !!settings.sourceOriginalConfirmed
     var body = '<div class="dw-badges">' +
         '<span class="chip">' + esc(typeLabel(q)) + '</span>' +
         '<span class="chip g">' + esc(GRADE[q.grade] + q.subject + ' / ' + q.topic) + '</span>' +
@@ -1606,21 +1976,19 @@
       '<div class="opts-note">选项按题库原始顺序展示；学生端答题时选项顺序会按用户打乱，正确答案不固定在 A。</div>' +
       '<div class="block"><h4>答案解析</h4><p>' + esc(q.explanation || '—') + '</p></div>' +
       '<div class="block"><h4>学习提示</h4><p>' + esc(q.studyNote || '—') + '</p></div>' +
-      '<div class="block"><h4>核验依据</h4><div class="vrf">' +
-        '<div class="vrf-row"><b>选项唯一性与数值复算</b><span class="tag ' + (vrfOk ? 'ok' : 'red') + '">' + (vrfOk ? '通过' : '未通过') + '</span></div>' +
-        '<div class="vrf-row"><b>线上模型复核</b><span class="tag todo">尚未运行</span></div>' +
-        '<div class="vrf-row"><b>来源与商用范围</b><span class="tag red">缺少证明</span></div>' +
+      '<div class="block"><h4>自动审核</h4><div class="vrf">' +
+        '<div class="vrf-row"><b>自动审核结论</b><span class="tag ' + valTag[0] + '">' + esc(valTag[1]) + '</span></div>' +
+        '<div class="vrf-row"><b>选项唯一性与数值复算（前端快速核对）</b><span class="tag ' + (vrfOk ? 'ok' : 'red') + '">' + (vrfOk ? '通过' : '未通过') + '</span></div>' +
+        (valText ? '<div class="vrf-row"><b>结论说明</b><span style="text-align:right;max-width:230px;overflow-wrap:anywhere">' + valText + '</span></div>' : '') +
       '</div></div>' +
-      '<div class="block"><h4>AI 审核结果</h4><p>未接入：当前后台未接入自动 AI 审核，结论以人工审核为准。</p></div>' +
-      '<div class="block"><h4>数学程序验证结果</h4><p>未接入：暂无程序验证记录。</p></div>' +
       '<div class="block meta-grid">' +
         '<div><h4>标准答案</h4><p>' + esc(q.answer || '—') + '</p></div>' +
         '<div><h4>题目编号</h4><p>' + esc(q.id) + '</p></div>' +
         '<div><h4>学科 / 年级</h4><p>' + esc(q.subject) + ' · ' + esc(GRADE[q.grade] || q.grade) + '</p></div>' +
         '<div><h4>知识点</h4><p>' + esc(q.topic || '—') + '</p></div>' +
         '<div><h4>题目来源</h4><p>' + esc(q.source || '暂无记录') + '</p></div>' +
-        '<div><h4>授权状态</h4><p>暂无记录</p></div>' +
-        '<div><h4>版本记录</h4><p>' + (q.contentHash ? '内容哈希已记录' : '暂无记录') + (q.template ? ' · 模板 ' + esc(q.template) : '') + (q.variant ? ' · 变式 v' + esc(q.variant) : '') + '</p></div>' +
+        '<div><h4>来源授权</h4><p>' + (sourceOk ? '自编来源已确认' : (String(q.source || '') === 'original_draft' ? '自编（未确认）' : '来源未核实，不会自动发布')) + '</p></div>' +
+        '<div><h4>版本记录</h4><p>v' + esc(q.currentVersion || 1) + '（内容哈希已记录）' + (q.template ? ' · 模板 ' + esc(q.template) : '') + (q.variant ? ' · 变式 v' + esc(q.variant) : '') + '</p></div>' +
         '<div><h4>最近更新</h4><p>' + esc(fmtTime(q.updatedAt)) + '</p></div>' +
       '</div>' +
       '<div class="note">' +
@@ -1783,6 +2151,806 @@
       }).join('') + '</tbody></table></div>'
   }
 
+  // ============================================================ P2：题库导入 / 知识点 / 异常隔离 / AI 模型 / 自动审核 / 学习分析
+
+  var IMPORT_ACT_LABEL = { new: '新增', unchanged: '已存在', update: '内容变化', reset_published: '内容变化', invalid: '失败', duplicate: '重复', conflict: '冲突' }
+  var REASON_LABEL = { format_error: '格式错误', duplicate_option: '选项重复', answer_conflict: '答案冲突', ambiguous: '题意不明确', explanation_invalid: '解析无效', source_unverified: '来源未核实', ai_unavailable: 'AI 不可用' }
+  var VERDICT_TAG = { passed: ['ok', '通过'], quarantined: ['red', '隔离'], pending: ['todo', '待验证'], failed: ['red', '失败'] }
+  var PURPOSE_LABEL = { review: '自动审核', explain: '解析生成', both: '自动审核 / 解析生成' }
+  var FREE_LABEL = { free: ['g', '免费'], pending: ['o', '待核实'], unknown: ['', '未知'] }
+  var STAGE_LABEL = { rules: '规则校验', ai_review: 'AI 盲审', ai_explain: 'AI 解析' }
+  var JOB_STATUS_TAG = { queued: ['idle', '排队'], running: ['todo', '运行中'], done: ['ok', '完成'], failed: ['red', '失败'], paused: ['todo', '暂停'] }
+  var AI_STATUS_LABEL = { ok: '完成', error: '失败', rate_limited: '被限流', timeout: '超时', skipped: '已跳过', paused: '暂停' }
+
+  function fmtSize(bytes) {
+    if (!bytes && bytes !== 0) return '—'
+    if (bytes < 1024) return bytes + ' B'
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(0) + ' KB'
+    return (bytes / 1024 / 1024).toFixed(1) + ' MB'
+  }
+  function truncate(text, n) { var s = String(text || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s }
+  function fillSubSelect(sel, gradeSel) {
+    if (!state.summary) return
+    var groups = state.summary.groups, all = [], seen = {}
+    groups.forEach(function (g) { if (!seen[g.subject]) { seen[g.subject] = 1; all.push(g.subject) } })
+    var g = gradeSel && gradeSel.value ? gradeSel.value : ''
+    var list = g ? all.filter(function (s) { return groups.some(function (x) { return String(x.grade) === String(g) && x.subject === s }) }) : all
+    var cur = sel.value
+    sel.innerHTML = '<option value="">全部学科</option>' + list.map(function (s) { return '<option value="' + esc(s) + '">' + esc(s) + '</option>' }).join('')
+    sel.value = list.indexOf(cur) >= 0 ? cur : ''
+  }
+
+  // ---------------- 题库导入
+
+  function importStat(label, num, cls) {
+    return '<div class="mini-kpi"><b class="' + (cls || '') + '">' + num + '</b><small>' + label + '</small></div>'
+  }
+
+  function renderImportPlan() {
+    var chip = $('importChip'), stats = $('importStats'), tbl = $('importItems')
+    var plan = state.importPlan
+    if (!plan) {
+      chip.textContent = '未预检'; chip.className = 'tag idle'
+      stats.innerHTML = ''
+      tbl.innerHTML = '<tbody><tr><td><div class="empty-inline">粘贴题库 JSON 或选择文件后点击「预检」；预检不写库。</div></td></tr></tbody>'
+      return
+    }
+    var problems = plan.invalid + plan.duplicates + plan.conflicts
+    chip.textContent = problems > 0 ? '预检完成 · 有 ' + problems + ' 行需处理' : '预检通过'
+    chip.className = problems > 0 ? 'tag todo' : 'tag ok'
+    stats.innerHTML =
+      importStat('总行数', plan.total) +
+      importStat('有效', plan.valid, 'good') +
+      importStat('重复', plan.duplicates) +
+      importStat('冲突', plan.conflicts, plan.conflicts ? 'bad' : '') +
+      importStat('失败', plan.invalid, plan.invalid ? 'bad' : '')
+    var rows = (plan.items || []).map(function (it) {
+      var cls = IMPORT_ACT_LABEL[it.action] ? it.action : 'invalid'
+      return '<tr><td class="num">' + it.index + '</td><td class="mono">' + esc(it.id || '—') + '</td><td><span class="act-chip ' + esc(cls) + '">' + IMPORT_ACT_LABEL[it.action] + '</span></td><td style="white-space:normal;overflow-wrap:anywhere">' + esc(it.message) + '</td></tr>'
+    }).join('')
+    tbl.innerHTML = '<thead><tr><th>行号</th><th>题号</th><th>结果</th><th>说明</th></tr></thead><tbody>' +
+      (rows || '<tr><td colspan="4"><div class="empty-inline">没有可显示的明细</div></td></tr>') + '</tbody>'
+  }
+
+  async function runImportPreview() {
+    if (state.importBusy) return
+    var text = $('importText').value
+    if (!text.trim()) { toast('请先粘贴题库 JSON 或选择文件'); return }
+    state.importBusy = true
+    $('importPreviewBtn').disabled = true
+    try {
+      var plan = await api('/import/preview', { method: 'POST', body: { text: text } })
+      plan._text = text
+      state.importPlan = plan
+      renderImportPlan()
+      toast('预检完成：共 ' + plan.total + ' 行，新增 ' + plan.newCount + '，更新 ' + plan.updateCount + '，失败 ' + plan.invalid)
+    } catch (e) {
+      toast(e.message || '预检失败')
+    } finally {
+      state.importBusy = false
+      $('importPreviewBtn').disabled = false
+    }
+  }
+
+  async function runImportCommit() {
+    if (state.importBusy) return
+    var text = $('importText').value
+    if (!text.trim()) { toast('请先粘贴题库 JSON 或选择文件'); return }
+    state.importBusy = true
+    $('importCommitBtn').disabled = true
+    try {
+      if (!state.importPlan || state.importPlan._text !== text) {
+        var plan = await api('/import/preview', { method: 'POST', body: { text: text } })
+        plan._text = text
+        state.importPlan = plan
+        renderImportPlan()
+      }
+      var plan2 = state.importPlan
+      var msg = '预检统计：共 ' + plan2.total + ' 行 · 新增 ' + plan2.newCount + ' · 更新 ' + plan2.updateCount +
+        '（其中已上架题退回待审并下架 ' + plan2.resetPublishedCount + ' 道）· 内容一致跳过 ' + plan2.unchangedCount +
+        ' · 失败/重复/冲突 ' + (plan2.invalid + plan2.duplicates + plan2.conflicts) + '。\n确认执行导入？'
+      if (!window.confirm(msg)) return
+      var r = await api('/import/commit', { method: 'POST', body: { text: text } })
+      toast('导入完成：新增 ' + r.inserted + '，更新 ' + r.updated + '，一致 ' + r.unchanged + '，生成版本 ' + r.versionsCreated + ' 个')
+      state.importPlan = null
+      renderImportPlan()
+      loadSummary(true)
+      loadLogsAll(true)
+    } catch (e) {
+      toast(e.message || '导入失败')
+    } finally {
+      state.importBusy = false
+      $('importCommitBtn').disabled = false
+    }
+  }
+
+  // ---------------- 知识点管理
+
+  async function loadTopics() {
+    fillSubSelect($('tpSubject'), $('tpGrade'))
+    var box = $('tpTable'), cnt = $('tpCount')
+    box.innerHTML = '<tbody><tr><td><div class="state-box"><span class="spinner"></span><p>正在加载知识点…</p></div></td></tr></tbody>'
+    try {
+      var p = new URLSearchParams()
+      if ($('tpGrade').value) p.set('grade', $('tpGrade').value)
+      if ($('tpSubject').value) p.set('subject', $('tpSubject').value)
+      if ($('tpQ').value.trim()) p.set('q', $('tpQ').value.trim())
+      var r = await api('/topics?' + p.toString())
+      state.topics = r.items || []
+      cnt.textContent = '共 ' + state.topics.length + ' 个知识点 · ' + (state.summary ? state.summary.totals.total : '—') + ' 题'
+      renderTopics()
+    } catch (e) {
+      box.innerHTML = '<tbody><tr><td><div class="state-box"><b>加载失败</b><p>' + esc(e.message || '') + '</p></div></td></tr></tbody>'
+    }
+  }
+
+  function renderTopics() {
+    var box = $('tpTable')
+    if (!state.topics.length) {
+      box.innerHTML = '<tbody><tr><td><div class="empty-inline">没有符合条件的知识点</div></td></tr></tbody>'
+      return
+    }
+    box.innerHTML = '<thead><tr><th>年级</th><th>学科</th><th>知识点</th><th>题数</th><th>已上架</th><th>待审</th><th>速记条数</th><th>速记预览</th><th>操作</th></tr></thead><tbody>' +
+      state.topics.map(function (t) {
+        return '<tr><td>' + esc(GRADE[t.grade]) + '</td><td>' + esc(t.subject) + '</td><td><b>' + esc(t.topic) + '</b></td>' +
+          '<td class="num">' + t.total + '</td><td class="num ok-num">' + t.published + '</td><td class="num">' + (t.pending ? '<span class="chip o">' + t.pending + '</span>' : '0') + '</td>' +
+          '<td class="num">' + t.noteCount + '</td><td style="max-width:300px;white-space:normal;overflow-wrap:anywhere;color:var(--muted);font-size:12.5px">' + esc(t.notePreview || '—') + '</td>' +
+          '<td><button class="btn sm" type="button" data-act="topic-edit" data-grade="' + t.grade + '" data-subject="' + esc(t.subject) + '" data-topic="' + esc(t.topic) + '">编辑速记</button></td></tr>'
+      }).join('') + '</tbody>'
+  }
+
+  function openNoteModal(grade, subject, topic, preview) {
+    $('noteModalSub').innerHTML = esc(GRADE[grade] + ' · ' + subject + ' · ') + '<b>' + esc(topic) + '</b>'
+    $('noteText').value = preview || ''
+    $('noteErr').textContent = ''
+    $('noteForm').setAttribute('data-grade', grade)
+    $('noteForm').setAttribute('data-subject', subject)
+    $('noteForm').setAttribute('data-topic', topic)
+    $('noteForm').setAttribute('data-previous', preview || '')
+    $('noteModal').hidden = false
+    $('noteText').focus()
+  }
+
+  function closeNoteModal() { $('noteModal').hidden = true }
+
+  async function onNoteSave(e) {
+    e.preventDefault()
+    var form = $('noteForm')
+    var grade = Number(form.getAttribute('data-grade'))
+    var subject = form.getAttribute('data-subject')
+    var topic = form.getAttribute('data-topic')
+    var previous = form.getAttribute('data-previous') || ''
+    var note = $('noteText').value.trim()
+    $('noteErr').textContent = ''
+    if (!note) { $('noteErr').textContent = '请输入速记内容'; return }
+    var btn = $('noteSubmit'); btn.disabled = true; btn.textContent = '保存中…'
+    try {
+      await api('/notes', { method: 'PUT', body: { grade: grade, subject: subject, topic: topic, note: note, previousNote: previous && previous !== note ? previous : null } })
+      closeNoteModal()
+      toast('速记已保存')
+      loadTopics()
+      loadLogsAll(true)
+    } catch (err) {
+      $('noteErr').textContent = err.message || '保存失败，请重试'
+    } finally {
+      btn.disabled = false; btn.textContent = '保存速记'
+    }
+  }
+
+  async function exportNotes() {
+    try {
+      var p = new URLSearchParams()
+      if ($('tpGrade').value) p.set('grade', $('tpGrade').value)
+      if ($('tpSubject').value) p.set('subject', $('tpSubject').value)
+      var r = await api('/notes?' + p.toString())
+      var blob = new Blob([JSON.stringify(r.items, null, 2)], { type: 'application/json' })
+      var a = document.createElement('a')
+      a.href = URL.createObjectURL(blob)
+      a.download = 'xiaoju-notes' + ($('tpGrade').value ? '-g' + $('tpGrade').value : '') + ($('tpSubject').value ? '-' + $('tpSubject').value : '') + '.json'
+      document.body.appendChild(a); a.click(); a.remove()
+      URL.revokeObjectURL(a.href)
+      toast('已导出 ' + r.items.length + ' 条速记')
+    } catch (e) {
+      toast(e.message || '导出失败')
+    }
+  }
+
+  // ---------------- 异常隔离
+
+  async function loadQuarantine() {
+    fillSubSelect($('qtSubject'), $('qtGrade'))
+    loadSummary(true)  // 刷新侧栏「异常隔离」徽标（处理动作也可能来自 API）
+    var status = $('qtStatus').value || 'open'
+    var p = new URLSearchParams()
+    p.set('status', status)
+    if ($('qtGrade').value) p.set('grade', $('qtGrade').value)
+    if ($('qtSubject').value) p.set('subject', $('qtSubject').value)
+    state.quarantine.loading = true
+    renderQuarantineList()
+    try {
+      var r = await api('/quarantine?' + p.toString())
+      state.quarantine.items = r.items || []
+      state.quarantine.counts = r.counts || null
+      state.quarantine.loading = false
+      if (state.quarantine.selectedId && !state.quarantine.items.some(function (it) { return it.id === state.quarantine.selectedId })) {
+        state.quarantine.selectedId = null; state.quarantine.selected = null
+      }
+      renderQuarantineKpis()
+      renderQuarantineList()
+      if (state.quarantine.selected) renderQuarantineDetail()
+    } catch (e) {
+      state.quarantine.loading = false
+      $('qtList').innerHTML = '<div class="state-box"><b>加载失败</b><p>' + esc(e.message || '') + '</p></div>'
+    }
+  }
+
+  function renderQuarantineKpis() {
+    var c = state.quarantine.counts || { open: 0, answer_conflict: 0, ambiguous: 0, source_unverified: 0 }
+    var card = function (label, num, cls, ico, sub) {
+      return '<div class="kpi ' + (cls || '') + '"><span class="kpi-top"><span>' + label + '</span><span class="kpi-ico ' + ico + '">' +
+        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 3.5 19h17z"/><path d="M12 10v4M12 16.5v.5"/></svg></span></span>' +
+        '<b>' + num + '</b><small>' + sub + '</small></div>'
+    }
+    $('qtKpis').innerHTML =
+      card('待处理', c.open, c.open ? 'warn' : '', 'orange', '需人工处理或重新验证') +
+      card('答案冲突', c.answer_conflict, '', 'red', '程序解 / AI 与标准答案不一致') +
+      card('题意不明确', c.ambiguous, '', 'blue', '缺少条件或超纲') +
+      card('来源未核实', c.source_unverified, '', 'orange', '外部来源缺少授权证明')
+  }
+
+  function quarantineRow(it) {
+    var on = it.id === state.quarantine.selectedId
+    var q = it.question || {}
+    var reason = REASON_LABEL[it.reasonCode] || it.reasonCode
+    var statusTag = it.status === 'open' ? '' : (it.status === 'released' ? '<span class="tag ok">已移出</span>' : '<span class="tag red">已驳回</span>')
+    return '<button type="button" class="qrow' + (on ? ' on' : '') + '" data-act="qt-select" data-id="' + it.id + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+      '<div class="row-top"><span class="chip g">' + esc((GRADE[q.grade] || '') + ' · ' + (q.subject || '')) + '</span><span class="chip">' + esc(q.topic || '') + '</span><span class="row-id">' + esc(it.questionId || '') + '</span></div>' +
+      '<div class="row-prompt">' + esc(q.prompt || '（题目不存在）') + '</div>' +
+      '<div class="row-tags"><span class="tag ' + (it.status === 'open' ? 'red' : 'idle') + '">' + esc(reason) + '</span>' + statusTag +
+      '<span class="tag idle">' + esc(fmtTime(it.createdAt)) + '</span></div></button>'
+  }
+
+  function renderQuarantineList() {
+    var box = $('qtList')
+    $('qtCount').textContent = '共 ' + state.quarantine.items.length + ' 项'
+    if (state.quarantine.loading && !state.quarantine.items.length) {
+      box.innerHTML = '<div class="state-box"><span class="spinner"></span><p>正在加载…</p></div>'
+      return
+    }
+    if (!state.quarantine.items.length) {
+      box.innerHTML = '<div class="state-box"><b>当前筛选下没有隔离题</b><p>自动审核发现冲突、不确定或来源未核实的题目时会出现在这里。</p></div>'
+      return
+    }
+    box.innerHTML = state.quarantine.items.map(quarantineRow).join('')
+  }
+
+  function ruleTag(status) {
+    if (status === 'passed') return '<span class="tag ok">通过</span>'
+    if (status === 'failed') return '<span class="tag red">未通过</span>'
+    if (status === 'not_applicable') return '<span class="tag idle">不适用</span>'
+    if (status === 'needs_manual') return '<span class="tag todo">需人工</span>'
+    return '<span class="tag idle">—</span>'
+  }
+
+  function renderQuarantineDetail() {
+    var it = state.quarantine.selected
+    var q = it ? it.question : null
+    if (!it || !q) {
+      state.quarantine.selectedId = null; state.quarantine.selected = null
+      $('qtBody').style.display = 'none'; $('qtFoot').style.display = 'none'
+      $('qtEmpty').hidden = false
+      return
+    }
+    $('qtEmpty').hidden = true
+    var opts = (q.choices || []).map(function (c, i) {
+      var right = c.id === q.answer
+      return '<div class="opt' + (right ? ' right' : '') + '"><i>' + 'ABCDEFGH'.charAt(i) + '</i><span>' + esc(c.text) + '</span>' + (right ? '<em>✓ 标准答案</em>' : '') + '</div>'
+    }).join('')
+    var val = it.validation
+    var rules = val && val.rules ? val.rules : {}
+    var ai = val && val.ai ? val.ai : null
+    var aiText = '未运行：未配置免费模型密钥，或本轮仅运行规则校验。'
+    if (ai && ai.status === 'ok' && ai.result) {
+      var r = ai.result
+      aiText = 'AI 结论：选 ' + esc(String(r.optionId)) + ' · 选项唯一：' + (r.unique === true ? '是' : '否') + ' · 题意完整：' + (r.suitable === true ? '是' : '否') + '。说明：' + esc(String(r.explanation || ''))
+    } else if (ai && ai.error) {
+      aiText = 'AI 调用失败：' + esc(String(ai.error))
+    }
+    var reason = REASON_LABEL[it.reasonCode] || it.reasonCode
+    var body =
+      '<div class="dw-badges"><span class="chip g">' + esc((GRADE[q.grade] || '') + ' · ' + (q.subject || '')) + '</span>' +
+      '<span class="chip">' + esc(q.topic || '') + '</span>' +
+      '<span class="chip r">' + esc(reason) + '</span>' +
+      '<span class="dw-id">' + esc(it.questionId || '') + '</span></div>' +
+      '<div class="dw-meta">知识点：<b>' + esc(q.topic || '—') + '</b>　题型：<b>单选题</b>　审核状态：<b>' + esc(STATUS[q.reviewStatus] || q.reviewStatus) + '</b> · 上架状态：<b>' + (q.published ? '已上架' : '未上架') + '</b></div>' +
+      '<div class="dw-q">' + esc(q.prompt) + '</div>' +
+      '<div class="opts">' + opts + '</div>' +
+      '<div class="block"><h4>解析</h4><p>' + esc(q.explanation || '—') + '</p></div>' +
+      '<div class="block"><h4>学习提示</h4><p>' + esc(q.studyNote || '—') + '</p></div>' +
+      '<div class="block"><h4>AI 审核结果</h4><p>' + aiText + '</p></div>' +
+      '<div class="block"><h4>规则校验</h4><div class="vrf">' +
+        '<div class="vrf-row"><b>格式检查</b>' + ruleTag(rules.structure && rules.structure.status) + '</div>' +
+        '<div class="vrf-row"><b>四选项唯一性</b>' + ruleTag(rules.unique && rules.unique.status) + '</div>' +
+        '<div class="vrf-row"><b>数学程序独立计算</b>' + ruleTag(rules.program && rules.program.status) + '</div>' +
+        '<div class="vrf-row"><b>解析校验</b>' + ruleTag(rules.explanation && rules.explanation.status) + '</div>' +
+        '<div class="vrf-row"><b>来源授权</b>' + ruleTag(rules.source && rules.source.status) + '</div>' +
+      '</div></div>' +
+      '<div class="reason-box">隔离原因：' + esc(it.reasonText || reason) + '</div>' +
+      (it.status !== 'open'
+        ? '<div class="dw-meta">处理结果：<b>' + (it.status === 'released' ? '已移出隔离' : '已驳回') + '</b>' + (it.resolvedBy ? ' · 处理人 <b>' + esc(it.resolvedBy) + '</b>' : '') + (it.resolutionNote ? ' · 备注：' + esc(it.resolutionNote) : '') + '</div>'
+        : '')
+    $('qtBody').innerHTML = body
+    $('qtBody').style.display = ''
+    var foot = ''
+    if (it.status === 'open') {
+      foot = '<span class="dw-hint">隔离题不会下发给学生；人工通过需填写备注并二次确认。</span>' +
+        '<button class="btn" type="button" data-act="qt-revalidate" data-id="' + it.id + '">重新验证</button>' +
+        '<button class="btn" type="button" data-act="qt-release" data-id="' + it.id + '">移出隔离</button>' +
+        '<button class="btn danger" type="button" data-act="qt-reject" data-id="' + it.id + '">驳回</button>' +
+        '<button class="btn" type="button" data-act="qt-approve" data-id="' + it.id + '">仅通过</button>' +
+        '<button class="btn primary" type="button" data-act="qt-approve-publish" data-id="' + it.id + '">人工通过并上架</button>'
+    } else {
+      foot = '<span class="dw-hint">该隔离项已处理。重新验证需先「移出隔离」回待审。</span>'
+    }
+    $('qtFoot').innerHTML = foot
+    $('qtFoot').style.display = ''
+    $('qtBody').scrollTop = 0
+  }
+
+  function selectQuarantine(id) {
+    var it = null
+    state.quarantine.items.forEach(function (x) { if (x.id === Number(id)) it = x })
+    if (!it) return
+    state.quarantine.selectedId = Number(id)
+    state.quarantine.selected = it
+    renderQuarantineList()
+    renderQuarantineDetail()
+  }
+
+  async function quarantineAction(act, id) {
+    if (state.quarantine.busy) return
+    var note = ''
+    if (act === 'approve_publish') {
+      note = window.prompt('人工通过并上架：请填写处理依据（必填，写入操作日志）', '')
+      if (note === null) return
+      note = note.trim()
+      if (!note) { toast('必须填写备注才能人工通过并上架'); return }
+      if (!window.confirm('确认人工已核对 ' + '该题的题干、选项、答案和解析，通过并上架？')) return
+    } else if (act === 'approve') {
+      if (!window.confirm('确认仅通过该题（审核通过、不上架）？')) return
+    } else if (act === 'reject') {
+      note = window.prompt('驳回原因（写入操作日志，可留空）', '')
+      if (note === null) return
+      if (!window.confirm('确认驳回该题？驳回后学生端不可见。')) return
+    } else if (act === 'release') {
+      if (!window.confirm('确认移出隔离？该题将回到待审队列，学生端仍不可见。')) return
+    }
+    state.quarantine.busy = true
+    try {
+      if (act === 'revalidate') {
+        var r = await api('/quarantine/' + id + '/revalidate', { method: 'POST', body: { useAi: false } })
+        toast(r.verdict === 'passed' ? '重新验证通过，已移出隔离' : '重新验证结论：' + (VERDICT_TAG[r.verdict] ? VERDICT_TAG[r.verdict][1] : r.verdict))
+      } else {
+        await api('/quarantine/' + id + '/resolve', { method: 'POST', body: { action: act, note: note } })
+        toast('处理完成')
+      }
+      await Promise.all([loadQuarantine(), loadSummary(true), loadLogsAll(true)])
+    } catch (e) {
+      toast(e.message || '操作失败')
+    } finally {
+      state.quarantine.busy = false
+    }
+  }
+
+  // ---------------- AI 模型
+
+  async function loadAiModels() {
+    state.aiModels.loading = true
+    renderAiModels()
+    try {
+      var r = await api('/ai/models')
+      state.aiModels.items = r.items || []
+      try {
+        var calls = await api('/ai/calls?limit=50')
+        state.aiModels.calls = calls.items || []
+      } catch (e) { state.aiModels.calls = [] }
+      state.aiModels.loading = false
+      renderAiModels()
+    } catch (e) {
+      state.aiModels.loading = false
+      $('amTable').innerHTML = '<tbody><tr><td><div class="state-box"><b>加载失败</b><p>' + esc(e.message || '') + '</p></div></td></tr></tbody>'
+    }
+  }
+
+  function renderAiModels() {
+    var items = state.aiModels.items
+    var enabled = items.filter(function (m) { return m.enabled })
+    var withKey = items.filter(function (m) { return m.keyConfigured })
+    var todayCalls = 0, todayErrors = 0
+    items.forEach(function (m) { todayCalls += Number(m.todayCalls) || 0; todayErrors += Number(m.todayErrors) || 0 })
+    var envs = []
+    items.forEach(function (m) { if (envs.indexOf(m.apiKeyEnv) < 0) envs.push(m.apiKeyEnv) })
+    var kpi = function (label, num, cls, icoCls, sub) {
+      return '<div class="kpi ' + (cls || '') + '"><span class="kpi-top"><span>' + label + '</span><span class="kpi-ico ' + icoCls + '">' +
+        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="m9 12 2 2 4-4"/></svg></span></span>' +
+        '<b>' + num + '</b><small>' + sub + '</small></div>'
+    }
+    $('amKpis').innerHTML =
+      kpi('已启用模型', enabled.length, enabled.length ? 'ok' : '', 'green', '候选模型 ' + items.length + ' 个（默认停用）') +
+      kpi('今日调用', todayCalls, '', 'blue', '各模型每日限额见下表') +
+      kpi('今日失败', todayErrors, todayErrors ? 'bad' : '', 'red', '429 / 超时 / 401 会暂停队列') +
+      kpi('服务端密钥', withKey.length ? '已配置 ' + withKey.length + ' 个' : '未配置', withKey.length ? 'ok' : 'warn', 'orange', envs.length ? '环境变量 ' + esc(envs.join(' / ')) : '—')
+    var warn = $('amWarn')
+    if (!withKey.length) {
+      warn.hidden = false
+      $('amWarnText').innerHTML = '<b>未配置服务端密钥' + (envs.length ? '（环境变量 ' + esc(envs.join(' / ')) + '）' : '') + '：</b>AI 盲审与解析生成不可用，自动审核仅运行规则校验；不会自动切换付费模型，也不影响学生端已发布题目。'
+    } else if (!enabled.length) {
+      warn.hidden = false
+      $('amWarnText').innerHTML = '<b>尚未启用模型：</b>密钥已配置但模型处于停用状态；启用并核实免费许可后，AI 盲审与解析生成才可用。'
+    } else {
+      warn.hidden = true
+    }
+    $('amRetention').textContent = state.summary && state.summary.settings ? String(state.summary.settings.aiLogRetentionDays) : '30'
+    var tbl = $('amTable')
+    if (!items.length) {
+      tbl.innerHTML = '<tbody><tr><td><div class="empty-inline">还没有模型配置，点击「+ 新增模型」添加。</div></td></tr></tbody>'
+      return
+    }
+    tbl.innerHTML = '<thead><tr><th>供应商</th><th>模型 ID</th><th>用途</th><th>免费状态</th><th>许可依据</th><th>核验时间</th><th>每日限额</th><th>今日调用</th><th>启用</th><th>操作</th></tr></thead><tbody>' +
+      items.map(function (m) {
+        var free = FREE_LABEL[m.freeStatus] || ['', m.freeStatus]
+        var testHint = !m.keyConfigured ? '未配置服务端密钥（环境变量 ' + m.apiKeyEnv + '）' : (!m.enabled ? '模型未启用' : '')
+        return '<tr><td>' + esc(m.provider) + '</td><td class="mono">' + esc(m.modelId) + '</td><td>' + esc(PURPOSE_LABEL[m.purpose] || m.purpose) + '</td>' +
+          '<td><span class="chip ' + free[0] + '">' + esc(free[1]) + '</span></td><td style="white-space:normal">' + esc(m.licenseBasis || '—') + '</td>' +
+          '<td>' + esc(fmtTime(m.verifiedAt)) + '</td><td class="num">' + m.dailyLimit + '</td><td class="num">' + (m.todayCalls || 0) + '</td>' +
+          '<td><button type="button" class="btn sm ' + (m.enabled ? 'soft' : '') + '" data-act="am-toggle" data-id="' + m.id + '">' + (m.enabled ? '已启用' : '已停用') + '</button></td>' +
+          '<td><div class="row-acts"><button type="button" class="btn sm" data-act="am-test" data-id="' + m.id + '"' + (testHint ? ' disabled title="' + esc(testHint) + '"' : '') + '>测试连接</button>' +
+          '<button type="button" class="btn sm" data-act="am-edit" data-id="' + m.id + '">编辑</button></div></td></tr>'
+      }).join('') + '</tbody>'
+    renderAiCalls()
+  }
+
+  function renderAiCalls() {
+    var tbl = $('amCalls')
+    var calls = state.aiModels.calls || []
+    if (!calls.length) {
+      tbl.innerHTML = '<tbody><tr><td><div class="empty-inline">暂无调用记录。配置服务端环境变量并启用模型后，自动审核与解析生成的每次调用都会记录在这里（状态 / 耗时 / Token / 错误原因）。</div></td></tr></tbody>'
+      return
+    }
+    tbl.innerHTML = '<thead><tr><th>时间</th><th>模型</th><th>用途</th><th>题目</th><th>状态</th><th>耗时</th><th>Token</th><th>错误</th></tr></thead><tbody>' +
+      calls.map(function (c) {
+        var cls = c.status === 'ok' ? 'ok' : (c.status === 'skipped' || c.status === 'paused' ? 'idle' : 'red')
+        return '<tr><td class="mid">' + esc(fmtTime(c.created_at)) + '</td><td class="mono">' + esc(c.model_id || '—') + '</td>' +
+          '<td>' + esc(PURPOSE_LABEL[c.purpose] || c.purpose || '—') + '</td><td class="mono">' + esc(c.question_id || '—') + '</td>' +
+          '<td><span class="tag ' + cls + '">' + esc(AI_STATUS_LABEL[c.status] || c.status) + '</span></td>' +
+          '<td class="num">' + (c.latency_ms ? (c.latency_ms / 1000).toFixed(2) + 's' : '—') + '</td>' +
+          '<td class="num">' + (c.tokens_in || c.tokens_out ? (c.tokens_in + '/' + c.tokens_out) : '—') + '</td>' +
+          '<td style="max-width:220px;white-space:normal;overflow-wrap:anywhere;font-size:12px">' + esc(c.error || '—') + '</td></tr>'
+      }).join('') + '</tbody>'
+  }
+
+  function openAmModal(m) {
+    state.aiModels.editId = m ? m.id : null
+    $('amModalTitle').textContent = m ? '编辑模型' : '新增模型'
+    $('amProvider').value = m ? m.provider : '智谱 AI'
+    $('amModelId').value = m ? m.modelId : ''
+    $('amPurpose').value = m ? m.purpose : 'both'
+    $('amBaseUrl').value = m ? m.baseUrl : 'https://open.bigmodel.cn/api/paas/v4/chat/completions'
+    $('amEnv').value = m ? m.apiKeyEnv : 'ZHIPU_API_KEY'
+    $('amFreeStatus').value = m ? m.freeStatus : 'free'
+    $('amLicense').value = m ? m.licenseBasis : ''
+    $('amDailyLimit').value = m ? m.dailyLimit : 50
+    $('amEnabled').checked = m ? !!m.enabled : false
+    $('amErr').textContent = ''
+    $('amModal').hidden = false
+    $('amModelId').focus()
+  }
+
+  function closeAmModal() { $('amModal').hidden = true }
+
+  async function onAmSave(e) {
+    e.preventDefault()
+    $('amErr').textContent = ''
+    var payload = {
+      provider: $('amProvider').value.trim(),
+      model_id: $('amModelId').value.trim(),
+      purpose: $('amPurpose').value,
+      base_url: $('amBaseUrl').value.trim(),
+      api_key_env: $('amEnv').value.trim(),
+      free_status: $('amFreeStatus').value,
+      license_basis: $('amLicense').value.trim(),
+      daily_limit: Number($('amDailyLimit').value || 50),
+      enabled: $('amEnabled').checked
+    }
+    if (!payload.provider) { $('amErr').textContent = '请填写供应商'; return }
+    if (!payload.model_id) { $('amErr').textContent = '请填写模型 ID'; return }
+    if (!/^https:\/\//.test(payload.base_url)) { $('amErr').textContent = '接口地址必须以 https:// 开头'; return }
+    if (!/^[A-Z][A-Z0-9_]*$/.test(payload.api_key_env)) { $('amErr').textContent = '环境变量名必须是大写字母开头（如 ZHIPU_API_KEY）'; return }
+    var btn = $('amSubmit'); btn.disabled = true; btn.textContent = '保存中…'
+    try {
+      if (state.aiModels.editId != null) await api('/ai/models/' + state.aiModels.editId, { method: 'PUT', body: payload })
+      else await api('/ai/models', { method: 'POST', body: payload })
+      closeAmModal()
+      toast('模型配置已保存')
+      loadAiModels()
+      loadLogsAll(true)
+      if (state.summary) loadSummary(true)
+    } catch (err) {
+      $('amErr').textContent = err.message || '保存失败，请重试'
+    } finally {
+      btn.disabled = false; btn.textContent = '保存模型'
+    }
+  }
+
+  async function amToggle(id) {
+    var m = null
+    state.aiModels.items.forEach(function (x) { if (x.id === Number(id)) m = x })
+    if (!m) return
+    var enable = !m.enabled
+    if (enable && !m.keyConfigured && !window.confirm('尚未检测到服务端密钥（环境变量 ' + m.apiKeyEnv + '）。仍要启用该模型吗？启用后 AI 功能仅在密钥可用时生效。')) return
+    try {
+      await api('/ai/models/' + m.id, {
+        method: 'PUT',
+        body: {
+          provider: m.provider, model_id: m.modelId, purpose: m.purpose, base_url: m.baseUrl,
+          api_key_env: m.apiKeyEnv, free_status: m.freeStatus, license_basis: m.licenseBasis,
+          daily_limit: m.dailyLimit, enabled: enable
+        }
+      })
+      toast(enable ? '已启用 ' + m.modelId : '已停用 ' + m.modelId)
+      loadAiModels()
+      if (state.summary) loadSummary(true)
+    } catch (e) {
+      toast(e.message || '操作失败')
+    }
+  }
+
+  async function amTest(id) {
+    try {
+      toast('正在测试连接…')
+      var r = await api('/ai/models/' + id + '/test', { method: 'POST', body: {} })
+      toast((r.ok ? '✓ ' : '✗ ') + r.message)
+      loadAiModels()
+    } catch (e) {
+      toast(e.message || '测试失败')
+    }
+  }
+
+  async function amCleanup() {
+    try {
+      var r = await api('/ai/calls/cleanup', { method: 'POST', body: {} })
+      toast('已清理过期日志 ' + r.deleted + ' 条')
+      loadAiModels()
+    } catch (e) {
+      toast(e.message || '清理失败')
+    }
+  }
+
+  // ---------------- 自动审核
+
+  async function loadAutoReview() {
+    fillSubSelect($('arSubject'), $('arGrade'))
+    try {
+      var results = await Promise.allSettled([api('/auto-review/summary'), api('/auto-review/jobs?limit=50'), api('/ai/models')])
+      if (results[0].status === 'fulfilled') state.autoReview.summary = results[0].value
+      if (results[1].status === 'fulfilled') {
+        state.autoReview.jobs = results[1].value.items || []
+        state.autoReview.recent = results[1].value.recent || []
+      }
+      if (results[2].status === 'fulfilled') state.aiModels.items = results[2].value.items || []
+    } catch (e) { /* 各自渲染时再报错 */ }
+    renderAutoReview()
+  }
+
+  function renderAutoReview() {
+    var s = state.autoReview.summary
+    var kpi = function (label, num, cls, icoCls, sub) {
+      return '<div class="kpi ' + (cls || '') + '"><span class="kpi-top"><span>' + label + '</span><span class="kpi-ico ' + icoCls + '">' +
+        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span></span>' +
+        '<b>' + num + '</b><small>' + sub + '</small></div>'
+    }
+    if (!s) {
+      $('arKpis').innerHTML = '<div class="panel state-box" style="grid-column:1/-1"><span class="spinner"></span><p>正在加载自动审核数据…</p></div>'
+    } else {
+      $('arKpis').innerHTML =
+        kpi('待验证', s.pending, s.pending ? 'warn' : '', 'orange', '待审核题目中尚未运行自动审核') +
+        kpi('已通过', s.passed, s.passed ? 'ok' : '', 'green', '规则全部通过（模板题可自动上架）') +
+        kpi('隔离中', s.quarantined, s.quarantined ? 'bad' : '', 'red', '答案冲突 / 题意不明确 / 来源未核实') +
+        kpi('今日 AI 调用', s.aiCallsToday, '', 'blue', s.modelsKeyConfigured ? '模型密钥已配置' : '未配置模型密钥，仅运行规则校验')
+      var pauseBtn = $('arPauseBtn')
+      pauseBtn.textContent = s.autoReviewPaused ? '恢复自动审核' : '暂停自动审核'
+      pauseBtn.className = s.autoReviewPaused ? 'btn primary' : 'btn'
+      var chip = $('arQueueChip')
+      if (state.autoReview.running) { chip.textContent = '队列：运行中'; chip.className = 'tag todo' }
+      else if (s.autoReviewPaused) { chip.textContent = '队列：已暂停'; chip.className = 'tag red' }
+      else { chip.textContent = '队列：空闲'; chip.className = 'tag idle' }
+      var useAi = $('arUseAi')
+      useAi.disabled = !s.modelsKeyConfigured
+      $('arUseAiHint').textContent = s.modelsKeyConfigured ? '' : '（未配置密钥，不可用）'
+      $('arUseAiHint').style.color = s.modelsKeyConfigured ? 'inherit' : '#a65f07'
+      if (!s.modelsKeyConfigured) useAi.checked = false
+      $('arAutoPub').checked = !!s.autoPublishEnabled
+      var est = $('arScopeType').value === 'all' ? (state.summary ? state.summary.totals.total : s.pending) : s.pending
+      var filtered = $('arGrade').value || $('arSubject').value
+      $('arRunBtn').textContent = '开始自动审核 · 预计 ' + (filtered ? '≤ ' : '') + est + ' 题'
+      $('arRunBtn').disabled = state.autoReview.running || (!s.pending && $('arScopeType').value !== 'all')
+    }
+    var modelNames = {}
+    state.aiModels.items.forEach(function (m) { modelNames[m.id] = m.modelId })
+    var jobs = (state.autoReview.jobs || []).slice(0, 10)
+    $('arJobs').innerHTML = '<thead><tr><th>题目</th><th>阶段</th><th>状态</th><th>模型</th><th>尝试</th><th>错误</th></tr></thead><tbody>' +
+      (jobs.length ? jobs.map(function (j) {
+        var st = JOB_STATUS_TAG[j.status] || ['idle', j.status]
+        return '<tr><td class="mono">' + esc(j.question_id) + '</td><td>' + esc(STAGE_LABEL[j.stage] || j.stage) + '</td>' +
+          '<td><span class="tag ' + st[0] + '">' + st[1] + '</span></td>' +
+          '<td class="mono">' + esc(j.model_row_id ? (modelNames[j.model_row_id] || '模型 #' + j.model_row_id) : '—') + '</td>' +
+          '<td class="num">' + j.attempts + '</td>' +
+          '<td style="max-width:240px;white-space:normal;overflow-wrap:anywhere;font-size:12px">' + esc(j.error || '—') + '</td></tr>'
+      }).join('') : '<tr><td colspan="6"><div class="empty-inline">暂无任务记录；运行自动审核后会显示在这里。</div></td></tr>') + '</tbody>'
+    var recent = (state.autoReview.recent || []).slice(0, 10)
+    $('arRecent').innerHTML = '<thead><tr><th>题号</th><th>结论</th><th>原因</th><th>时间</th></tr></thead><tbody>' +
+      (recent.length ? recent.map(function (v) {
+        var tag = VERDICT_TAG[v.verdict] || ['idle', v.verdict]
+        return '<tr><td class="mono">' + esc(v.question_id) + '</td><td><span class="tag ' + tag[0] + '">' + tag[1] + '</span></td>' +
+          '<td style="max-width:260px;white-space:normal;overflow-wrap:anywhere;font-size:12px">' + esc(v.reason_text || '—') + '</td>' +
+          '<td class="mid">' + esc(fmtTime(v.created_at)) + '</td></tr>'
+      }).join('') : '<tr><td colspan="4"><div class="empty-inline">暂无验证记录。</div></td></tr>') + '</tbody>'
+  }
+
+  async function runAutoReview() {
+    if (state.autoReview.running) return
+    var s = state.autoReview.summary
+    if (!s) return
+    if (s.autoReviewPaused) { toast('自动审核已暂停，请先恢复'); return }
+    var scopeType = $('arScopeType').value
+    var scope = {}
+    if (scopeType === 'all') scope.all = true
+    if ($('arGrade').value) scope.grade = Number($('arGrade').value)
+    if ($('arSubject').value) scope.subject = $('arSubject').value
+    var useAi = $('arUseAi').checked && s.modelsKeyConfigured
+    var autoPub = $('arAutoPub').checked
+    var scopeText = (scopeType === 'all' ? '全部题目' : '全部待审题目') + ($('arGrade').value ? ' · ' + GRADE[$('arGrade').value] : '') + ($('arSubject').value ? ' · ' + $('arSubject').value : '')
+    var msg = '范围：' + scopeText + '\n使用 AI 盲审：' + (useAi ? '是' : '否') + '\n规则通过后自动上架：' + (autoPub ? '是' : '否') + '\n确认开始自动审核？'
+    if (!window.confirm(msg)) return
+    state.autoReview.running = true
+    renderAutoReview()
+    try {
+      var r = await api('/auto-review/run', { method: 'POST', body: { scope: scope, useAi: useAi, limit: 50 } })
+      var parts = ['处理 ' + r.processed + ' 题', '通过 ' + r.passed, '隔离 ' + r.quarantined, '待验证 ' + r.pending]
+      if (r.published) parts.push('上架 ' + r.published)
+      toast(parts.join(' · '))
+      if (r.paused) toast('检测到 AI 调用异常，自动审核已暂停')
+    } catch (e) {
+      toast(e.message || '运行失败')
+    } finally {
+      state.autoReview.running = false
+      await Promise.all([loadAutoReview(), loadSummary(true), loadLogsAll(true)])
+      if (state.view === 'quarantine') loadQuarantine()
+    }
+  }
+
+  async function toggleAutoReviewPause() {
+    var s = state.autoReview.summary
+    if (!s) return
+    var paused = !s.autoReviewPaused
+    try {
+      var r = await api('/auto-review/pause', { method: 'POST', body: { paused: paused } })
+      toast(paused ? '自动审核已暂停' : '自动审核已恢复')
+      state.autoReview.summary = Object.assign({}, s, r)
+      renderAutoReview()
+      loadLogsAll(true)
+    } catch (e) {
+      toast(e.message || '操作失败')
+    }
+  }
+
+  // ---------------- 学习分析
+
+  async function loadAnalytics() {
+    state.analytics.loading = true
+    renderAnalyticsLoading()
+    try {
+      var days = state.analytics.days
+      var results = await Promise.allSettled([
+        api('/analytics/overview?days=' + days),
+        api('/analytics/questions?limit=5'),
+        api('/analytics/topics'),
+        api('/users?page=1&pageSize=10'),
+        api('/capacity')
+      ])
+      state.analytics.overview = results[0].status === 'fulfilled' ? results[0].value : null
+      state.analytics.wrong = results[1].status === 'fulfilled' ? results[1].value.items : []
+      state.analytics.topics = results[2].status === 'fulfilled' ? results[2].value.items : []
+      state.analytics.users = results[3].status === 'fulfilled' ? results[3].value.items : []
+      state.analytics.capacity = results[4].status === 'fulfilled' ? results[4].value : null
+      state.analytics.errors = results.filter(function (r) { return r.status === 'rejected' }).map(function (r) { return r.reason && r.reason.message })
+      state.analytics.loading = false
+      renderAnalytics()
+    } catch (e) {
+      state.analytics.loading = false
+    }
+  }
+
+  function renderAnalyticsLoading() {
+    $('anKpis').innerHTML = '<div class="panel state-box" style="grid-column:1/-1"><span class="spinner"></span><p>正在加载学习数据…</p></div>'
+    $('anChart').innerHTML = ''
+    ;['anSubjects', 'anWrong', 'anTopics', 'anUsers'].forEach(function (id) { $(id).innerHTML = '<tbody><tr><td><div class="empty-inline">正在加载…</div></td></tr></tbody>' })
+    $('anCapacity').innerHTML = ''
+  }
+
+  function renderAnalytics() {
+    var ov = state.analytics.overview
+    $('anChartTitle').textContent = '近 ' + state.analytics.days + ' 天答题趋势'
+    Array.prototype.forEach.call(document.querySelectorAll('#view-analytics .range-toggle button'), function (b) {
+      b.classList.toggle('on', Number(b.getAttribute('data-days')) === state.analytics.days)
+    })
+    if (!ov) {
+      $('anKpis').innerHTML = '<div class="panel state-box" style="grid-column:1/-1"><b>学习数据加载失败</b><p>' + esc((state.analytics.errors && state.analytics.errors[0]) || '请稍后重试') + '</p></div>'
+      return
+    }
+    var kpi = function (label, num, cls, icoCls, sub) {
+      return '<div class="kpi ' + (cls || '') + '"><span class="kpi-top"><span>' + label + '</span><span class="kpi-ico ' + icoCls + '">' +
+        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V5M4 19h16"/><path d="M8 15l3-4 3 2 4-6"/></svg></span></span>' +
+        '<b>' + num + '</b><small>' + sub + '</small></div>'
+    }
+    var perStudent = ov.totals.students > 0 ? (ov.totals.attempts / ov.totals.students).toFixed(1) : '0.0'
+    $('anKpis').innerHTML =
+      kpi('今日答题', ov.today.attempts, '', 'blue', '累计答题 ' + ov.totals.attempts + ' 次') +
+      kpi('今日正确率', ov.today.accuracy.toFixed(1) + '%', ov.today.attempts ? 'ok' : '', 'green', '累计正确率 ' + ov.totals.accuracy.toFixed(1) + '%') +
+      kpi('今日活跃学生', ov.today.activeStudents, '', 'orange', '注册学生 ' + ov.totals.students + ' 人') +
+      kpi('累计答题', ov.totals.attempts, '', 'blue', '人均 ' + perStudent + ' 题')
+    var daily = ov.daily || []
+    var max = Math.max.apply(null, daily.map(function (d) { return d.attempts }).concat([0]))
+    $('anChart').innerHTML = daily.map(function (d) {
+      var h = max > 0 ? Math.max(2, Math.round(d.attempts / max * 120)) : 2
+      return '<div class="bar-col" title="' + esc(d.date) + '：答题 ' + d.attempts + ' 次，正确率 ' + d.accuracy.toFixed(1) + '%">' +
+        '<span class="val">' + (d.attempts || '') + '</span>' +
+        '<span class="bar" style="height:' + h + 'px' + (d.attempts ? '' : ';background:#dbe7e2') + '"></span>' +
+        '<span class="day">' + esc(d.date.slice(5)) + '</span></div>'
+    }).join('')
+    $('anSubjects').innerHTML = '<thead><tr><th>学科</th><th>答题数</th><th>正确率</th><th>活跃学生</th></tr></thead><tbody>' +
+      (ov.bySubject.length ? ov.bySubject.map(function (s) {
+        return '<tr><td><b>' + esc(s.subject) + '</b></td><td class="num">' + s.attempts + '</td><td class="num">' + (s.attempts ? s.accuracy.toFixed(1) + '%' : '—') + '</td><td class="num">' + s.activeStudents + '</td></tr>'
+      }).join('') : '<tr><td colspan="4"><div class="empty-inline">暂无答题记录</div></td></tr>') + '</tbody>'
+    var wrong = state.analytics.wrong || []
+    $('anWrong').innerHTML = '<thead><tr><th>题号</th><th>题干</th><th>答题</th><th>错误</th><th>错误率</th></tr></thead><tbody>' +
+      (wrong.length ? wrong.map(function (w) {
+        return '<tr><td class="mono">' + esc(w.questionId) + '</td><td style="max-width:240px;white-space:normal;overflow-wrap:anywhere;font-size:12.5px">' + esc(truncate(w.prompt, 40)) + '</td>' +
+          '<td class="num">' + w.attempts + '</td><td class="num">' + w.wrong + '</td><td class="num">' + (100 - w.accuracy).toFixed(0) + '%</td></tr>'
+      }).join('') : '<tr><td colspan="5"><div class="empty-inline">暂无错题记录</div></td></tr>') + '</tbody>'
+    var topics = state.analytics.topics || []
+    $('anTopics').innerHTML = '<thead><tr><th>年级 · 学科</th><th>知识点</th><th>答题</th><th>正确率</th><th>掌握程度</th></tr></thead><tbody>' +
+      (topics.length ? topics.slice(0, 12).map(function (t) {
+        var cls = t.level === '掌握' ? 'ok' : (t.level === '巩固' ? 'todo' : 'red')
+        return '<tr><td>' + esc(GRADE[t.grade] + ' · ' + t.subject) + '</td><td><b>' + esc(t.topic) + '</b></td>' +
+          '<td class="num">' + t.attempts + '</td><td class="num">' + t.accuracy.toFixed(1) + '%</td><td><span class="tag ' + cls + '">' + t.level + '</span></td></tr>'
+      }).join('') : '<tr><td colspan="5"><div class="empty-inline">暂无知识点掌握数据</div></td></tr>') + '</tbody>'
+    var users = state.analytics.users || []
+    $('anUsers').innerHTML = '<thead><tr><th>用户名</th><th>注册时间</th><th>答题数</th><th>正确率</th><th>最近活跃</th><th>偏好</th></tr></thead><tbody>' +
+      (users.length ? users.map(function (u) {
+        return '<tr><td><b>' + esc(u.username) + '</b></td><td class="mid">' + esc(fmtTime(u.createdAt)) + '</td><td class="num">' + u.attempts + '</td>' +
+          '<td class="num">' + u.accuracy.toFixed(1) + '%</td><td class="mid">' + esc(u.lastActiveAt ? fmtTime(u.lastActiveAt) : '—') + '</td>' +
+          '<td>' + esc(u.prefGrade ? GRADE[u.prefGrade] + ' · ' + u.prefSubject : '—') + '</td></tr>'
+      }).join('') : '<tr><td colspan="6"><div class="empty-inline">暂无学生</div></td></tr>') + '</tbody>'
+    var cap = state.analytics.capacity
+    $('anCapacity').innerHTML = cap
+      ? '<div class="cap-row"><span>数据库大小</span><b>' + fmtSize(cap.dbSizeBytes) + '</b></div>' +
+        '<div class="cap-row"><span>题目版本</span><b>' + cap.questionVersions + ' 条</b></div>' +
+        '<div class="cap-row"><span>AI 调用日志</span><b>' + cap.aiLogs + ' 条</b></div>' +
+        '<div class="cap-row"><span>日志保留天数</span><b>' + cap.retentionDays + ' 天</b></div>'
+      : '<div class="empty-inline">容量数据加载失败</div>'
+  }
+
+  async function anCleanup() {
+    try {
+      var r = await api('/capacity/cleanup', { method: 'POST', body: {} })
+      toast('已清理过期日志 ' + r.deleted + ' 条')
+      loadAnalytics()
+    } catch (e) {
+      toast(e.message || '清理失败')
+    }
+  }
+
   // ------------------------------------------------------------ 筛选辅助
 
   function syncFilterInputs() {
@@ -1848,7 +3016,14 @@
         break
       }
       case 'refresh-all':
-        loadSummary(true); loadLogsAll(true); if (state.view === 'review') loadList({ silent: true }); toast('已刷新'); break
+        loadSummary(true); loadLogsAll(true)
+        if (state.view === 'review') loadList({ silent: true })
+        else if (state.view === 'topics') loadTopics()
+        else if (state.view === 'quarantine') loadQuarantine()
+        else if (state.view === 'ai-models') loadAiModels()
+        else if (state.view === 'auto-review') loadAutoReview()
+        else if (state.view === 'analytics') loadAnalytics()
+        toast('已刷新'); break
       case 'go-group': {
         state.filter = { status: el.getAttribute('data-status') || '', grade: el.getAttribute('data-grade') || '', subject: el.getAttribute('data-subject') || '', q: '', publishedOnly: false }
         syncFilterInputs(); state.page = 1; closeDrawer(); renderStatusTabs()
@@ -1897,6 +3072,45 @@
       case 'dw-unpublish': onUnpublish(); break
       case 'log-filter':
         state.logFilter = el.getAttribute('data-filter') || 'all'; renderLogs(); break
+      // ---------- P2 ----------
+      case 'import-preview': runImportPreview(); break
+      case 'import-commit': runImportCommit(); break
+      case 'topics-export': exportNotes(); break
+      case 'topic-edit': {
+        var tGrade = Number(el.getAttribute('data-grade'))
+        var tSubject = el.getAttribute('data-subject')
+        var tTopic = el.getAttribute('data-topic')
+        var preview = ''
+        state.topics.forEach(function (t) { if (t.grade === tGrade && t.subject === tSubject && t.topic === tTopic) preview = t.notePreview })
+        openNoteModal(tGrade, tSubject, tTopic, preview)
+        break
+      }
+      case 'qt-close':
+        state.quarantine.selectedId = null; state.quarantine.selected = null
+        renderQuarantineList(); renderQuarantineDetail(); break
+      case 'qt-select': selectQuarantine(el.getAttribute('data-id')); break
+      case 'qt-revalidate': quarantineAction('revalidate', el.getAttribute('data-id')); break
+      case 'qt-release': quarantineAction('release', el.getAttribute('data-id')); break
+      case 'qt-reject': quarantineAction('reject', el.getAttribute('data-id')); break
+      case 'qt-approve': quarantineAction('approve', el.getAttribute('data-id')); break
+      case 'qt-approve-publish': quarantineAction('approve_publish', el.getAttribute('data-id')); break
+      case 'am-add': openAmModal(null); break
+      case 'am-refresh': loadAiModels(); break
+      case 'am-cleanup': amCleanup(); break
+      case 'am-test': amTest(el.getAttribute('data-id')); break
+      case 'am-toggle': amToggle(el.getAttribute('data-id')); break
+      case 'am-edit': {
+        var editModel = null
+        state.aiModels.items.forEach(function (m) { if (m.id === Number(el.getAttribute('data-id'))) editModel = m })
+        if (editModel) openAmModal(editModel)
+        break
+      }
+      case 'ar-pause': toggleAutoReviewPause(); break
+      case 'ar-run': runAutoReview(); break
+      case 'an-range':
+        state.analytics.days = Number(el.getAttribute('data-days')) || 14
+        loadAnalytics(); break
+      case 'an-cleanup': anCleanup(); break
       default: break
     }
   }
@@ -1916,8 +3130,11 @@
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') {
       if (!$('settingsModal').hidden) { closeSettings(); return }
+      if (!$('noteModal').hidden) { closeNoteModal(); return }
+      if (!$('amModal').hidden) { closeAmModal(); return }
       if (!$('meMenu').hidden) { closeMeMenu(); return }
       if (closeGradeMenus()) return
+      if (state.view === 'quarantine' && state.quarantine.selectedId) { state.quarantine.selectedId = null; state.quarantine.selected = null; renderQuarantineList(); renderQuarantineDetail(); return }
       if (state.selectedId) { closeDrawer() }
     }
     if (e.key === 'Enter' || e.key === ' ') {
@@ -1942,6 +3159,56 @@
   $('fSubject').addEventListener('change', function () { applyFilter() })
   $('bGrade').addEventListener('change', function () { fillSubjectSelects() })
   $('subjQ').addEventListener('input', function () { state.subjQ = $('subjQ').value; renderSubjects() })
+
+  // P2 视图事件
+  $('importFileBtn').addEventListener('click', function () { $('importFile').click() })
+  $('importFile').addEventListener('change', function () {
+    var file = this.files && this.files[0]
+    if (!file) return
+    if (file.size > 2 * 1024 * 1024) { toast('文件超过 2MB 限制'); this.value = ''; return }
+    var reader = new FileReader()
+    var self = this
+    reader.onload = function () {
+      $('importText').value = String(reader.result || '')
+      state.importPlan = null
+      renderImportPlan()
+      self.value = ''
+    }
+    reader.readAsText(file, 'utf-8')
+  })
+  $('importText').addEventListener('input', function () {
+    if (state.importPlan) { state.importPlan = null; renderImportPlan() }
+  })
+  var tpSearchTimer = null
+  $('tpGrade').addEventListener('change', loadTopics)
+  $('tpSubject').addEventListener('change', loadTopics)
+  $('tpQ').addEventListener('input', function () {
+    clearTimeout(tpSearchTimer)
+    tpSearchTimer = setTimeout(loadTopics, 300)
+  })
+  $('noteForm').addEventListener('submit', onNoteSave)
+  $('noteModalClose').addEventListener('click', closeNoteModal)
+  $('noteModal').addEventListener('click', function (e) { if (e.target === $('noteModal')) closeNoteModal() })
+  $('amForm').addEventListener('submit', onAmSave)
+  $('amModalClose').addEventListener('click', closeAmModal)
+  $('amModal').addEventListener('click', function (e) { if (e.target === $('amModal')) closeAmModal() })
+  $('qtStatus').addEventListener('change', function () { state.quarantine.selectedId = null; state.quarantine.selected = null; loadQuarantine() })
+  $('qtGrade').addEventListener('change', loadQuarantine)
+  $('qtSubject').addEventListener('change', loadQuarantine)
+  $('arScopeType').addEventListener('change', renderAutoReview)
+  $('arGrade').addEventListener('change', function () { fillSubSelect($('arSubject'), $('arGrade')); renderAutoReview() })
+  $('arSubject').addEventListener('change', renderAutoReview)
+  $('arAutoPub').addEventListener('change', async function () {
+    try {
+      var r = await api('/auto-review/settings', { method: 'PUT', body: { auto_publish_enabled: $('arAutoPub').checked } })
+      if (state.autoReview.summary) state.autoReview.summary.autoPublishEnabled = r.autoPublishEnabled
+      toast(r.autoPublishEnabled ? '规则通过后自动上架：已开启' : '规则通过后自动上架：已关闭')
+      loadLogsAll(true)
+    } catch (e) {
+      toast(e.message || '设置失败')
+      if (state.autoReview.summary) $('arAutoPub').checked = !!state.autoReview.summary.autoPublishEnabled
+    }
+  })
   document.querySelectorAll('#statusTabs, #logChips').forEach(function (box) {
     box.addEventListener('keydown', function (e) {
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return

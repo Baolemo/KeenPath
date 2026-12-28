@@ -155,6 +155,122 @@ CREATE TABLE IF NOT EXISTS practice_session_items (
   PRIMARY KEY (session_id, seq),
   UNIQUE (session_id, question_id)
 );
+-- P2 题目版本：题目、选项、答案、解析、速记按版本集中保存；questions 保存当前版本指针。
+CREATE TABLE IF NOT EXISTS question_versions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  question_id TEXT NOT NULL,
+  version INTEGER NOT NULL,
+  content_hash TEXT NOT NULL,
+  grade INTEGER NOT NULL,
+  subject TEXT NOT NULL,
+  topic TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'single',
+  prompt TEXT NOT NULL,
+  choices_json TEXT NOT NULL,
+  answer TEXT NOT NULL,
+  explanation TEXT NOT NULL,
+  study_note TEXT NOT NULL,
+  template TEXT,
+  variant INTEGER,
+  source TEXT NOT NULL DEFAULT 'original_draft',
+  created_at TEXT NOT NULL,
+  created_by TEXT NOT NULL DEFAULT 'system',
+  change_note TEXT NOT NULL DEFAULT '',
+  UNIQUE (question_id, version)
+);
+CREATE INDEX IF NOT EXISTS idx_qv_question ON question_versions(question_id, version);
+CREATE INDEX IF NOT EXISTS idx_qv_hash ON question_versions(content_hash);
+-- P2 自动审核验证记录：每次运行绑定题目内容哈希与验证器版本。
+CREATE TABLE IF NOT EXISTS question_validations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  question_id TEXT NOT NULL,
+  content_hash TEXT NOT NULL,
+  validator_version TEXT NOT NULL DEFAULT 'p2.1',
+  rules_json TEXT NOT NULL DEFAULT '{}',
+  ai_model_id INTEGER,
+  ai_result_json TEXT NOT NULL DEFAULT '',
+  verdict TEXT NOT NULL CHECK(verdict IN ('passed', 'quarantined', 'pending', 'failed')),
+  reason_code TEXT NOT NULL DEFAULT '',
+  reason_text TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_qval_question ON question_validations(question_id, created_at);
+-- P2 异常隔离库：隔离题不会下发给学生；status: open / released / rejected。
+CREATE TABLE IF NOT EXISTS quarantine_items (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  question_id TEXT NOT NULL,
+  content_hash TEXT NOT NULL,
+  reason_code TEXT NOT NULL,
+  reason_text TEXT NOT NULL DEFAULT '',
+  detail_json TEXT NOT NULL DEFAULT '{}',
+  status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open', 'released', 'rejected')),
+  created_at TEXT NOT NULL,
+  resolved_at TEXT,
+  resolved_by TEXT,
+  resolution_note TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_quarantine_status ON quarantine_items(status, created_at);
+CREATE INDEX IF NOT EXISTS idx_quarantine_question ON quarantine_items(question_id);
+-- P2 免费 AI 模型配置：只存环境变量名，不存 API Key 明文。
+CREATE TABLE IF NOT EXISTS ai_models (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  provider TEXT NOT NULL,
+  model_id TEXT NOT NULL,
+  purpose TEXT NOT NULL DEFAULT 'review' CHECK(purpose IN ('review', 'explain', 'both')),
+  base_url TEXT NOT NULL,
+  api_key_env TEXT NOT NULL,
+  free_status TEXT NOT NULL DEFAULT 'pending' CHECK(free_status IN ('free', 'pending', 'unknown')),
+  license_basis TEXT NOT NULL DEFAULT '',
+  verified_at TEXT,
+  daily_limit INTEGER NOT NULL DEFAULT 50,
+  enabled INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE (provider, model_id, purpose)
+);
+-- P2 AI 调用日志：不记录密钥与学生个人信息；按 expires_at 清理。
+CREATE TABLE IF NOT EXISTS ai_call_logs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  model_row_id INTEGER,
+  provider TEXT NOT NULL DEFAULT '',
+  model_id TEXT NOT NULL DEFAULT '',
+  purpose TEXT NOT NULL DEFAULT '',
+  question_id TEXT,
+  status TEXT NOT NULL CHECK(status IN ('ok', 'error', 'rate_limited', 'timeout', 'skipped', 'paused')),
+  http_status INTEGER,
+  tokens_in INTEGER NOT NULL DEFAULT 0,
+  tokens_out INTEGER NOT NULL DEFAULT 0,
+  latency_ms INTEGER NOT NULL DEFAULT 0,
+  error TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  expires_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_ai_logs_created ON ai_call_logs(created_at);
+CREATE INDEX IF NOT EXISTS idx_ai_logs_question ON ai_call_logs(question_id);
+-- P2 自动审核任务队列（同步执行也落记录，便于排查与恢复）。
+CREATE TABLE IF NOT EXISTS review_jobs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  question_id TEXT NOT NULL,
+  content_hash TEXT NOT NULL,
+  stage TEXT NOT NULL DEFAULT 'rules' CHECK(stage IN ('rules', 'ai_review', 'ai_explain')),
+  status TEXT NOT NULL DEFAULT 'queued' CHECK(status IN ('queued', 'running', 'done', 'failed', 'paused')),
+  attempts INTEGER NOT NULL DEFAULT 0,
+  max_attempts INTEGER NOT NULL DEFAULT 3,
+  model_row_id INTEGER,
+  error TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  started_at TEXT,
+  finished_at TEXT,
+  lease_until TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_jobs_status ON review_jobs(status, created_at);
+-- P2 应用设置：自动审核暂停 / 自动上架 / 日志保留天数 / 自编题来源确认。
+CREATE TABLE IF NOT EXISTS app_settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
 """
 
 # 旧版（手机号验证码）users 表重建时拷贝的公共列
@@ -220,10 +336,63 @@ def _migrate(conn: sqlite3.Connection) -> None:
     if attempt_cols and "session_id" not in attempt_cols:
         conn.execute("ALTER TABLE attempts ADD COLUMN session_id TEXT")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_attempts_session ON attempts(session_id)")
+    # P2 增量列（只加列 + 加索引，不重建表；旧记录保持默认值）
+    question_cols = {row["name"] for row in conn.execute("PRAGMA table_info(questions)").fetchall()}
+    if question_cols and "current_version" not in question_cols:
+        conn.execute("ALTER TABLE questions ADD COLUMN current_version INTEGER NOT NULL DEFAULT 1")
+    if question_cols and "validation_status" not in question_cols:
+        conn.execute("ALTER TABLE questions ADD COLUMN validation_status TEXT NOT NULL DEFAULT ''")
+    if question_cols and "quarantined" not in question_cols:
+        conn.execute("ALTER TABLE questions ADD COLUMN quarantined INTEGER NOT NULL DEFAULT 0")
+    if attempt_cols and "question_version_id" not in attempt_cols:
+        conn.execute("ALTER TABLE attempts ADD COLUMN question_version_id INTEGER")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_attempts_created ON attempts(created_at)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_attempts_question ON attempts(question_id, created_at)")
+    # P2 回填：为没有 v1 版本行的存量题插入 question_versions(version=1)（重复启动不重复插入）
+    conn.execute(
+        """INSERT INTO question_versions
+             (question_id, version, content_hash, grade, subject, topic, kind, prompt, choices_json, answer,
+              explanation, study_note, template, variant, source, created_at, created_by, change_note)
+           SELECT q.id, 1, q.content_hash, q.grade, q.subject, q.topic, q.kind, q.prompt, q.choices_json, q.answer,
+                  q.explanation, q.study_note, q.template, q.variant, q.source, q.created_at, 'migration', 'P2 迁移回填 v1'
+           FROM questions q
+           WHERE NOT EXISTS (SELECT 1 FROM question_versions v WHERE v.question_id = q.id AND v.version = 1)"""
+    )
+    # P2 默认设置（重复启动不覆盖已修改的值）
+    settings_now = now_iso()
+    for key, value in (
+        ("auto_review_paused", "0"),
+        ("auto_publish_enabled", "1"),
+        ("ai_log_retention_days", "30"),
+        ("source_original_confirmed", "1"),
+    ):
+        conn.execute(
+            "INSERT INTO app_settings (key, value, updated_at) VALUES (?,?,?) "
+            "ON CONFLICT(key) DO NOTHING",
+            (key, value, settings_now),
+        )
+    # P2 种子模型（默认停用；只写环境变量名，不写密钥明文）
+    for model_id in ("glm-4.5-flash", "glm-4.7-flash"):
+        conn.execute(
+            """INSERT INTO ai_models
+                 (provider, model_id, purpose, base_url, api_key_env, free_status, license_basis,
+                  daily_limit, enabled, created_at, updated_at)
+               SELECT '智谱 AI', ?, 'both', 'https://open.bigmodel.cn/api/paas/v4/chat/completions',
+                      'ZHIPU_API_KEY', 'free', '待核实商用范围', 50, 0, ?, ?
+               WHERE NOT EXISTS (
+                 SELECT 1 FROM ai_models WHERE provider = '智谱 AI' AND model_id = ? AND purpose = 'both'
+               )""",
+            (model_id, settings_now, settings_now, model_id),
+        )
     # 清理过期的微信 state / ticket（已消费的保留到过期，便于排查）
     now = now_iso()
     conn.execute("DELETE FROM wechat_states WHERE expires_at <= ?", (now,))
     conn.execute("DELETE FROM wechat_tickets WHERE expires_at <= ?", (now,))
+    # P2 清理过期的 AI 调用日志（保留天数由 app_settings.ai_log_retention_days 控制）
+    conn.execute(
+        "DELETE FROM ai_call_logs WHERE expires_at <= ?",
+        (now,),
+    )
 
 
 def init_db() -> None:
