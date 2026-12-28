@@ -149,6 +149,7 @@
   .ptable td .sub { display:block; font-size:11.5px; color:var(--muted); margin-top:1px; }
   .ptable .tar { text-align:right; }
   .ptable .ok-num { color:var(--green-700); font-weight:800; }
+  .ptable td.wrap { white-space:normal; overflow-wrap:anywhere; }
   .prog { display:flex; align-items:center; gap:8px; }
   .prog .bar { width:96px; height:6px; border-radius:99px; background:#e9f0ec; overflow:hidden; flex:none; }
   .prog .bar i { display:block; height:100%; border-radius:99px; background:linear-gradient(90deg,#0a8f74,#3fbd9a); }
@@ -465,6 +466,12 @@
   .kv:last-child { border-bottom:0; }
   .kv > span { color:var(--muted); flex:none; }
   .kv b { text-align:right; font-weight:700; overflow-wrap:anywhere; }
+  .chk-row { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; padding:8px 0; border-bottom:1px dashed var(--line-soft); font-size:13px; }
+  .chk-row:last-child { border-bottom:0; }
+  .chk-row .chk-main { flex:1; min-width:0; }
+  .chk-row .chk-main b { display:block; font-size:13.5px; font-weight:800; }
+  .chk-row .chk-main small { display:block; font-size:11.5px; color:var(--muted); overflow-wrap:anywhere; }
+  .chk-row .tag { flex:none; margin-top:1px; }
   .notice { margin-top:12px; background:var(--orange-100); color:#7c4a03; border-radius:12px; padding:10px 14px; font-size:12.5px; line-height:1.65; }
   .notice b { color:#a65f07; }
   .fb-cols { display:grid; grid-template-columns:5fr 7fr; gap:14px; margin-top:12px; align-items:start; }
@@ -1310,7 +1317,7 @@
               <button class="chip" type="button" data-act="dl-filter" data-status="cancelled">已撤销</button>
             </div>
           </div>
-          <div class="table-wrap"><table><thead><tr>
+          <div class="tbl-wrap"><table class="ptable"><thead><tr>
             <th>用户</th><th>申请时间</th><th>计划执行时间</th><th>原因</th><th>状态</th><th>操作</th>
           </tr></thead><tbody id="dlBody"></tbody></table></div>
         </section>
@@ -1333,8 +1340,8 @@
           </section>
           <section class="panel">
             <div class="panel-head"><div><h2>合规文档与同意</h2><p>版本升级后学生需重新同意</p></div></div>
-            <div class="table-wrap"><table><thead><tr>
-              <th>文档</th><th>版本</th><th>更新时间</th><th>已同意人数</th><th>操作</th>
+            <div class="tbl-wrap"><table class="ptable"><thead><tr>
+              <th>文档</th><th>版本</th><th>已同意人数</th><th>操作</th>
             </tr></thead><tbody id="cmpDocs"></tbody></table></div>
             <div class="set-rows" style="margin-top:8px">
               <div class="set-row">
@@ -4125,9 +4132,9 @@
         '<td><b>' + name + '</b><br><small style="color:var(--muted)">ID ' + r.userId + ' · 学生</small></td>' +
         '<td class="tnum">' + fmtTime(r.requestedAt) + '</td>' +
         '<td class="tnum">' + fmtTime(r.scheduledAt) + '</td>' +
-        '<td>' + (r.reason ? esc(r.reason) : '—') + '</td>' +
+        '<td class="wrap">' + (r.reason ? esc(r.reason) : '—') + '</td>' +
         '<td>' + st + '</td>' +
-        '<td>' + ops + '</td></tr>'
+        '<td class="wrap">' + ops + '</td></tr>'
     }).join('')
   }
 
@@ -4169,12 +4176,12 @@
     envTag.textContent = d.environment.production ? '生产环境' : '测试环境'
     envTag.className = d.environment.production ? 'tag ok' : 'tag todo'
     $('cmpChecks').innerHTML = d.environment.checks.map(function (c) {
-      return '<div class="kv"><span style="display:flex;align-items:center;gap:8px" class="cfg-name"><b>' + esc(c.label) + '</b><small>' + esc(c.hint) + '</small></span>' +
+      return '<div class="chk-row"><span class="chk-main" title="' + esc(c.hint) + '"><b>' + esc(c.label) + '</b><small>' + esc(c.hint) + '</small></span>' +
         (c.ok ? '<span class="tag ok">通过</span>' : '<span class="tag todo">待办</span>') + '</div>'
     }).join('')
     $('cmpDocs').innerHTML = d.docs.map(function (doc) {
-      return '<tr><td><b>' + esc(doc.title) + '</b></td><td class="tnum">v' + esc(doc.version) + '</td>' +
-        '<td class="tnum">' + fmtTime(doc.updatedAt) + '</td><td class="tnum">' + doc.agreedUsers + ' 人</td>' +
+      return '<tr><td><b>' + esc(doc.title) + '</b><span class="sub">更新 ' + fmtTime(doc.updatedAt) + '</span></td><td class="tnum">v' + esc(doc.version) + '</td>' +
+        '<td class="tnum">' + doc.agreedUsers + ' 人</td>' +
         '<td><a href="/api/legal/docs/' + doc.type + '" target="_blank" rel="noopener" class="btn sm">查看</a></td></tr>'
     }).join('')
     var sw = $('swConsent')
@@ -4183,7 +4190,7 @@
     if (document.activeElement !== $('cmpContact')) $('cmpContact').value = d.settings.contact_info || ''
     var locksBox = $('cmpLocks')
     if (!d.locks.length) { locksBox.innerHTML = '<p class="empty-row">当前没有登录锁定</p>'; return }
-    locksBox.innerHTML = '<div class="table-wrap"><table><thead><tr><th>类型</th><th>标识</th><th>失败次数</th><th>锁定至</th><th>剩余</th><th>操作</th></tr></thead><tbody>' +
+    locksBox.innerHTML = '<div class="tbl-wrap"><table class="ptable"><thead><tr><th>类型</th><th>标识</th><th>失败次数</th><th>锁定至</th><th>剩余</th><th>操作</th></tr></thead><tbody>' +
       d.locks.map(function (l) {
         return '<tr><td><b>' + esc(l.label) + '</b></td><td class="tnum">' + esc(l.key.length > 24 ? l.key.slice(0, 24) + '…' : l.key) + '</td>' +
           '<td class="tnum">' + l.count + '</td><td class="tnum">' + fmtTime(l.lockedUntil) + '</td>' +

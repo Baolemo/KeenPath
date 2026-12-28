@@ -142,7 +142,7 @@ const DOC_NAME: Record<string, string> = { terms: '用户协议', privacy: '隐�
         <h2>同意记录</h2>
         <div v-if="!account.consents.length" class="empty">暂无同意记录</div>
         <div v-for="c in account.consents" :key="c.docType + c.version" class="consent-row">
-          <div>
+          <div class="consent-doc">
             <b>{{ DOC_NAME[c.docType] || c.docType }}</b>
             <small>v{{ c.version }}</small>
           </div>
@@ -229,11 +229,12 @@ const DOC_NAME: Record<string, string> = { terms: '用户协议', privacy: '隐�
 }
 .pending-bar.done { background: var(--green-50, #eef6f2); color: var(--green-800, #12503e); }
 .pending-bar.muted { background: #f1f4f2; color: var(--muted, #667); }
-.consent-row { display: flex; align-items: center; justify-content: space-between; padding: 9px 0; border-top: 1px dashed var(--line, #e4ece7); }
+.consent-row { padding: 9px 0; border-top: 1px dashed var(--line, #e4ece7); }
 .consent-row:first-of-type { border-top: none; }
-.consent-row b { font-size: 13.5px; }
-.consent-row small { margin-left: 7px; font-size: 11.5px; color: var(--muted, #667); }
-.ok-text { font-size: 12.5px; font-weight: 700; color: var(--green-700, #167a52); }
+.consent-doc { display: flex; align-items: baseline; gap: 7px; flex-wrap: wrap; }
+.consent-doc b { font-size: 13.5px; }
+.consent-doc small { font-size: 11.5px; color: var(--muted, #667); }
+.ok-text { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 700; color: var(--green-700, #167a52); }
 .doc-row { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 11px 0; font-size: 14px; border-top: 1px dashed var(--line, #e4ece7); }
 .doc-row:first-of-type { border-top: none; }
 .doc-link { font-size: 12.5px; font-weight: 700; color: var(--green-700, #167a52); }

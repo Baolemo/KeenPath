@@ -781,6 +781,10 @@ async function toggleFavorite(q: PublicQuestion) {
   text-align: center;
   box-shadow: var(--shadow-pop);
 }
+.app.immersive .toast {
+  top: calc(env(safe-area-inset-top, 0px) + 16px);
+  bottom: auto;
+}
 .toast-enter-active, .toast-leave-active { transition: opacity 0.18s ease, transform 0.18s ease; }
 .toast-enter-from, .toast-leave-to { opacity: 0; transform: translate(-50%, 8px); }
 </style>
