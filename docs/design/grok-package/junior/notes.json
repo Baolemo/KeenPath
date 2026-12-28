@@ -1,0 +1,548 @@
+[
+  {
+    "grade": 7,
+    "subject": "历史",
+    "topic": "秦汉史",
+    "note": "把统一时间与朝代建立联系起来。",
+    "count": 1
+  },
+  {
+    "grade": 7,
+    "subject": "历史",
+    "topic": "水利工程",
+    "note": "可用修建时间、地点和主持人识别古代工程。",
+    "count": 1
+  },
+  {
+    "grade": 7,
+    "subject": "历史",
+    "topic": "科技史",
+    "note": "区分造纸术改进与活字印刷术发明。",
+    "count": 1
+  },
+  {
+    "grade": 7,
+    "subject": "地理",
+    "topic": "纬线",
+    "note": "纬线圈从赤道向两极逐渐缩小。",
+    "count": 1
+  },
+  {
+    "grade": 7,
+    "subject": "地理",
+    "topic": "地图方向",
+    "note": "先辨认正方向，再确定中间方向。",
+    "count": 1
+  },
+  {
+    "grade": 7,
+    "subject": "地理",
+    "topic": "地球运动",
+    "note": "自转与昼夜交替有关，公转与季节变化有关。",
+    "count": 1
+  },
+  {
+    "grade": 7,
+    "subject": "数学",
+    "topic": "绝对值",
+    "note": "绝对值表示数轴上的点到原点的距离。",
+    "count": 10
+  },
+  {
+    "grade": 7,
+    "subject": "数学",
+    "topic": "一元一次方程",
+    "note": "等式两边同时加减同一个数，等式仍成立。",
+    "count": 10
+  },
+  {
+    "grade": 7,
+    "subject": "数学",
+    "topic": "有理数加法",
+    "note": "升温用加法，初始温度的负号要保留。",
+    "count": 10
+  },
+  {
+    "grade": 7,
+    "subject": "数学",
+    "topic": "线段中点",
+    "note": "中点把线段分成两条等长线段。",
+    "count": 10
+  },
+  {
+    "grade": 7,
+    "subject": "数学",
+    "topic": "补角",
+    "note": "互补的两个角的和为 180°，互余为 90°。",
+    "count": 10
+  },
+  {
+    "grade": 7,
+    "subject": "数学",
+    "topic": "平面直角坐标系",
+    "note": "到哪条坐标轴的距离，就看与该轴垂直方向的坐标。",
+    "count": 10
+  },
+  {
+    "grade": 7,
+    "subject": "生物学",
+    "topic": "细胞结构",
+    "note": "细胞不同结构承担不同的功能。",
+    "count": 1
+  },
+  {
+    "grade": 7,
+    "subject": "生物学",
+    "topic": "人体消化",
+    "note": "小肠的结构特点与其吸收功能相适应。",
+    "count": 1
+  },
+  {
+    "grade": 7,
+    "subject": "生物学",
+    "topic": "植物生长",
+    "note": "根毛与根的吸收功能密切相关。",
+    "count": 1
+  },
+  {
+    "grade": 7,
+    "subject": "英语",
+    "topic": "一般现在时",
+    "note": "一般现在时注意第三人称单数形式。",
+    "count": 1
+  },
+  {
+    "grade": 7,
+    "subject": "英语",
+    "topic": "物主代词",
+    "note": "my 后面接名词，mine 可独立使用。",
+    "count": 1
+  },
+  {
+    "grade": 7,
+    "subject": "英语",
+    "topic": "时间介词",
+    "note": "时刻用 at，星期几用 on，月份常用 in。",
+    "count": 1
+  },
+  {
+    "grade": 7,
+    "subject": "语文",
+    "topic": "修辞",
+    "note": "判断拟人可看事物是否被赋予人的动作或情感。",
+    "count": 1
+  },
+  {
+    "grade": 7,
+    "subject": "语文",
+    "topic": "词性",
+    "note": "先找句中主体做了什么，再判断动词。",
+    "count": 1
+  },
+  {
+    "grade": 7,
+    "subject": "语文",
+    "topic": "标点",
+    "note": "问号用在疑问句或反问句末尾。",
+    "count": 1
+  },
+  {
+    "grade": 7,
+    "subject": "道德与法治",
+    "topic": "同伴交往",
+    "note": "讨论问题时区分观点与个人。",
+    "count": 1
+  },
+  {
+    "grade": 7,
+    "subject": "道德与法治",
+    "topic": "情绪管理",
+    "note": "合理表达情绪时也要尊重他人的权利。",
+    "count": 1
+  },
+  {
+    "grade": 7,
+    "subject": "道德与法治",
+    "topic": "集体生活",
+    "note": "合作既包括分工，也包括相互支持。",
+    "count": 1
+  },
+  {
+    "grade": 8,
+    "subject": "历史",
+    "topic": "近代史",
+    "note": "按事件发生时间梳理近代史。",
+    "count": 1
+  },
+  {
+    "grade": 8,
+    "subject": "历史",
+    "topic": "辛亥革命",
+    "note": "注意区分辛亥革命与后来发生的起义。",
+    "count": 1
+  },
+  {
+    "grade": 8,
+    "subject": "历史",
+    "topic": "现代史",
+    "note": "开国大典是识记这一年份的关键事件。",
+    "count": 1
+  },
+  {
+    "grade": 8,
+    "subject": "地理",
+    "topic": "中国河流",
+    "note": "复习河流时注意发源地、流向和入海口。",
+    "count": 1
+  },
+  {
+    "grade": 8,
+    "subject": "地理",
+    "topic": "中国地形",
+    "note": "我国许多大河自西向东流，与地势有关。",
+    "count": 1
+  },
+  {
+    "grade": 8,
+    "subject": "地理",
+    "topic": "省级行政区",
+    "note": "河北简称冀，省会石家庄。",
+    "count": 1
+  },
+  {
+    "grade": 8,
+    "subject": "数学",
+    "topic": "三角形内角和",
+    "note": "三角形的内角和为 180°。",
+    "count": 10
+  },
+  {
+    "grade": 8,
+    "subject": "数学",
+    "topic": "勾股定理",
+    "note": "勾股定理中，斜边是直角所对的边。",
+    "count": 10
+  },
+  {
+    "grade": 8,
+    "subject": "数学",
+    "topic": "一次函数",
+    "note": "把自变量的值代入函数表达式，按运算顺序计算。",
+    "count": 10
+  },
+  {
+    "grade": 8,
+    "subject": "数学",
+    "topic": "算术平均数",
+    "note": "算术平均数等于数据总和除以数据个数。",
+    "count": 10
+  },
+  {
+    "grade": 8,
+    "subject": "数学",
+    "topic": "完全平方公式",
+    "note": "完全平方公式中间一项是两数乘积的 2 倍。",
+    "count": 10
+  },
+  {
+    "grade": 8,
+    "subject": "数学",
+    "topic": "平行四边形",
+    "note": "平行四边形的对角相等，相邻内角互补。",
+    "count": 10
+  },
+  {
+    "grade": 8,
+    "subject": "物理",
+    "topic": "平均速度",
+    "note": "平均速度用总路程除以总时间。",
+    "count": 10
+  },
+  {
+    "grade": 8,
+    "subject": "物理",
+    "topic": "密度",
+    "note": "同种均匀物质在相同条件下，密度与取样大小无关。",
+    "count": 10
+  },
+  {
+    "grade": 8,
+    "subject": "物理",
+    "topic": "重力",
+    "note": "质量以 kg 计，重力以 N 计。",
+    "count": 10
+  },
+  {
+    "grade": 8,
+    "subject": "物理",
+    "topic": "压强",
+    "note": "压强等于压力除以受力面积。",
+    "count": 10
+  },
+  {
+    "grade": 8,
+    "subject": "生物学",
+    "topic": "动物分类",
+    "note": "不能只根据生活环境判断动物类群。",
+    "count": 1
+  },
+  {
+    "grade": 8,
+    "subject": "生物学",
+    "topic": "遗传现象",
+    "note": "遗传强调亲子代性状的相似性。",
+    "count": 1
+  },
+  {
+    "grade": 8,
+    "subject": "生物学",
+    "topic": "生态保护",
+    "note": "保护生物多样性要重视栖息地。",
+    "count": 1
+  },
+  {
+    "grade": 8,
+    "subject": "英语",
+    "topic": "比较级",
+    "note": "辅音字母加 y 结尾的双音节形容词常变 y 为 i 再加 er。",
+    "count": 1
+  },
+  {
+    "grade": 8,
+    "subject": "英语",
+    "topic": "过去进行时",
+    "note": "过去进行时由 was 或 were 加动词的现在分词构成。",
+    "count": 1
+  },
+  {
+    "grade": 8,
+    "subject": "英语",
+    "topic": "情态动词",
+    "note": "should 后不加 to，直接用动词原形。",
+    "count": 1
+  },
+  {
+    "grade": 8,
+    "subject": "语文",
+    "topic": "说明方法",
+    "note": "列数字可以准确说明事物的数量或规模。",
+    "count": 1
+  },
+  {
+    "grade": 8,
+    "subject": "语文",
+    "topic": "句子成分",
+    "note": "提取主干时先去掉修饰成分。",
+    "count": 1
+  },
+  {
+    "grade": 8,
+    "subject": "语文",
+    "topic": "文言词义",
+    "note": "理解代词要结合前文寻找指代对象。",
+    "count": 1
+  },
+  {
+    "grade": 8,
+    "subject": "道德与法治",
+    "topic": "网络生活",
+    "note": "传播信息前先核实来源和时间。",
+    "count": 1
+  },
+  {
+    "grade": 8,
+    "subject": "道德与法治",
+    "topic": "个人隐私",
+    "note": "收到他人个人信息后要妥善保管。",
+    "count": 1
+  },
+  {
+    "grade": 8,
+    "subject": "道德与法治",
+    "topic": "宪法",
+    "note": "宪法在国家法律体系中具有最高法律地位。",
+    "count": 1
+  },
+  {
+    "grade": 9,
+    "subject": "化学",
+    "topic": "溶质质量分数",
+    "note": "分母是溶液质量，包括溶质与溶剂。",
+    "count": 10
+  },
+  {
+    "grade": 9,
+    "subject": "化学",
+    "topic": "分子构成",
+    "note": "化学式中元素符号右下角的数字表示一个分子中该种原子的个数。",
+    "count": 10
+  },
+  {
+    "grade": 9,
+    "subject": "化学",
+    "topic": "质量守恒",
+    "note": "质量守恒计算只计入实际参加反应的物质。",
+    "count": 10
+  },
+  {
+    "grade": 9,
+    "subject": "化学",
+    "topic": "溶液稀释",
+    "note": "加水稀释时，溶质质量保持不变。",
+    "count": 10
+  },
+  {
+    "grade": 9,
+    "subject": "历史",
+    "topic": "古代文明",
+    "note": "把大河流域与文明遗存对应起来。",
+    "count": 1
+  },
+  {
+    "grade": 9,
+    "subject": "历史",
+    "topic": "工业革命",
+    "note": "区分蒸汽动力与后来广泛使用的电力。",
+    "count": 1
+  },
+  {
+    "grade": 9,
+    "subject": "历史",
+    "topic": "文艺复兴",
+    "note": "将文艺复兴时期的人物与代表作品对应记忆。",
+    "count": 1
+  },
+  {
+    "grade": 9,
+    "subject": "数学",
+    "topic": "一元二次方程",
+    "note": "乘积为零，至少有一个因式为零。",
+    "count": 10
+  },
+  {
+    "grade": 9,
+    "subject": "数学",
+    "topic": "二次函数",
+    "note": "开口向上的抛物线在顶点取得最小值。",
+    "count": 10
+  },
+  {
+    "grade": 9,
+    "subject": "数学",
+    "topic": "反比例函数",
+    "note": "反比例函数 y = k/x 中，xy 的积为常数 k。",
+    "count": 10
+  },
+  {
+    "grade": 9,
+    "subject": "数学",
+    "topic": "圆周角",
+    "note": "应用圆周角定理时先确认两个角所对的是同一条弧。",
+    "count": 10
+  },
+  {
+    "grade": 9,
+    "subject": "数学",
+    "topic": "相似三角形",
+    "note": "相似三角形的面积比等于相似比的平方。",
+    "count": 10
+  },
+  {
+    "grade": 9,
+    "subject": "数学",
+    "topic": "随机事件的概率",
+    "note": "每个结果等可能时，所求概率等于有利结果数除以总结果数。",
+    "count": 10
+  },
+  {
+    "grade": 9,
+    "subject": "物理",
+    "topic": "欧姆定律",
+    "note": "同一电阻两端电压和通过它的电流必须取自同一状态。",
+    "count": 10
+  },
+  {
+    "grade": 9,
+    "subject": "物理",
+    "topic": "电功率",
+    "note": "用实际电压与实际电流的乘积计算实际功率。",
+    "count": 10
+  },
+  {
+    "grade": 9,
+    "subject": "物理",
+    "topic": "电能",
+    "note": "用 W 和 s 计算电能时，结果单位为 J。",
+    "count": 10
+  },
+  {
+    "grade": 9,
+    "subject": "物理",
+    "topic": "串联电阻",
+    "note": "串联电路的总电阻等于各部分电阻之和。",
+    "count": 10
+  },
+  {
+    "grade": 9,
+    "subject": "英语",
+    "topic": "被动语态",
+    "note": "一般过去时的被动语态用 was 或 were 加过去分词。",
+    "count": 1
+  },
+  {
+    "grade": 9,
+    "subject": "英语",
+    "topic": "定语从句",
+    "note": "关系代词 who 可指人并在从句中作主语。",
+    "count": 1
+  },
+  {
+    "grade": 9,
+    "subject": "英语",
+    "topic": "宾语从句",
+    "note": "疑问词引导的宾语从句通常使用陈述语序。",
+    "count": 1
+  },
+  {
+    "grade": 9,
+    "subject": "语文",
+    "topic": "论证方法",
+    "note": "分清作者的观点和用来支撑观点的材料。",
+    "count": 1
+  },
+  {
+    "grade": 9,
+    "subject": "语文",
+    "topic": "复句关系",
+    "note": "结合关联词和句意判断分句关系。",
+    "count": 1
+  },
+  {
+    "grade": 9,
+    "subject": "语文",
+    "topic": "叙述视角",
+    "note": "叙述人称要看叙述者以什么身份讲述。",
+    "count": 1
+  },
+  {
+    "grade": 9,
+    "subject": "道德与法治",
+    "topic": "绿色发展",
+    "note": "绿色生活可从节约用水、用电和粮食做起。",
+    "count": 1
+  },
+  {
+    "grade": 9,
+    "subject": "道德与法治",
+    "topic": "公共参与",
+    "note": "提出公共建议应以事实为依据。",
+    "count": 1
+  },
+  {
+    "grade": 9,
+    "subject": "道德与法治",
+    "topic": "文化传承",
+    "note": "传播文化时应尊重事实和创作者权益。",
+    "count": 1
+  }
+]

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import type { MetaResponse, Overview, User } from '../api'
+import GradeSelect from './GradeSelect.vue'
 
 const props = defineProps<{
   user: User
@@ -19,8 +20,6 @@ const emit = defineEmits<{
   (e: 'retry-overview'): void
   (e: 'refresh-meta'): void
 }>()
-
-const gradeLabels: Record<number, string> = { 7: '七', 8: '八', 9: '九' }
 
 // 问候语按当前小时切换
 const hour = new Date().getHours()
@@ -41,6 +40,13 @@ watch(
   { immediate: true },
 )
 const currentGrade = computed(() => grades.value.find((g) => g.grade === grade.value) ?? null)
+// 各年级已练题数（overview 未加载时不提供，下拉菜单只显示学科/题数）
+const homeAttempted = computed<((g: number) => number) | undefined>(() => {
+  if (!props.overview) return undefined
+  const map = new Map<number, number>()
+  for (const s of props.overview.subjects) map.set(s.grade, (map.get(s.grade) ?? 0) + s.attempted)
+  return (g: number) => map.get(g) ?? 0
+})
 // 主学科卡 = 题量最多的学科；其余学科保持题库顺序 2 列排列
 const primary = computed(() => {
   let best: { subject: string; count: number; topics: { topic: string; count: number }[] } | null = null
@@ -206,18 +212,7 @@ function openQuick(key: string) {
         <h2>选择学科</h2>
         <span>共 {{ totalSubjects }} 个学科 · {{ totalQuestions }} 题</span>
       </div>
-      <div class="seg" role="tablist" aria-label="年级">
-        <button
-          v-for="g in grades"
-          :key="g.grade"
-          role="tab"
-          :aria-selected="grade === g.grade"
-          :class="{ active: grade === g.grade }"
-          @click="grade = g.grade"
-        >
-          {{ gradeLabels[g.grade] }}年级
-        </button>
-      </div>
+      <GradeSelect :model-value="grade" :grades="grades" :attempted="homeAttempted" @update:model-value="grade = $event" />
 
       <template v-if="primary">
         <button class="subj-main" type="button" @click="pickSubject(primary.subject)">

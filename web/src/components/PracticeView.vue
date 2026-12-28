@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import * as api from '../api'
 import type { MetaResponse, Overview, PublicQuestion, Stats } from '../api'
 import QuizSession from './QuizSession.vue'
+import GradeSelect from './GradeSelect.vue'
 
 type SizeKey = '10' | '20' | 'all'
 
@@ -57,6 +58,13 @@ const session = ref<PracticeSession | null>(null)
 
 const grades = computed(() => (props.meta?.grades ?? []).filter((g) => g.subjects.length > 0))
 const currentGrade = computed(() => grades.value.find((g) => g.grade === grade.value) ?? null)
+// 各年级已练题数（overview 未加载时不提供，下拉菜单只显示学科/题数）
+const attemptedByGrade = computed<((g: number) => number) | undefined>(() => {
+  if (!props.overview) return undefined
+  const map = new Map<number, number>()
+  for (const s of props.overview.subjects) map.set(s.grade, (map.get(s.grade) ?? 0) + s.attempted)
+  return (g: number) => map.get(g) ?? 0
+})
 const subjects = computed(() => currentGrade.value?.subjects ?? [])
 const currentSubject = computed(() => subjects.value.find((s) => s.subject === subject.value) ?? null)
 
@@ -356,19 +364,7 @@ function reloadAll() {
         <span class="badge">测试版</span>
       </div>
 
-      <div class="seg" role="tablist" aria-label="年级">
-        <button
-          v-for="g in [7, 8, 9]"
-          :key="g"
-          role="tab"
-          :aria-selected="grade === g"
-          :class="{ active: grade === g }"
-          :disabled="!grades.some((x) => x.grade === g)"
-          @click="pickGrade(g)"
-        >
-          {{ gradeLabels[g] }}年级
-        </button>
-      </div>
+      <GradeSelect :model-value="grade" :grades="grades" :attempted="attemptedByGrade" @update:model-value="pickGrade" />
 
       <div class="chips subject-chips" role="tablist" aria-label="学科">
         <button

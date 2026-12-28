@@ -104,8 +104,38 @@
   .tabs button { height:28px; padding:0 11px; border-radius:8px; display:grid; place-items:center; font-size:12.5px; font-weight:700; color:var(--ink-2); white-space:nowrap; flex:none; }
   .tabs button.on { background:#fff; color:var(--green-800); box-shadow:0 1px 3px rgba(18,51,44,.1); }
 
+  /* ---------- 年级下拉选择器（概览 / 学科与上架） ---------- */
+  .asel { position:relative; }
+  .asel-btn { height:38px; padding:0 8px 0 7px; border-radius:11px; border:1px solid #d3e1db; background:#fff; display:inline-flex; align-items:center; gap:8px; box-shadow:0 6px 14px -12px rgba(18,51,44,.45); white-space:nowrap; transition:border-color .16s, box-shadow .16s; }
+  .asel-btn:hover { border-color:#b9d8cd; }
+  .asel-btn .g-ico { width:24px; height:24px; flex:none; border-radius:7px; display:grid; place-items:center; font-size:11.5px; font-weight:800; color:#fff; background:linear-gradient(140deg,#10a080,#076b56); font-variant-numeric:tabular-nums; }
+  .asel-btn .g-ico.all { background:var(--green-50); color:var(--green-700); }
+  .asel-btn b { font-size:13.5px; font-weight:800; white-space:nowrap; }
+  .asel-btn small { font-size:12px; color:var(--muted); white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .asel-btn .g-chev { width:22px; height:22px; flex:none; display:grid; place-items:center; color:#557069; border-radius:7px; background:#f1f6f3; transition:transform .18s, background .18s, color .18s; }
+  .asel-btn.open { border-color:#7ec9b3; box-shadow:0 0 0 3px rgba(10,143,116,.14); }
+  .asel-btn.open .g-chev { background:var(--green-50); color:var(--green-700); transform:rotate(180deg); }
+  .asel-menu { position:absolute; right:0; top:46px; width:312px; max-width:calc(100vw - 24px); z-index:30; background:#fff; border:1px solid var(--line); border-radius:16px; padding:7px; box-shadow:0 26px 50px -22px rgba(18,51,44,.42), 0 2px 6px rgba(18,51,44,.06); }
+  .asel-menu.left { right:auto; left:0; }
+  .asel-menu .m-head { display:flex; justify-content:space-between; gap:8px; padding:4px 8px 6px; font-size:11.5px; color:var(--muted); }
+  .a-opt { display:flex; align-items:center; gap:9px; width:100%; padding:7px 8px; border-radius:11px; text-align:left; transition:background .12s; }
+  .a-opt + .a-opt { margin-top:2px; }
+  .a-opt .g-ico { width:30px; height:30px; flex:none; border-radius:9px; display:grid; place-items:center; font-size:13px; font-weight:800; color:var(--green-700); background:var(--green-50); font-variant-numeric:tabular-nums; }
+  .a-opt .g-txt { flex:1; min-width:0; }
+  .a-opt b { display:block; font-size:13.5px; font-weight:800; line-height:1.4; }
+  .a-opt small { display:block; font-size:11.5px; color:var(--muted); margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-variant-numeric:tabular-nums; }
+  .a-opt small em { font-style:normal; color:var(--green-700); font-weight:700; }
+  .a-opt .g-check { width:20px; height:20px; border-radius:50%; display:grid; place-items:center; flex:none; }
+  .a-opt.sel { background:#e9f6f1; }
+  .a-opt.sel .g-ico { background:linear-gradient(140deg,#10a080,#076b56); color:#fff; }
+  .a-opt.sel .g-check { background:var(--green-600); color:#fff; }
+  .a-opt.hover { background:#f5f9f7; }
+  .a-opt:focus-visible { outline:none; }
+
   /* ---------- 表格 ---------- */
   .tbl-wrap { overflow-x:auto; }
+  /* 面板不再用 overflow:hidden（否则会裁剪年级下拉菜单），由末块表格自己裁剪底部圆角 */
+  .panel > .tbl-wrap:last-child { border-radius:0 0 18px 18px; }
   table.ptable { width:100%; border-collapse:collapse; }
   .ptable th { text-align:left; font-size:12px; font-weight:700; color:var(--muted); padding:8px 14px; background:#f8faf9; border-top:1px solid var(--line-soft); border-bottom:1px solid var(--line-soft); white-space:nowrap; }
   .ptable td { padding:9px 14px; font-size:13.5px; border-bottom:1px solid #f0f4f2; vertical-align:middle; white-space:nowrap; }
@@ -246,7 +276,7 @@
 
   /* ---------- 学科与上架 ---------- */
   .subj-head { padding:13px 18px; }
-  #subjQ { height:36px; border:1px solid var(--line-strong); border-radius:10px; padding:0 12px; font-size:13px; width:220px; max-width:100%; background:#fff; }
+  #subjQ { height:36px; border:1px solid var(--line-strong); border-radius:10px; padding:0 12px; font-size:13px; width:auto; flex:1 1 160px; min-width:140px; max-width:240px; margin-left:auto; background:#fff; }
 
   /* ---------- 操作日志 ---------- */
   .log-panel { padding:14px 16px 4px; }
@@ -432,13 +462,13 @@
         <div class="err-bar" id="ovErr" hidden></div>
         <div class="kpis" id="kpis"></div>
         <div class="cols">
-          <section class="panel" style="overflow:hidden">
+          <section class="panel">
             <div class="panel-head">
               <div>
                 <h2>各年级学科上架进度</h2>
                 <p>批量操作前请先确认已抽查题目；按学科整组通过并上架</p>
               </div>
-              <div class="tabs" id="dashGradeTabs" role="tablist" aria-label="年级筛选"></div>
+              <div id="dashGradeTabs"></div>
             </div>
             <div class="tbl-wrap"><table class="ptable" id="dashTable"></table></div>
             <button class="foot-link" type="button" data-act="go" data-view="subjects"><span>查看全部学科</span><span aria-hidden="true">→</span></button>
@@ -520,9 +550,9 @@
           </div>
           <span class="page-count" id="subjCount"></span>
         </div>
-        <div class="panel" style="overflow:hidden">
+        <div class="panel">
           <div class="panel-head subj-head">
-            <div class="tabs" id="subjTabs" role="tablist" aria-label="年级筛选"></div>
+            <div id="subjTabs"></div>
             <input id="subjQ" type="search" placeholder="搜索学科，如：数学" aria-label="搜索学科" />
           </div>
           <div class="tbl-wrap"><table class="ptable" id="subjTable"></table></div>
@@ -720,6 +750,66 @@
   function closeMeMenu() {
     $('meMenu').hidden = true
     $('meBtn').setAttribute('aria-expanded', 'false')
+  }
+
+  // ------------------------------------------------------------ 年级下拉（.asel）交互
+
+  function aselOptions(asel) {
+    return Array.prototype.slice.call(asel.querySelectorAll('.a-opt'))
+  }
+  function setAselHover(asel, idx) {
+    var opts = aselOptions(asel)
+    if (!opts.length) return
+    idx = Math.max(0, Math.min(opts.length - 1, idx))
+    opts.forEach(function (o, i) { o.classList.toggle('hover', i === idx) })
+    asel.setAttribute('data-active', String(idx))
+  }
+  function aselActive(asel) {
+    var opts = aselOptions(asel)
+    var i = parseInt(asel.getAttribute('data-active'), 10)
+    if (isNaN(i) || i < 0 || i >= opts.length) {
+      i = 0
+      for (var k = 0; k < opts.length; k++) if (opts[k].classList.contains('sel')) { i = k; break }
+    }
+    return i
+  }
+  function closeGradeMenus(except) {
+    var any = false
+    document.querySelectorAll('.asel.open').forEach(function (asel) {
+      if (except && asel === except) return
+      asel.classList.remove('open')
+      asel.removeAttribute('data-active')
+      var btn = asel.querySelector('.asel-btn')
+      if (btn) btn.setAttribute('aria-expanded', 'false')
+      var menu = asel.querySelector('.asel-menu')
+      if (menu) menu.hidden = true
+      aselOptions(asel).forEach(function (o) { o.classList.remove('hover') })
+      any = true
+    })
+    return any
+  }
+  function openAsel(asel) {
+    closeGradeMenus(asel)
+    var opts = aselOptions(asel)
+    if (!opts.length) return
+    var sel = 0
+    for (var k = 0; k < opts.length; k++) if (opts[k].classList.contains('sel')) { sel = k; break }
+    asel.classList.add('open')
+    var btn = asel.querySelector('.asel-btn')
+    if (btn) btn.setAttribute('aria-expanded', 'true')
+    var menu = asel.querySelector('.asel-menu')
+    if (menu) menu.hidden = false
+    setAselHover(asel, sel)
+  }
+  function toggleAsel(asel) {
+    if (!asel) return
+    if (asel.classList.contains('open')) closeGradeMenus()
+    else openAsel(asel)
+  }
+  function focusGradeBtn(boxId) {
+    var box = $(boxId)
+    var btn = box ? box.querySelector('.asel-btn') : null
+    if (btn) btn.focus()
   }
 
   function resetData() {
@@ -1036,14 +1126,57 @@
       '</div></td></tr>'
   }
 
-  function renderDashTabs() {
-    var box = $('dashGradeTabs')
+  var GRADE_OPTIONS = [['all', '全部年级', '全'], ['7', '七年级', '7'], ['8', '八年级', '8'], ['9', '九年级', '9']]
+
+  // 年级下拉统计口径全部来自 summary：全部 = 汇总；某年级 = 该年级各组之和
+  function gradeStats(grade) {
+    var groups = state.summary ? state.summary.groups : []
+    var totals = state.summary ? state.summary.totals : null
+    if (grade === 'all') {
+      return {
+        subjects: groups.length,
+        questions: groups.reduce(function (n, g) { return n + (Number(g.total) || 0) }, 0),
+        published: totals ? (Number(totals.published) || 0) : 0
+      }
+    }
+    var list = groups.filter(function (g) { return String(g.grade) === String(grade) })
+    return {
+      subjects: list.length,
+      questions: list.reduce(function (n, g) { return n + (Number(g.total) || 0) }, 0),
+      published: list.reduce(function (n, g) { return n + (Number(g.published) || 0) }, 0)
+    }
+  }
+
+  var GRADE_CHEV = '<span class="g-chev" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>'
+  var GRADE_CHECK = '<span class="g-check" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span>'
+
+  function renderGradeSelect(box, cur, act, menuClass, menuId, listLabel) {
     if (!box) return
-    var cur = state.dashGrade
-    box.innerHTML = [['all', '全部'], ['7', '七'], ['8', '八'], ['9', '九']].map(function (t) {
-      var on = String(cur) === t[0]
-      return '<button type="button" role="tab" aria-selected="' + (on ? 'true' : 'false') + '" class="' + (on ? 'on' : '') + '" data-act="dash-grade" data-grade="' + t[0] + '">' + t[1] + '</button>'
+    cur = String(cur == null ? 'all' : cur)
+    if (!GRADE_OPTIONS.some(function (o) { return o[0] === cur })) cur = 'all'
+    var curOpt = GRADE_OPTIONS.filter(function (o) { return o[0] === cur })[0]
+    var curStats = gradeStats(cur)
+    var opts = GRADE_OPTIONS.map(function (o) {
+      var st = gradeStats(o[0]), on = o[0] === cur
+      return '<button type="button" role="option" id="' + menuId + '-opt-' + o[0] + '" class="a-opt' + (on ? ' sel' : '') + '" aria-selected="' + (on ? 'true' : 'false') + '" tabindex="-1" data-act="' + act + '" data-grade="' + o[0] + '">' +
+        '<span class="g-ico' + (o[0] === 'all' ? ' all' : '') + '" aria-hidden="true">' + o[2] + '</span>' +
+        '<span class="g-txt"><b>' + o[1] + '</b><small>' + st.subjects + ' 个学科 · ' + st.questions + ' 题 · <em>已上架 ' + st.published + '</em></small></span>' +
+        (on ? GRADE_CHECK : '<span class="g-check" aria-hidden="true"></span>') +
+      '</button>'
     }).join('')
+    box.innerHTML = '<div class="asel" data-asel="' + act + '">' +
+      '<button type="button" class="asel-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="' + menuId + '" aria-label="' + listLabel + '，当前：' + curOpt[1] + '">' +
+        '<span class="g-ico' + (cur === 'all' ? ' all' : '') + '" aria-hidden="true">' + curOpt[2] + '</span>' +
+        '<b>' + curOpt[1] + '</b><small>' + curStats.subjects + ' 个学科 · ' + curStats.questions + ' 题</small>' + GRADE_CHEV +
+      '</button>' +
+      '<div class="asel-menu' + (menuClass ? ' ' + menuClass : '') + '" id="' + menuId + '" role="listbox" aria-label="' + listLabel + '" hidden>' +
+        '<div class="m-head" aria-hidden="true"><span>按年级筛选</span><span>学科 · 题数 · 已上架</span></div>' + opts +
+      '</div>' +
+    '</div>'
+  }
+
+  function renderDashTabs() {
+    renderGradeSelect($('dashGradeTabs'), state.dashGrade, 'dash-grade', '', 'dashGradeMenu', '按年级筛选')
   }
 
   function renderDash() {
@@ -1116,13 +1249,7 @@
   }
 
   function renderSubjects() {
-    var tabs = $('subjTabs')
-    if (tabs) {
-      tabs.innerHTML = [['all', '全部'], ['7', '七'], ['8', '八'], ['9', '九']].map(function (t) {
-        var on = String(state.subjGrade) === t[0]
-        return '<button type="button" role="tab" aria-selected="' + (on ? 'true' : 'false') + '" class="' + (on ? 'on' : '') + '" data-act="subj-grade" data-grade="' + t[0] + '">' + t[1] + '</button>'
-      }).join('')
-    }
+    renderGradeSelect($('subjTabs'), state.subjGrade, 'subj-grade', 'left', 'subjGradeMenu', '按年级筛选')
     var tbl = $('subjTable'), cnt = $('subjCount')
     if (!state.summary) {
       cnt.textContent = ''
@@ -1497,6 +1624,10 @@
   // ------------------------------------------------------------ 事件委托
 
   function onClick(e) {
+    var aselBtn = e.target && e.target.closest ? e.target.closest('.asel-btn') : null
+    if (aselBtn) { toggleAsel(aselBtn.closest('.asel')); return }
+    // 点击下拉面板之外才关闭；面板内部（选项、表头、留白）不触发外部关闭
+    if (!(e.target && e.target.closest && e.target.closest('.asel'))) closeGradeMenus()
     var el = e.target && e.target.closest ? e.target.closest('[data-act], [data-batch], #settingsBtn, #settingsClose, #meBtn, #logoutBtn') : null
     if (!el) {
       if (!$('meMenu').hidden && !e.target.closest('#meMenu')) closeMeMenu()
@@ -1539,9 +1670,9 @@
       case 'retry-logs': loadLogsAll(); break
       case 'retry-list': loadList(); break
       case 'dash-grade':
-        state.dashGrade = el.getAttribute('data-grade') || 'all'; renderDash(); break
+        state.dashGrade = el.getAttribute('data-grade') || 'all'; renderDash(); focusGradeBtn('dashGradeTabs'); break
       case 'subj-grade':
-        state.subjGrade = el.getAttribute('data-grade') || 'all'; renderSubjects(); break
+        state.subjGrade = el.getAttribute('data-grade') || 'all'; renderSubjects(); focusGradeBtn('subjTabs'); break
       case 'group-batch': {
         doBatch(el.getAttribute('data-batch'), el.getAttribute('data-grade'), el.getAttribute('data-subject')); break
       }
@@ -1587,6 +1718,7 @@
     if (e.key === 'Escape') {
       if (!$('settingsModal').hidden) { closeSettings(); return }
       if (!$('meMenu').hidden) { closeMeMenu(); return }
+      if (closeGradeMenus()) return
       if (state.selectedId) { closeDrawer() }
     }
     if (e.key === 'Enter' || e.key === ' ') {
@@ -1611,7 +1743,7 @@
   $('fSubject').addEventListener('change', function () { applyFilter() })
   $('bGrade').addEventListener('change', function () { fillSubjectSelects() })
   $('subjQ').addEventListener('input', function () { state.subjQ = $('subjQ').value; renderSubjects() })
-  document.querySelectorAll('#dashGradeTabs, #subjTabs, #statusTabs, #logChips').forEach(function (box) {
+  document.querySelectorAll('#statusTabs, #logChips').forEach(function (box) {
     box.addEventListener('keydown', function (e) {
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
       var items = Array.prototype.slice.call(box.querySelectorAll('button'))
@@ -1620,6 +1752,42 @@
       e.preventDefault()
       var next = items[(i + (e.key === 'ArrowRight' ? 1 : items.length - 1)) % items.length]
       if (next) next.focus()
+    })
+  })
+  // 年级下拉：触发器聚焦时 ↑/↓ 开合与移动高亮、Home/End 首尾、Enter/Space 选中、Esc/Tab 关闭
+  document.querySelectorAll('#dashGradeTabs, #subjTabs').forEach(function (box) {
+    box.addEventListener('keydown', function (e) {
+      var asel = e.target && e.target.closest ? e.target.closest('.asel') : null
+      if (!asel || !box.contains(asel)) return
+      var open = asel.classList.contains('open')
+      var opts = aselOptions(asel)
+      var btn = asel.querySelector('.asel-btn')
+      if (e.key === 'Tab') { if (open) closeGradeMenus(); return }
+      if (e.key === 'Escape') {
+        if (open) { e.preventDefault(); e.stopPropagation(); closeGradeMenus(); if (btn) btn.focus() }
+        return
+      }
+      if (e.target !== btn) return
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault()
+        if (!open) openAsel(asel)
+        else setAselHover(asel, (aselActive(asel) + (e.key === 'ArrowDown' ? 1 : -1) + opts.length) % opts.length)
+      } else if (e.key === 'Home' || e.key === 'End') {
+        if (!open) return
+        e.preventDefault()
+        setAselHover(asel, e.key === 'Home' ? 0 : opts.length - 1)
+      } else if (e.key === 'Enter' || e.key === ' ') {
+        if (!open) return
+        e.preventDefault()
+        var opt = opts[aselActive(asel)]
+        if (opt) opt.click()
+      }
+    })
+    box.addEventListener('mouseover', function (e) {
+      var opt = e.target && e.target.closest ? e.target.closest('.a-opt') : null
+      var asel = opt ? opt.closest('.asel') : null
+      if (!asel || !box.contains(asel) || !asel.classList.contains('open')) return
+      setAselHover(asel, aselOptions(asel).indexOf(opt))
     })
   })
 

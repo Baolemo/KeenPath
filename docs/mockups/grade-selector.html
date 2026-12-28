@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>小橘练习 · 年级下拉选择器效果图</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --ink: #12332c; --ink-2: #3d5750; --muted: #6a807a; --line: #e2ebe6; --line-strong: #cddbd5;
+    --green-800: #065a49; --green-700: #00795f; --green-600: #0a8f74; --green-50: #e6f5ef;
+    --orange-500: #ff9d2e; --orange-600: #ee8614; --orange-100: #fff1da;
+    --font: "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+  }
+  body { width: 1440px; height: 900px; overflow: hidden; background: #eef2ef; font-family: var(--font); color: var(--ink); -webkit-font-smoothing: antialiased; }
+  .board { width: 1440px; height: 900px; padding: 28px 34px; display: flex; gap: 36px; background:
+      radial-gradient(900px 420px at 8% 0%, #dff0e8 0%, transparent 62%),
+      radial-gradient(700px 380px at 96% 100%, #fde9cf 0%, transparent 60%), #f1f4f2; }
+  .col-title { font-size: 15px; font-weight: 800; letter-spacing: .2px; color: var(--ink); display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .col-title i { width: 8px; height: 8px; border-radius: 50%; background: var(--orange-500); }
+
+  /* ---------- phone ---------- */
+  .phones { display: flex; gap: 24px; flex: none; }
+  .phone { width: 392px; height: 844px; border-radius: 42px; background: #f7faf8; border: 1px solid #d8e3de; box-shadow: 0 26px 50px -34px rgba(18,51,44,.5); overflow: hidden; position: relative; }
+  .phone-in { padding: 22px 18px 0; }
+  .hello { display: flex; align-items: center; gap: 10px; padding: 4px 2px 12px; }
+  .mark { position: relative; width: 40px; height: 40px; flex: none; border-radius: 50%; background: radial-gradient(circle at 34% 30%, #ffc56b, #ff9a1f 72%); }
+  .mark::after { content: ""; position: absolute; top: -4px; right: 3px; width: 16px; height: 10px; border-radius: 100% 0 100% 0; background: linear-gradient(135deg, #59c98f, #1f8a5e); transform: rotate(12deg); }
+  .hello h1 { font-size: 17.5px; font-weight: 800; line-height: 1.3; }
+  .hello p { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .hello .badge { margin-left: auto; }
+  .badge { height: 26px; padding: 0 10px; border-radius: 999px; background: var(--orange-100); color: #a65f07; font-size: 11.5px; font-weight: 800; display: inline-flex; align-items: center; }
+
+  .today { border-radius: 22px; padding: 15px 16px 13px; color: #fff; background: linear-gradient(135deg, #0a8f74 0%, #076b56 52%, #05483c 100%); position: relative; overflow: hidden; box-shadow: 0 14px 26px -18px rgba(6,90,73,.7); }
+  .today::before, .today::after { content: ""; position: absolute; border-radius: 50%; background: rgba(255,255,255,.07); }
+  .today::before { width: 150px; height: 150px; right: -48px; top: -52px; }
+  .today::after { width: 130px; height: 130px; right: 46px; bottom: -92px; }
+  .today-top { display: flex; justify-content: space-between; font-size: 12px; color: rgba(255,255,255,.82); }
+  .today-top b { font-weight: 800; }
+  .today-mid { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }
+  .today-num b { font-size: 36px; font-weight: 800; letter-spacing: -.5px; font-variant-numeric: tabular-nums; }
+  .today-num span { font-size: 13px; color: rgba(255,255,255,.75); margin-left: 4px; }
+  .today-meta { font-size: 12.5px; color: rgba(255,255,255,.85); margin-top: 3px; }
+  .today-meta b { color: #ffc46b; font-weight: 800; }
+  .ring { position: relative; width: 68px; height: 68px; }
+  .ring span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 15px; font-weight: 800; color: #ffc46b; }
+  .today-bottom { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; padding-top: 11px; border-top: 1px solid rgba(255,255,255,.16); }
+  .today-bottom p { font-size: 12.5px; color: rgba(255,255,255,.86); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .btn-light { flex: none; height: 34px; padding: 0 14px; border-radius: 999px; background: #fff; color: var(--green-800); font-size: 13px; font-weight: 800; display: inline-flex; align-items: center; gap: 5px; }
+
+  .sec-head { display: flex; align-items: baseline; justify-content: space-between; margin: 16px 2px 9px; }
+  .sec-head h2 { font-size: 16px; font-weight: 800; }
+  .sec-head span { font-size: 12px; color: var(--muted); }
+
+  /* ---------- 下拉选择器（学生端） ---------- */
+  .gsel { position: relative; }
+  .gsel-btn { width: 100%; height: 52px; border-radius: 16px; border: 1px solid #d3e1db; background: #fff; display: flex; align-items: center; gap: 10px; padding: 0 12px 0 10px; box-shadow: 0 8px 18px -15px rgba(18,51,44,.5); text-align: left; }
+  .gsel-btn .g-ico { width: 32px; height: 32px; flex: none; border-radius: 10px; display: grid; place-items: center; font-size: 14px; font-weight: 800; color: #fff; background: linear-gradient(140deg, #10a080, #076b56); font-variant-numeric: tabular-nums; }
+  .gsel-btn .g-name { font-size: 15.5px; font-weight: 800; color: var(--ink); }
+  .gsel-btn .g-sub { font-size: 12px; color: var(--muted); margin-left: 2px; white-space: nowrap; }
+  .gsel-btn .g-chev { margin-left: auto; color: #557069; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: #f1f6f3; }
+  .gsel-btn.open { border-color: #7ec9b3; box-shadow: 0 0 0 3px rgba(10,143,116,.14); }
+  .gsel-btn.open .g-chev { background: var(--green-50); color: var(--green-700); transform: rotate(180deg); }
+
+  .gsel-menu { position: absolute; left: 0; right: 0; top: 58px; z-index: 20; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 8px; box-shadow: 0 26px 50px -22px rgba(18,51,44,.42), 0 2px 6px rgba(18,51,44,.06); }
+  .gsel-menu .m-head { display: flex; justify-content: space-between; padding: 4px 8px 7px; font-size: 11.5px; color: var(--muted); }
+  .g-opt { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 8px; border-radius: 13px; }
+  .g-opt + .g-opt { margin-top: 2px; }
+  .g-opt .g-ico { width: 36px; height: 36px; flex: none; border-radius: 11px; display: grid; place-items: center; font-size: 15px; font-weight: 800; color: var(--green-700); background: var(--green-50); font-variant-numeric: tabular-nums; }
+  .g-opt .g-txt { min-width: 0; flex: 1; }
+  .g-opt b { display: block; font-size: 14.5px; font-weight: 800; color: var(--ink); }
+  .g-opt small { display: block; font-size: 12px; color: var(--muted); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .g-opt small em { font-style: normal; color: #c46f0a; font-weight: 700; }
+  .g-opt .g-check { width: 22px; height: 22px; flex: none; border-radius: 50%; display: grid; place-items: center; }
+  .g-opt.sel { background: #e9f6f1; }
+  .g-opt.sel .g-ico { background: linear-gradient(140deg, #10a080, #076b56); color: #fff; }
+  .g-opt.sel .g-check { background: var(--green-600); color: #fff; }
+  .g-opt.hover { background: #f5f9f7; }
+  .g-opt.dis { opacity: .45; }
+
+  .subj-main { width: 100%; display: flex; align-items: center; gap: 12px; background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 14px 14px 14px 13px; margin-top: 12px; box-shadow: 0 12px 26px -24px rgba(18,51,44,.5); }
+  .subj-ico { width: 46px; height: 46px; flex: none; border-radius: 14px; display: grid; place-items: center; color: #fff; font-size: 19px; font-weight: 800; background: linear-gradient(140deg, #ffb24d, #f08c1c); }
+  .subj-main .body { flex: 1; min-width: 0; }
+  .subj-main .row { display: flex; align-items: baseline; justify-content: space-between; }
+  .subj-main h3 { font-size: 17px; font-weight: 800; }
+  .subj-main .row span { font-size: 12.5px; color: var(--muted); }
+  .subj-main .bar { display: block; height: 6px; border-radius: 99px; background: #e8efec; margin-top: 9px; overflow: hidden; }
+  .subj-main .bar i { display: block; height: 100%; width: 8%; border-radius: 99px; background: linear-gradient(90deg, #17a587, #0a8f74); }
+  .subj-main .chev { color: #9db0aa; font-size: 20px; line-height: 1; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 10px; }
+  .subj { display: flex; align-items: center; justify-content: space-between; gap: 4px; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 11px 10px 11px 13px; text-align: left; }
+  .subj b { display: block; font-size: 14px; font-weight: 800; }
+  .subj small { display: block; font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+  .subj .chev { color: #9db0aa; font-size: 18px; }
+  .dimmed { opacity: .55; }
+
+  /* ---------- admin ---------- */
+  .admin { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
+  .panel { background: #fff; border: 1px solid #e6ede9; border-radius: 18px; box-shadow: 0 12px 28px -26px rgba(18,51,44,.4); position: relative; }
+  .ph { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 15px 18px 13px; border-bottom: 1px solid #eef3f0; position: relative; }
+  .ph h2 { font-size: 16px; font-weight: 800; }
+  .ph p { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+  .ph-r { display: flex; align-items: center; gap: 10px; flex: none; padding-top: 4px; }
+
+  .asel { position: relative; }
+  .asel-btn { height: 38px; padding: 0 8px 0 7px; border-radius: 11px; border: 1px solid #d3e1db; background: #fff; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 6px 14px -12px rgba(18,51,44,.45); }
+  .asel-btn .g-ico { width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center; font-size: 11.5px; font-weight: 800; color: #fff; background: linear-gradient(140deg, #10a080, #076b56); }
+  .asel-btn .g-ico.all { background: #e6f5ef; color: var(--green-700); }
+  .asel-btn b { font-size: 13.5px; font-weight: 800; white-space: nowrap; }
+  .asel-btn small { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .subj-head .cap { white-space: nowrap; }
+  .search span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .asel-btn .g-chev { width: 22px; height: 22px; display: grid; place-items: center; color: #557069; border-radius: 7px; background: #f1f6f3; }
+  .asel-btn.open { border-color: #7ec9b3; box-shadow: 0 0 0 3px rgba(10,143,116,.14); }
+  .asel-btn.open .g-chev { background: var(--green-50); color: var(--green-700); transform: rotate(180deg); }
+
+  .asel-menu { position: absolute; right: 0; top: 46px; width: 312px; z-index: 30; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 7px; box-shadow: 0 26px 50px -22px rgba(18,51,44,.42), 0 2px 6px rgba(18,51,44,.06); }
+  .asel-menu.left { right: auto; left: 0; }
+  .asel-menu .m-head { display: flex; justify-content: space-between; padding: 4px 8px 6px; font-size: 11.5px; color: var(--muted); }
+  .a-opt { display: flex; align-items: center; gap: 9px; padding: 7px 8px; border-radius: 11px; }
+  .a-opt + .a-opt { margin-top: 2px; }
+  .a-opt .g-ico { width: 30px; height: 30px; flex: none; border-radius: 9px; display: grid; place-items: center; font-size: 13px; font-weight: 800; color: var(--green-700); background: var(--green-50); }
+  .a-opt .g-txt { flex: 1; min-width: 0; }
+  .a-opt b { display: block; font-size: 13.5px; font-weight: 800; }
+  .a-opt small { display: block; font-size: 11.5px; color: var(--muted); margin-top: 1px; }
+  .a-opt small em { font-style: normal; color: var(--green-700); font-weight: 700; }
+  .a-opt .g-check { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+  .a-opt.sel { background: #e9f6f1; }
+  .a-opt.sel .g-ico { background: linear-gradient(140deg, #10a080, #076b56); color: #fff; }
+  .a-opt.sel .g-check { background: var(--green-600); color: #fff; }
+  .a-opt.hover { background: #f5f9f7; }
+
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 600; padding: 9px 14px; background: #fafcfb; border-bottom: 1px solid #eef3f0; }
+  td { padding: 11px 14px; font-size: 13px; border-bottom: 1px solid #f0f4f2; }
+  td b { font-weight: 800; }
+  td .sub { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .pill { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; background: #eef3f0; color: var(--ink-2); }
+  .pill.g { background: var(--green-50); color: var(--green-700); }
+  .pill.o { background: var(--orange-100); color: #a65f07; }
+  .pbar { display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+  .pbar span { flex: 1; height: 6px; border-radius: 99px; background: #e8efec; overflow: hidden; }
+  .pbar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #17a587, #0a8f74); }
+  .btn-sm { height: 28px; padding: 0 11px; border-radius: 8px; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; }
+  .btn-sm.pri { background: var(--green-700); color: #fff; }
+  .btn-sm.ghost { border: 1px solid var(--line-strong); color: var(--ink-2); background: #fff; }
+
+  .subj-head { display: flex; align-items: center; gap: 12px; padding: 13px 18px; border-bottom: 1px solid #eef3f0; }
+  .search { margin-left: auto; flex: 1; min-width: 140px; max-width: 210px; height: 36px; border-radius: 10px; border: 1px solid #d3e1db; background: #fff; display: flex; align-items: center; padding: 0 11px; font-size: 12.5px; color: #93a69f; justify-content: space-between; }
+  .cap { font-size: 12px; color: var(--muted); padding: 0 2px; display: flex; justify-content: space-between; }
+  .cap b { color: var(--ink-2); font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="board">
+  <!-- 学生端两块手机屏 -->
+  <div>
+    <div class="col-title"><i></i>学生端 · 首页 / 练习页的年级下拉（收起 → 展开）</div>
+    <div class="phones">
+      <!-- 手机 1：首页，收起 -->
+      <div class="phone">
+        <div class="phone-in">
+          <div class="hello">
+            <span class="mark"></span>
+            <div><h1>晚上好，小橘105115</h1><p>今天也要加油呀 · 已连续学习 3 天</p></div>
+            <span class="badge">测试版</span>
+          </div>
+          <section class="today">
+            <div class="today-top"><span>今日目标 · <b>15 题</b></span><span>12 月 28 日 周一</span></div>
+            <div class="today-mid">
+              <div>
+                <div class="today-num"><b>9</b><span>/ 15 题</span></div>
+                <div class="today-meta">今日正确率 <b>78%</b> · 答对 7 题</div>
+              </div>
+              <div class="ring">
+                <svg width="68" height="68" viewBox="0 0 68 68"><circle cx="34" cy="34" r="27" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="7"/><circle cx="34" cy="34" r="27" fill="none" stroke="#ffb04a" stroke-width="7" stroke-linecap="round" stroke-dasharray="101.8 169.6" transform="rotate(-90 34 34)"/></svg>
+                <span>60%</span>
+              </div>
+            </div>
+            <div class="today-bottom">
+              <p>上次：八年级数学 · 二次根式</p>
+              <span class="btn-light">继续练习 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+            </div>
+          </section>
+
+          <div class="sec-head"><h2>选择学科</h2><span>共 9 个学科 · 348 题</span></div>
+
+          <!-- 下拉触发按钮（收起） -->
+          <div class="gsel">
+            <div class="gsel-btn" role="button" aria-expanded="false" aria-haspopup="listbox">
+              <span class="g-ico">7</span>
+              <span class="g-name">七年级</span>
+              <span class="g-sub">8 个学科 · 84 题</span>
+              <span class="g-chev"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
+            </div>
+          </div>
+
+          <div class="subj-main">
+            <span class="subj-ico">数</span>
+            <span class="body">
+              <span class="row"><h3>数学</h3><span>60 题 · 已练 18 题</span></span>
+              <span class="bar"><i></i></span>
+            </span>
+            <span class="chev">›</span>
+          </div>
+          <div class="grid2">
+            <div class="subj"><span><b>语文</b><small>3 题 · 未开始</small></span><span class="chev">›</span></div>
+            <div class="subj"><span><b>英语</b><small>3 题 · 已练 1 题</small></span><span class="chev">›</span></div>
+            <div class="subj"><span><b>历史</b><small>3 题 · 未开始</small></span><span class="chev">›</span></div>
+            <div class="subj"><span><b>地理</b><small>3 题 · 未开始</small></span><span class="chev">›</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 手机 2：首页，展开下拉 -->
+      <div class="phone">
+        <div class="phone-in">
+          <div class="hello">
+            <span class="mark"></span>
+            <div><h1>晚上好，小橘105115</h1><p>今天也要加油呀 · 已连续学习 3 天</p></div>
+            <span class="badge">测试版</span>
+          </div>
+          <section class="today">
+            <div class="today-top"><span>今日目标 · <b>15 题</b></span><span>12 月 28 日 周一</span></div>
+            <div class="today-mid">
+              <div>
+                <div class="today-num"><b>9</b><span>/ 15 题</span></div>
+                <div class="today-meta">今日正确率 <b>78%</b> · 答对 7 题</div>
+              </div>
+              <div class="ring">
+                <svg width="68" height="68" viewBox="0 0 68 68"><circle cx="34" cy="34" r="27" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="7"/><circle cx="34" cy="34" r="27" fill="none" stroke="#ffb04a" stroke-width="7" stroke-linecap="round" stroke-dasharray="101.8 169.6" transform="rotate(-90 34 34)"/></svg>
+                <span>60%</span>
+              </div>
+            </div>
+            <div class="today-bottom">
+              <p>上次：八年级数学 · 二次根式</p>
+              <span class="btn-light">继续练习 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+            </div>
+          </section>
+
+          <div class="sec-head"><h2>选择学科</h2><span>共 9 个学科 · 348 题</span></div>
+
+          <!-- 展开 -->
+          <div class="gsel">
+            <div class="gsel-btn open" role="button" aria-expanded="true" aria-haspopup="listbox">
+              <span class="g-ico">7</span>
+              <span class="g-name">七年级</span>
+              <span class="g-sub">8 个学科 · 84 题</span>
+              <span class="g-chev"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
+            </div>
+            <div class="gsel-menu" role="listbox" aria-label="选择年级">
+              <div class="m-head"><span>选择年级</span><span>共 3 个年级</span></div>
+              <div class="g-opt sel" role="option" aria-selected="true">
+                <span class="g-ico">7</span>
+                <span class="g-txt"><b>七年级</b><small>8 个学科 · 84 题 · <em>已练 22 题</em></small></span>
+                <span class="g-check"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span>
+              </div>
+              <div class="g-opt" role="option" aria-selected="false">
+                <span class="g-ico">8</span>
+                <span class="g-txt"><b>八年级</b><small>8 个学科 · 144 题 · <em>已练 6 题</em></small></span>
+                <span class="g-check"></span>
+              </div>
+              <div class="g-opt" role="option" aria-selected="false">
+                <span class="g-ico">9</span>
+                <span class="g-txt"><b>九年级</b><small>6 个学科 · 120 题 · 未开始</small></span>
+                <span class="g-check"></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="subj-main dimmed">
+            <span class="subj-ico">数</span>
+            <span class="body">
+              <span class="row"><h3>数学</h3><span>60 题 · 已练 18 题</span></span>
+              <span class="bar"><i></i></span>
+            </span>
+            <span class="chev">›</span>
+          </div>
+          <div class="grid2 dimmed">
+            <div class="subj"><span><b>语文</b><small>3 题 · 未开始</small></span><span class="chev">›</span></div>
+            <div class="subj"><span><b>英语</b><small>3 题 · 已练 1 题</small></span><span class="chev">›</span></div>
+            <div class="subj"><span><b>历史</b><small>3 题 · 未开始</small></span><span class="chev">›</span></div>
+            <div class="subj"><span><b>地理</b><small>3 题 · 未开始</small></span><span class="chev">›</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="cap" style="margin-top:12px;padding:0 4px"><span>练习页顶部同一控件（更紧凑：<b>7 徽章 + 七年级 · 8 个学科 · 84 题 ▾</b>），展开菜单相同。</span></div>
+  </div>
+
+  <!-- 后台 -->
+  <div class="admin">
+    <div class="col-title"><i></i>管理后台 · 年级筛选改为带统计的下拉框（概览卡 / 学科与上架通用）</div>
+
+    <div class="panel" style="min-height:398px">
+      <div class="ph">
+        <div>
+          <h2>各年级学科上架进度</h2>
+          <p>批量操作前请先确认已抽查题目；按学科整组通过并上架</p>
+        </div>
+        <div class="ph-r">
+          <div class="asel">
+            <div class="asel-btn open" role="button" aria-expanded="true" aria-haspopup="listbox">
+              <span class="g-ico all">全</span>
+              <b>全部年级</b>
+              <small>22 个学科 · 348 题</small>
+              <span class="g-chev"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
+            </div>
+            <div class="asel-menu" role="listbox" aria-label="年级筛选">
+              <div class="m-head"><span>按年级筛选</span><span>学科 · 题数 · 已上架</span></div>
+              <div class="a-opt sel" role="option" aria-selected="true">
+                <span class="g-ico">全</span>
+                <span class="g-txt"><b>全部年级</b><small>22 个学科 · 348 题 · <em>已上架 59</em></small></span>
+                <span class="g-check"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span>
+              </div>
+              <div class="a-opt" role="option" aria-selected="false">
+                <span class="g-ico">7</span>
+                <span class="g-txt"><b>七年级</b><small>8 个学科 · 84 题 · <em>已上架 58</em></small></span>
+                <span class="g-check"></span>
+              </div>
+              <div class="a-opt" role="option" aria-selected="false">
+                <span class="g-ico">8</span>
+                <span class="g-txt"><b>八年级</b><small>8 个学科 · 144 题 · <em>已上架 0</em></small></span>
+                <span class="g-check"></span>
+              </div>
+              <div class="a-opt" role="option" aria-selected="false">
+                <span class="g-ico">9</span>
+                <span class="g-txt"><b>九年级</b><small>6 个学科 · 120 题 · <em>已上架 1</em></small></span>
+                <span class="g-check"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <table style="margin-top:128px">
+        <thead><tr><th>年级 · 学科</th><th>题数</th><th>上架进度</th><th>状态</th><th>快捷操作</th></tr></thead>
+        <tbody>
+          <tr><td><b>七年级 · 数学</b><span class="sub">0 题待审核 / 0 题已通过</span></td><td>60</td><td><div class="pbar"><span><i style="width:97%"></i></span>58 / 60</div></td><td><span class="pill g">已部分上架</span></td><td><span class="btn-sm ghost">已上架</span> <span class="btn-sm gh">下架</span></td></tr>
+          <tr><td><b>七年级 · 语文</b><span class="sub">3 题待审核 / 0 题已通过</span></td><td>3</td><td><div class="pbar"><span><i style="width:0%"></i></span>0 / 3</div></td><td><span class="pill o">待审核</span></td><td><span class="btn-sm pri">通过并上架</span></td></tr>
+          <tr><td><b>七年级 · 历史</b><span class="sub">0 题待审核 / 1 题已通过</span></td><td>3</td><td><div class="pbar"><span><i style="width:33%"></i></span>1 / 3</div></td><td><span class="pill o">待上架</span></td><td><span class="btn-sm pri">通过并上架</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="panel">
+      <div class="subj-head">
+        <div class="asel">
+          <div class="asel-btn" role="button" aria-expanded="false" aria-haspopup="listbox">
+            <span class="g-ico all">全</span>
+            <b>全部年级</b>
+            <small>22 个学科 · 348 题</small>
+            <span class="g-chev"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
+          </div>
+        </div>
+        <div class="search"><span>搜索学科，如：数学</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

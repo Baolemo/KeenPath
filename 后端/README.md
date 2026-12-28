@@ -56,10 +56,11 @@ $env:PYTHONUTF8 = "1"
 布局与交互（本轮 UI / 交互优化后）：
 
 - **整体框架**：深绿渐变侧栏（230px，品牌 mark +「小橘练习 · 管理后台 · 测试版」、四个导航项与数量徽标、底部管理员账号菜单）+ 白色顶栏（面包屑「管理后台 / 当前视图」、「查看学生端 ↗」、「账号设置」）+ 主区。四个视图用 hash 路由切换，不整页刷新：`#/overview` 概览、`#/review` 题目审核、`#/subjects` 学科与上架、`#/logs` 操作日志；刷新后保留当前视图，未知 hash 由 `hashchange` 统一规范回 `#/overview`。未登录或非管理员仍回到登录 / 创建管理员页。
-- **概览**：4 个可点击 KPI 卡（题库总数 / 待审核 / 已上架 / 已驳回）+「各年级学科上架进度」表（年级分段、默认前 8 行、行内通过并上架 / 下架、「查看全部 N 个学科」）+「审核待办」卡（待审核数、去审核题目、按学科批量处理、待审核最多的前 3 个学科）+「最近操作」时间线（`/api/admin/logs?limit=5`）。数据取 `/api/admin/summary` 的 `totals` 与 `groups`，不新增后台接口。
+- **概览**：4 个可点击 KPI 卡（题库总数 / 待审核 / 已上架 / 已驳回）+「各年级学科上架进度」表（年级下拉选择器：全部 / 七 / 八 / 九 4 项始终显示，每项带「学科 · 题数 · 已上架」统计；右对齐、默认前 8 行、行内通过并上架 / 下架、「查看全部 N 个学科」）+「审核待办」卡（待审核数、去审核题目、按学科批量处理、待审核最多的前 3 个学科）+「最近操作」时间线（`/api/admin/logs?limit=5`）。数据取 `/api/admin/summary` 的 `totals` 与 `groups`，不新增后台接口。
 - **题目审核**：状态标签（全部 / 待审核 / 已通过 / 已驳回 / 已上架，数量来自 summary）+ 年级 / 学科联动下拉 + 搜索 + 查询 / 重置；批量操作行沿用 `POST /api/admin/batch`（approve_publish / approve / unpublish / reset / reject）；左侧题目列表（每页 20）+ 右侧 440px 题目详情抽屉。
 - **题目详情抽屉**：展示年级·学科、审核 / 上架状态、题目 ID、知识点与题型、题干、4 个选项（题库原始顺序，正确选项高亮）、解析、学习提示、审核备注框；底部 4 个等宽按钮「通过并上架 / 仅通过 / 驳回 / 下架」，分别调用 `POST /api/admin/questions/{id}/review`（approve / reject，带备注）与 `POST /api/admin/questions/{id}/publish`；操作后刷新列表、计数与徽标，当前页被清空时回退到上一页并保留当前筛选。
-- **学科与上架**：年级分段 + 搜索学科，展示全部学科行（题数、待审核、已通过未上架、已驳回、已上架、上架进度条、行内通过并上架 / 下架）。
+- **学科与上架**：年级下拉选择器（与概览同口径的 4 项统计，左对齐）+ 搜索学科，展示全部学科行（题数、待审核、已通过未上架、已驳回、已上架、上架进度条、行内通过并上架 / 下架）。
+- **年级下拉选择器（`#dashGradeTabs` 概览 / `#subjTabs` 学科与上架，见 `docs\UI-优化方案-年级下拉.md`）**：外层 id 保留，内部由 `renderGradeSelect()` 重写为 `.asel`（原生 JS + 内联 SVG，零依赖）；`GRADE_OPTIONS` 固定 all / 7 / 8 / 9 四项始终显示，`gradeStats()` 从 `/api/admin/summary` 计算「学科数 · 题数 · 已上架」（全部 = 汇总 `groups.length` / 各 `g.total` 之和 / `totals.published`；某年级 = 该年级各组之和）。触发器高 38px，只显示「年级 + 学科数 · 题数」；菜单宽 312px，选项才带「· 已上架 K」，概览右对齐、学科页左对齐；同一时刻只开一个下拉，支持 ↑/↓、Home/End、Enter/Space、Esc（在设置 / 账号菜单之后、抽屉之前处理）、Tab 与点击面板外关闭，选中后重绘并聚焦新触发器；继续沿用 `state.dashGrade` / `state.subjGrade` 与原切换逻辑。两个面板不再用内联 `overflow:hidden` 裁剪菜单（改为给 `.panel > .tbl-wrap:last-child` 补底部圆角），避免下拉被面板裁掉；题目审核里的 `#fGrade` / `#bGrade` 原生下拉保持不变。
 - **操作日志**：动作筛选 chips（全部 / 上架 / 下架 / 审核通过 / 驳回 / 批量操作 / 其他）+「刷新」，表格显示本地时间（精确到分钟）、操作人、动作标签、题目 ID、备注 / 详情，取 `/api/admin/logs?limit=100`。
 - **响应式断点**：1180px（概览两列收窄）、1080px（侧栏收起为顶部横向导航条）、900px（题目详情抽屉改为全屏覆盖层，带关闭按钮）、640px（KPI 与表格的窄屏排布）。
 
@@ -118,5 +119,5 @@ $env:PYTHONUTF8 = "1"
 - 本目录是**测试版实现**：SQLite 单库、FastAPI 单体、原生 HTML 后台；`初中后台开发包\` 里的 PostgreSQL 双端 + worker + AI 审题方案**尚未实现**，仅作为正式版参考保留。
 - 当前库中 348 题是批量上架的，**没有逐题人工审核**（审核备注已写明），正式使用前请在后台逐题复核。
 - 学生端微信登录已按微信开放平台「网站应用」OAuth2 流程实现，但**尚未用真实微信参数联调**（单元测试里用 mock 替换了换码函数，E2E 里只验证了授权 URL 与测试模式；未实际访问微信服务器）。未配置 `WECHAT_APP_ID / WECHAT_APP_SECRET` 时运行在「测试模式·模拟微信登录」，只适合本地演示与内部测试；正式对外前需配置真实参数、部署到已备案的 HTTPS 公网域名（`127.0.0.1` 收不到微信回调）并完成联调。
-- 真实库 `data\xiaoju.db` 现状（收尾时只读核对）：questions 348（全部 `approved` 且 `published = 1`）、notes 78、attempts 84、favorites 10、mistakes 2、review_log 33、users 2（学生 `小橘679980` 与管理员 `Admin`）、sessions 2、wechat_states 0、wechat_tickets 0。接口测试与端到端测试都使用隔离的临时数据目录，不会写入真实库。
+- 真实库 `data\xiaoju.db` 现状（收尾时只读核对）：questions 348（全部 `approved` 且 `published = 1`）、notes 78、attempts 84、favorites 10、mistakes 2、review_log 33、users 2（学生 `小橘679980` 与管理员 `Admin`）、sessions 5、wechat_states 2、wechat_tickets 0；其中 sessions 5 / wechat_states 2 包含用户本人在真实站点登录产生的记录（上一轮收尾时为 sessions 2 / wechat_states 0），不是测试数据。接口测试与端到端测试都使用隔离的临时数据目录，不会写入真实库。
 - 旧的匿名学生记录（`attempts` 等表里 `student_id` 为旧设备 ID 的数据）仍保留在库中，但不会归到新注册的账号名下。
