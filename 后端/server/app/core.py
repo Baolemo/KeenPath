@@ -24,6 +24,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any, Iterable
 
 from . import config
+from . import legal
 from .db import now_iso, transaction
 
 SUBJECT_ORDER = ["数学", "物理", "化学", "语文", "英语", "历史", "道德与法治", "地理", "生物学"]
@@ -609,6 +610,7 @@ def _clean_topics(conn: sqlite3.Connection, grade: int, subject: str, topics: li
 def create_session(conn: sqlite3.Connection, student_id: str, grade: int, subject: str,
                    topics: list[Any] | None, count: int, order_mode: str) -> dict[str, Any]:
     """学生点击「开始练习」后才创建会话：冻结题序到 practice_session_items，并替换该生之前的未完成会话。"""
+    require_consent(conn, int(student_id))
     if grade not in (7, 8, 9):
         raise ApiError(422, "年级只能是七年级、八年级或九年级")
     if order_mode not in ("random", "order"):
@@ -751,6 +753,7 @@ def _session_attempt_payload(qrow: sqlite3.Row, chosen_id: str, is_correct: bool
 def submit_session_answer(conn: sqlite3.Connection, student_id: str, session_id: str, seq: int, option_id: str,
                           content_version: str | None = None, client_attempt_id: str | None = None) -> dict[str, Any]:
     """会话内提交一题：同一会话同一题只记一次分（重复提交 / 重试返回首次判分结果）。"""
+    require_consent(conn, int(student_id))
     now_dt = datetime.now(timezone.utc).replace(microsecond=0)
     now = now_dt.isoformat()
     with transaction() as tx:
@@ -1015,8 +1018,9 @@ def admin_summary(conn: sqlite3.Connection) -> dict[str, Any]:
     settings = get_app_settings(conn)
     quarantine_open = conn.execute("SELECT COUNT(*) AS c FROM quarantine_items WHERE status = 'open'").fetchone()["c"]
     feedback_open = conn.execute("SELECT COUNT(*) AS c FROM feedback WHERE status = 'open'").fetchone()["c"]
+    deletion_open = conn.execute("SELECT COUNT(*) AS c FROM account_deletion_requests WHERE status = 'pending'").fetchone()["c"]
     return {"totals": totals, "groups": groups, "learning": learning, "settings": settings,
-            "quarantineOpen": quarantine_open, "feedbackOpen": feedback_open}
+            "quarantineOpen": quarantine_open, "feedbackOpen": feedback_open, "deletionOpen": deletion_open}
 
 
 def admin_batch_preview(conn: sqlite3.Connection, action: str, scope: dict[str, Any]) -> dict[str, Any]:
@@ -2762,6 +2766,12 @@ def _generate_order_no(tx: sqlite3.Connection) -> str:
 
 def membership_create_order(user_id: int, plan_id: int) -> dict[str, Any]:
     mode = payment_mode()
+    from .db import connect as _connect
+    conn = _connect()
+    try:
+        require_consent(conn, user_id)
+    finally:
+        conn.close()
     with transaction() as tx:
         if _get_setting(tx, "membership_enabled", "1") != "1":
             raise ApiError(409, "会员功能暂未开放")
@@ -2798,6 +2808,8 @@ def membership_orders(conn: sqlite3.Connection, user_id: int) -> list[dict[str, 
 
 def membership_mock_pay(user_id: int, order_id: int) -> dict[str, Any]:
     """测试模式支付：幂等；权益到期时间顺延（不覆盖未到期时间）。"""
+    if config.is_production():
+        raise ApiError(403, "生产环境已禁用测试支付")
     mode = payment_mode()
     if mode != "mock":
         raise ApiError(409, "当前为微信支付模式，请使用微信支付")
@@ -3210,6 +3222,7 @@ def _feedback_public(row: sqlite3.Row, *, with_user: bool = False) -> dict[str, 
 def student_feedback_create(conn: sqlite3.Connection, user_id: int, body: dict[str, Any]) -> dict[str, Any]:
     if _get_setting(conn, "feedback_enabled", "1") != "1":
         raise ApiError(409, "反馈功能暂未开放")
+    require_consent(conn, user_id)
     type_ = body.get("type")
     if type_ not in FEEDBACK_TYPES:
         raise ApiError(422, "无效的反馈类型")
@@ -3425,10 +3438,13 @@ def admin_system_info(conn: sqlite3.Connection) -> dict[str, Any]:
             "payment": {"mode": pay["mode"], "configured": bool(pay["configured"])},
             "backupDir": str(config.DATA_DIR / "backups"),
         },
+        "environment": {"env": config.env(), "production": config.is_production(), "checks": _env_checks(conn)},
         "settings": {
             "membership_enabled": _get_setting(conn, "membership_enabled", "1"),
             "feedback_enabled": _get_setting(conn, "feedback_enabled", "1"),
             "site_notice": _get_setting(conn, "site_notice", ""),
+            "consent_enforced": _get_setting(conn, "consent_enforced", "0"),
+            "contact_info": _get_setting(conn, "contact_info", ""),
         },
         "backups": _list_backups(),
     }
@@ -3445,13 +3461,21 @@ def admin_system_settings_update(conn: sqlite3.Connection, body: dict[str, Any],
         if len(notice) > 200:
             raise ApiError(422, "站点公告不能超过 200 字")
         updates["site_notice"] = notice
+    if body.get("consent_enforced") is not None:
+        updates["consent_enforced"] = "1" if body["consent_enforced"] else "0"
+    if body.get("contact_info") is not None:
+        contact = str(body["contact_info"]).strip()
+        if len(contact) > 200:
+            raise ApiError(422, "联系信息不能超过 200 字")
+        updates["contact_info"] = contact
     if not updates:
         raise ApiError(422, "没有需要保存的设置")
     with transaction() as tx:
         for key, value in updates.items():
             _set_setting(tx, key, value)
         _log(tx, None, "system_settings", actor, "更新系统设置：" + "、".join(sorted(updates)), "")
-        result = {key: _get_setting(tx, key, "") for key in ("membership_enabled", "feedback_enabled", "site_notice")}
+        result = {key: _get_setting(tx, key, "") for key in (
+            "membership_enabled", "feedback_enabled", "site_notice", "consent_enforced", "contact_info")}
     return result
 
 
@@ -3477,3 +3501,453 @@ def admin_system_backup(conn: sqlite3.Connection, actor: str = "admin") -> dict[
 
 def admin_system_backups(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     return _list_backups()
+
+
+# ==================================================================== P3-B 合规与账号数据
+
+DELETION_COOLDOWN_DAYS = 7  # 注销冷静期：到期未撤销则登录时自动执行
+
+
+def _consent_required_keys(conn: sqlite3.Connection, user_id: int) -> set[str]:
+    """当前版本已同意的文档类型集合。"""
+    rows = conn.execute(
+        "SELECT doc_type FROM user_consents WHERE user_id = ? AND doc_version = ?",
+        (user_id, legal.LEGAL_VERSION),
+    ).fetchall()
+    return {row["doc_type"] for row in rows}
+
+
+def require_consent(conn: sqlite3.Connection, user_id: int) -> None:
+    """强制同意开关（consent_enforced=1）下，未同意当前版本 terms+privacy 的学生写接口返回 403。
+
+    默认 0 时只由前端拦截并记录同意，不在此拦截（保证旧测试与旧客户端兼容）。
+    """
+    if _get_setting(conn, "consent_enforced", "0") != "1":
+        return
+    agreed = _consent_required_keys(conn, user_id)
+    if not {"terms", "privacy"} <= agreed:
+        raise ApiError(403, "请先阅读并同意《用户协议》和《隐私政策》")
+
+
+def _consent_state(conn: sqlite3.Connection, user_id: int) -> dict[str, Any]:
+    agreed = _consent_required_keys(conn, user_id)
+    rows = conn.execute("SELECT doc_type, doc_version, agreed_at FROM user_consents WHERE user_id = ? ORDER BY agreed_at", (user_id,)).fetchall()
+    consents = [
+        {"docType": row["doc_type"], "version": row["doc_version"], "agreedAt": row["agreed_at"]}
+        for row in rows
+    ]
+    docs = []
+    for doc in legal.LEGAL_DOCS.values():
+        row = next((c for c in consents if c["docType"] == doc["type"] and c["version"] == legal.LEGAL_VERSION), None)
+        docs.append({
+            "type": doc["type"],
+            "title": doc["title"],
+            "version": legal.LEGAL_VERSION,
+            "agreed": doc["type"] in agreed,
+            "agreedAt": row["agreedAt"] if row else None,
+        })
+    return {
+        "consents": consents,
+        "docs": docs,
+        "allAgreed": {"terms", "privacy"} <= agreed,
+        "enforced": _get_setting(conn, "consent_enforced", "0") == "1",
+    }
+
+
+def legal_docs_list_public(conn: sqlite3.Connection) -> dict[str, Any]:
+    return legal.legal_docs_list(_get_setting(conn, "contact_info", ""))
+
+
+def legal_doc_detail_public(conn: sqlite3.Connection, doc_type: str) -> dict[str, Any]:
+    detail = legal.legal_doc_detail(doc_type, _get_setting(conn, "contact_info", ""))
+    if detail is None:
+        raise ApiError(404, "合规文档不存在")
+    return detail
+
+
+def me_account(conn: sqlite3.Connection, user_id: int) -> dict[str, Any]:
+    state = _consent_state(conn, user_id)
+    row = conn.execute(
+        "SELECT * FROM account_deletion_requests WHERE user_id = ? ORDER BY status = 'pending' DESC, requested_at DESC LIMIT 1",
+        (user_id,),
+    ).fetchone()
+    return {
+        "deletion": _deletion_public(row) if row else None,
+        **state,
+    }
+
+
+def legal_consent(conn: sqlite3.Connection, user_id: int, doc_types: list[str]) -> dict[str, Any]:
+    """记录学生同意（幂等）：同一用户同一文档同一版本只记一次。"""
+    cleaned: list[str] = []
+    for item in doc_types or []:
+        value = (str(item) or "").strip()
+        if value not in legal.LEGAL_DOCS:
+            raise ApiError(422, "未知的合规文档类型")
+        if value not in cleaned:
+            cleaned.append(value)
+    if not cleaned:
+        raise ApiError(422, "请至少选择一篇文档")
+    now_s = now_iso()
+    with transaction() as tx:
+        for doc_type in cleaned:
+            tx.execute(
+                "INSERT OR IGNORE INTO user_consents (user_id, doc_type, doc_version, agreed_at) VALUES (?,?,?,?)",
+                (user_id, doc_type, legal.LEGAL_VERSION, now_s),
+            )
+    return me_account(conn, user_id)
+
+
+def _deletion_public(row: sqlite3.Row | dict[str, Any]) -> dict[str, Any]:
+    return {
+        "id": row["id"],
+        "userId": row["user_id"],
+        "status": row["status"],
+        "requestedAt": row["requested_at"],
+        "scheduledAt": row["scheduled_at"],
+        "reason": row["reason"],
+        "cancelledAt": row["cancelled_at"],
+        "completedAt": row["completed_at"],
+        "handledBy": row["handled_by"],
+    }
+
+
+def me_export_payload(conn: sqlite3.Connection, user_id: int) -> tuple[dict[str, Any], str]:
+    """导出学生的个人数据（JSON）；不含密码哈希、openid / unionid、会话 token。返回 (payload, filename)。"""
+    from . import auth
+
+    with transaction() as tx:
+        count, _ = auth._rate_hit(tx, f"user:{user_id}:export", auth.EXPORT_LIMIT, auth.EXPORT_WINDOW)
+    if count > auth.EXPORT_LIMIT:
+        raise ApiError(429, "导出过于频繁，请稍后再试")
+    user = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+    prefs = conn.execute("SELECT grade, subject, created_at, updated_at FROM student_prefs WHERE student_id = ?", (str(user_id),)).fetchone()
+    attempts = conn.execute(
+        "SELECT a.id, a.question_id, q.grade, q.subject, q.topic, a.chosen_id, a.is_correct, a.session_id, a.created_at"
+        " FROM attempts a LEFT JOIN questions q ON q.id = a.question_id WHERE a.student_id = ? ORDER BY a.created_at",
+        (str(user_id),),
+    ).fetchall()
+    mistakes = conn.execute(
+        "SELECT m.question_id, q.grade, q.subject, q.topic, m.wrong_count, m.created_at, m.updated_at"
+        " FROM mistakes m LEFT JOIN questions q ON q.id = m.question_id WHERE m.student_id = ?",
+        (str(user_id),),
+    ).fetchall()
+    favorites = conn.execute(
+        "SELECT f.question_id, q.grade, q.subject, q.topic, f.created_at"
+        " FROM favorites f LEFT JOIN questions q ON q.id = f.question_id WHERE f.student_id = ?",
+        (str(user_id),),
+    ).fetchall()
+    sessions = conn.execute(
+        "SELECT * FROM practice_sessions WHERE student_id = ? ORDER BY started_at", (str(user_id),)
+    ).fetchall()
+    session_items = conn.execute(
+        "SELECT i.* FROM practice_session_items i JOIN practice_sessions s ON s.id = i.session_id"
+        " WHERE s.student_id = ? ORDER BY i.session_id, i.seq",
+        (str(user_id),),
+    ).fetchall()
+    items_by_session: dict[str, list[dict[str, Any]]] = {}
+    for item in session_items:
+        items_by_session.setdefault(item["session_id"], []).append({k: item[k] for k in item.keys() if k != "session_id"})
+    entitlements = conn.execute(
+        "SELECT e.plan_id, p.name AS plan_name, e.starts_at, e.expires_at, e.status, e.created_at"
+        " FROM user_entitlements e LEFT JOIN membership_plans p ON p.id = e.plan_id WHERE e.user_id = ?",
+        (user_id,),
+    ).fetchall()
+    orders = conn.execute(
+        "SELECT order_no, plan_code, plan_name, duration_days, amount_cents, status, payment_method, created_at, paid_at, cancelled_at, refunded_at"
+        " FROM orders WHERE user_id = ? ORDER BY created_at",
+        (user_id,),
+    ).fetchall()
+    feedback = conn.execute(
+        "SELECT id, question_id, type, content, status, created_at, resolved_at, resolution_note FROM feedback WHERE user_id = ?",
+        (user_id,),
+    ).fetchall()
+    state = _consent_state(conn, user_id)
+    payload = {
+        "exportedAt": now_iso(),
+        "user": {
+            "id": user["id"],
+            "username": user["username"],
+            "role": user["role"],
+            "createdAt": user["created_at"],
+            "avatarUrl": user["avatar_url"],
+        },
+        "prefs": dict(prefs) if prefs else None,
+        "attempts": [dict(row) for row in attempts],
+        "mistakes": [dict(row) for row in mistakes],
+        "favorites": [dict(row) for row in favorites],
+        "notes": [],  # 学生个人笔记（当前版本速记为题库公共内容，不随账号存储）
+        "practiceSessions": [
+            {**{k: row[k] for k in row.keys() if k != "student_id"}, "items": items_by_session.get(row["id"], [])}
+            for row in sessions
+        ],
+        "membership": {
+            "entitlements": [dict(row) for row in entitlements],
+            "orders": [dict(row) for row in orders],
+        },
+        "feedback": [dict(row) for row in feedback],
+        "consents": state["consents"],
+    }
+    filename = f"xiaoju-export-{user_id}-{datetime.now(timezone.utc).strftime('%Y%m%d')}.json"
+    return payload, filename
+
+
+def me_deletion_request(conn: sqlite3.Connection, user_id: int, confirm: str, reason: str = "") -> dict[str, Any]:
+    from . import auth
+
+    if (confirm or "").strip() != "注销账号":
+        raise ApiError(422, "请在确认框输入「注销账号」后再提交")
+    reason_text = (reason or "").strip()
+    if len(reason_text) > 200:
+        raise ApiError(422, "注销原因不能超过 200 字")
+    require_consent(conn, user_id)
+    now_s = now_iso()
+    scheduled = (datetime.now(timezone.utc).replace(microsecond=0) + timedelta(days=DELETION_COOLDOWN_DAYS)).isoformat()
+    with transaction() as tx:
+        count, _ = auth._rate_hit(tx, f"user:{user_id}:deletion", auth.DELETION_LIMIT, auth.DELETION_WINDOW)
+        if count > auth.DELETION_LIMIT:
+            raise ApiError(429, "操作过于频繁，请稍后再试")
+        if tx.execute("SELECT 1 FROM account_deletion_requests WHERE user_id = ? AND status = 'pending'", (user_id,)).fetchone():
+            raise ApiError(409, "已有注销申请在处理中")
+        cur = tx.execute(
+            "INSERT INTO account_deletion_requests (user_id, reason, status, requested_at, scheduled_at) VALUES (?,?,'pending',?,?)",
+            (user_id, reason_text, now_s, scheduled),
+        )
+        request_id = int(cur.lastrowid)
+        _log(tx, None, "account_deletion_request", f"student:{user_id}", f"提交注销申请 #{request_id}，计划 {scheduled} 执行", "")
+        row = tx.execute("SELECT * FROM account_deletion_requests WHERE id = ?", (request_id,)).fetchone()
+    return {"request": _deletion_public(row)}
+
+
+def me_deletion_cancel(conn: sqlite3.Connection, user_id: int) -> dict[str, Any]:
+    now_s = now_iso()
+    with transaction() as tx:
+        row = tx.execute(
+            "SELECT * FROM account_deletion_requests WHERE user_id = ? AND status = 'pending' ORDER BY requested_at DESC LIMIT 1",
+            (user_id,),
+        ).fetchone()
+        if row is None:
+            raise ApiError(409, "没有待处理的注销申请")
+        tx.execute(
+            "UPDATE account_deletion_requests SET status = 'cancelled', cancelled_at = ?, handled_by = ? WHERE id = ?",
+            (now_s, f"student:{user_id}", row["id"]),
+        )
+        _log(tx, None, "account_deletion_cancel", f"student:{user_id}", f"撤销注销申请 #{row['id']}", "")
+        row = tx.execute("SELECT * FROM account_deletion_requests WHERE id = ?", (row["id"],)).fetchone()
+    return {"request": _deletion_public(row)}
+
+
+def check_login_allowed(tx: sqlite3.Connection, user_row: sqlite3.Row) -> bool:
+    """登录路径统一检查（事务内调用）。
+
+    返回 True 表示该账号不能登录：已注销，或存在到期未撤销的注销申请（此时已在当前事务内
+    执行注销并提交）。调用方在事务提交后返回 403「账号已注销」。
+    """
+    if user_row["deleted_at"]:
+        return True
+    row = tx.execute(
+        "SELECT * FROM account_deletion_requests WHERE user_id = ? AND status = 'pending' ORDER BY requested_at DESC LIMIT 1",
+        (user_row["id"],),
+    ).fetchone()
+    if row is not None and row["scheduled_at"] <= now_iso():
+        _finalize_deletion(tx, int(row["id"]), "system")
+        return True
+    return False
+
+
+def _finalize_deletion(tx: sqlite3.Connection, request_id: int, actor: str) -> None:
+    """执行注销（事务内）：删除学习数据与同意记录、匿名化账号；订单与支付记录去标识保留。"""
+    row = tx.execute("SELECT * FROM account_deletion_requests WHERE id = ?", (request_id,)).fetchone()
+    if row is None:
+        raise ApiError(404, "注销申请不存在")
+    if row["status"] != "pending":
+        raise ApiError(409, "该注销申请已处理")
+    user_id = int(row["user_id"])
+    student_key = str(user_id)
+    now_s = now_iso()
+    for sql in (
+        "DELETE FROM student_prefs WHERE student_id = ?",
+        "DELETE FROM favorites WHERE student_id = ?",
+        "DELETE FROM mistakes WHERE student_id = ?",
+        "DELETE FROM attempts WHERE student_id = ?",
+        "DELETE FROM practice_session_items WHERE session_id IN (SELECT id FROM practice_sessions WHERE student_id = ?)",
+        "DELETE FROM practice_sessions WHERE student_id = ?",
+        "DELETE FROM feedback WHERE user_id = ?",
+        "DELETE FROM user_consents WHERE user_id = ?",
+        "DELETE FROM sessions WHERE user_id = ?",
+        "DELETE FROM user_entitlements WHERE user_id = ?",
+    ):
+        tx.execute(sql, (student_key if "student_id" in sql else user_id,))
+    tx.execute(
+        "UPDATE users SET username = '已注销用户_' || id, username_key = 'deleted:' || id,"
+        " wechat_openid = NULL, wechat_unionid = NULL, mini_openid = NULL, avatar_url = NULL,"
+        " phone = NULL, password_hash = NULL, disabled = 1, deleted_at = ?, updated_at = ? WHERE id = ?",
+        (now_s, now_s, user_id),
+    )
+    tx.execute(
+        "UPDATE account_deletion_requests SET status = 'completed', completed_at = ?, handled_by = ? WHERE id = ?",
+        (now_s, actor, request_id),
+    )
+    _log(tx, None, "account_deleted", actor, f"注销申请 #{request_id} 已执行（用户 {user_id} 匿名化）", "")
+
+
+def _env_checks(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+    """部署环境检查（合规与安全页 / 系统设置共用）。密钥类配置只显示已配置 / 未配置。"""
+    wechat = config.wechat_config()
+    mini = config.wechat_mini_config()
+    pay = config.payment_config()
+    redirect_uri = str(wechat.get("redirectUri") or "")
+    contact = _get_setting(conn, "contact_info", "")
+    data_dir_ok = os.access(config.DATA_DIR, os.W_OK)
+    backup_dir = config.DATA_DIR / "backups"
+
+    def check(key: str, label: str, ok: bool, todo: str, done: str = "") -> dict[str, Any]:
+        return {"key": key, "label": label, "ok": ok, "hint": done if ok else todo}
+
+    return [
+        check("env", "运行环境", config.is_production(),
+              "当前 development（测试/开发）；生产部署需设置 XIAOJU_ENV=production", "当前 production"),
+        check("wechatWeb", "微信网页登录", bool(wechat["enabled"]),
+              "WECHAT_APP_ID / WECHAT_APP_SECRET 未配置（测试模式）", "已配置（真实扫码登录）"),
+        check("wechatMini", "微信小程序登录", bool(mini["enabled"]),
+              "WECHAT_MINI_APP_ID / WECHAT_MINI_APP_SECRET 未配置（测试模式）", "已配置（jscode2session）"),
+        check("payment", "微信支付", bool(pay["configured"]),
+              "WECHAT_PAY_* 商户参数未配置（测试模式，不扣款）", "商户参数已配置（未接入真实支付前仍为测试模式）"),
+        check("contact", "联系信息", bool(contact),
+              "系统设置 → contact_info 未填写（合规文档末尾展示）", "已填写，展示在合规文档末尾"),
+        check("consent", "强制同意", _get_setting(conn, "consent_enforced", "0") == "1",
+              "未开启；开启后未同意当前版本的学生写接口返回 403", "已开启"),
+        check("https", "HTTPS 回调域名", redirect_uri.startswith("https://"),
+              "WECHAT_REDIRECT_URI 未配置或非 https:// 开头", "WECHAT_REDIRECT_URI 已配置且为 https://"),
+        check("dataDir", "数据目录可写", data_dir_ok,
+              f"{config.DATA_DIR} 不可写，SQLite 无法落盘", f"{config.DATA_DIR} 可写，SQLite 正常"),
+        check("backupDir", "备份目录", backup_dir.exists(),
+              f"{backup_dir} 不存在，可在系统设置中一键备份生成", f"{backup_dir} 存在，可在线备份"),
+    ]
+
+
+def _lock_label(key: str) -> str:
+    if key.startswith("adminip:"):
+        return f"管理端登录 · IP {key.split(':', 1)[1]}"
+    if key.startswith("studentip:"):
+        return f"学生登录 · IP {key.split(':', 1)[1]}"
+    if key.startswith("admin:"):
+        return f"管理员登录 · 账号尾号 {key[6:][-6:]}"
+    return key
+
+
+def _lock_rows(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+    now_s = now_iso()
+    rows = conn.execute(
+        "SELECT * FROM auth_rate_limits WHERE locked_until IS NOT NULL AND locked_until > ? ORDER BY locked_until",
+        (now_s,),
+    ).fetchall()
+    items = []
+    for row in rows:
+        remaining = int((datetime.fromisoformat(row["locked_until"]) - datetime.now(timezone.utc).replace(microsecond=0)).total_seconds())
+        items.append({
+            "key": row["key"],
+            "kind": row["key"].split(":", 1)[0],
+            "label": _lock_label(row["key"]),
+            "count": row["count"],
+            "lockedUntil": row["locked_until"],
+            "remainingSeconds": max(0, remaining),
+        })
+    return items
+
+
+def admin_compliance(conn: sqlite3.Connection) -> dict[str, Any]:
+    students = conn.execute("SELECT COUNT(*) FROM users WHERE role = 'student' AND deleted_at IS NULL").fetchone()[0]
+    agreed = conn.execute(
+        "SELECT COUNT(DISTINCT user_id) FROM user_consents WHERE doc_version = ? AND doc_type IN ('terms','privacy')"
+        " GROUP BY user_id HAVING COUNT(DISTINCT doc_type) = 2",
+        (legal.LEGAL_VERSION,),
+    ).fetchone()
+    deletion_counts = {"pending": 0, "completed": 0, "cancelled": 0}
+    for row in conn.execute("SELECT status, COUNT(*) FROM account_deletion_requests GROUP BY status"):
+        deletion_counts[row["status"]] = row[1]
+    docs = []
+    for doc in legal.LEGAL_DOCS.values():
+        agreed_users = conn.execute(
+            "SELECT COUNT(*) FROM user_consents WHERE doc_type = ? AND doc_version = ?",
+            (doc["type"], legal.LEGAL_VERSION),
+        ).fetchone()[0]
+        docs.append({
+            "type": doc["type"], "title": doc["title"], "version": legal.LEGAL_VERSION,
+            "updatedAt": legal.LEGAL_UPDATED_AT, "agreedUsers": agreed_users,
+        })
+    return {
+        "environment": {
+            "env": config.env(),
+            "version": config.APP_VERSION,
+            "production": config.is_production(),
+            "checks": _env_checks(conn),
+        },
+        "docs": docs,
+        "consent": {"students": students, "allAgreed": agreed[0] if agreed else 0,
+                    "enforced": _get_setting(conn, "consent_enforced", "0") == "1"},
+        "deletion": deletion_counts,
+        "locks": _lock_rows(conn),
+        "settings": {
+            "consent_enforced": _get_setting(conn, "consent_enforced", "0") == "1",
+            "contact_info": _get_setting(conn, "contact_info", ""),
+        },
+    }
+
+
+def admin_compliance_unlock(conn: sqlite3.Connection, key: str, actor: str = "admin") -> dict[str, Any]:
+    value = (key or "").strip()
+    if not value:
+        raise ApiError(422, "缺少限流记录 key")
+    with transaction() as tx:
+        cur = tx.execute("DELETE FROM auth_rate_limits WHERE key = ?", (value,))
+        if cur.rowcount == 0:
+            raise ApiError(404, "限流记录不存在或已解锁")
+        _log(tx, None, "rate_limit_unlock", actor, f"解锁登录限流记录 {value}", "")
+    return {"ok": True}
+
+
+def admin_deletion_requests(conn: sqlite3.Connection, status: str = "all") -> dict[str, Any]:
+    if status not in ("pending", "completed", "cancelled", "all"):
+        raise ApiError(422, "未知的注销申请状态")
+    where = "" if status == "all" else "WHERE r.status = ?"
+    params: tuple[Any, ...] = () if status == "all" else (status,)
+    rows = conn.execute(
+        f"SELECT r.*, u.username, u.deleted_at AS user_deleted FROM account_deletion_requests r"
+        f" LEFT JOIN users u ON u.id = r.user_id {where} ORDER BY r.requested_at DESC LIMIT 200",
+        params,
+    ).fetchall()
+    counts = {"pending": 0, "completed": 0, "cancelled": 0}
+    for row in conn.execute("SELECT status, COUNT(*) FROM account_deletion_requests GROUP BY status"):
+        counts[row["status"]] = row[1]
+    items = []
+    for row in rows:
+        item = _deletion_public(row)
+        item["username"] = row["username"]
+        item["userDeleted"] = bool(row["user_deleted"])
+        items.append(item)
+    return {"items": items, "counts": counts}
+
+
+def admin_deletion_execute(conn: sqlite3.Connection, request_id: int, actor: str = "admin") -> dict[str, Any]:
+    with transaction() as tx:
+        _finalize_deletion(tx, request_id, actor)
+        row = tx.execute("SELECT * FROM account_deletion_requests WHERE id = ?", (request_id,)).fetchone()
+    return {"request": _deletion_public(row)}
+
+
+def admin_deletion_cancel(conn: sqlite3.Connection, request_id: int, actor: str = "admin") -> dict[str, Any]:
+    now_s = now_iso()
+    with transaction() as tx:
+        row = tx.execute("SELECT * FROM account_deletion_requests WHERE id = ?", (request_id,)).fetchone()
+        if row is None:
+            raise ApiError(404, "注销申请不存在")
+        if row["status"] != "pending":
+            raise ApiError(409, "该注销申请已处理")
+        tx.execute(
+            "UPDATE account_deletion_requests SET status = 'cancelled', cancelled_at = ?, handled_by = ? WHERE id = ?",
+            (now_s, actor, request_id),
+        )
+        _log(tx, None, "account_deletion_cancel", actor, f"管理员撤销注销申请 #{request_id}", "")
+        row = tx.execute("SELECT * FROM account_deletion_requests WHERE id = ?", (request_id,)).fetchone()
+    return {"request": _deletion_public(row)}

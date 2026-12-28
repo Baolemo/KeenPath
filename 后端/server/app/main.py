@@ -5,12 +5,13 @@
 """
 from __future__ import annotations
 
+import json
 import urllib.parse
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from fastapi import Depends, FastAPI, Header, Query, Request
+from fastapi import Depends, FastAPI, Header, Query, Request, Response
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -36,6 +37,27 @@ app = FastAPI(title="小橘练习 API", version=config.APP_VERSION, lifespan=lif
 @app.exception_handler(ApiError)
 async def api_error_handler(_: Request, exc: ApiError) -> JSONResponse:
     return JSONResponse(status_code=exc.status, content={"detail": exc.detail})
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    """P3-B 安全响应头：所有响应统一附加。"""
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    return response
+
+
+def client_ip(request: Request) -> str:
+    """客户端 IP：Nginx 反代后（XIAOJU_TRUST_PROXY=1）取 X-Forwarded-For 首段，否则取连接地址。"""
+    if config.trust_proxy():
+        forwarded = request.headers.get("x-forwarded-for", "")
+        first = forwarded.split(",")[0].strip()
+        if first:
+            return first
+    return request.client.host if request.client else ""
 
 
 # ------------------------------------------------------------------ 依赖
@@ -200,21 +222,21 @@ def auth_wechat_callback(
 
 
 @app.post("/api/auth/wechat/exchange")
-def auth_wechat_exchange(body: WechatExchangeIn) -> dict[str, Any]:
+def auth_wechat_exchange(body: WechatExchangeIn, request: Request) -> dict[str, Any]:
     """前端回调页用一次性 ticket 换取会话 token。"""
-    return auth.wechat_exchange_ticket(body.ticket)
+    return auth.wechat_exchange_ticket(body.ticket, ip=client_ip(request))
 
 
 @app.post("/api/auth/wechat/mock-login")
-def auth_wechat_mock_login(body: WechatMockLoginIn) -> dict[str, Any]:
-    """测试模式专用：模拟微信身份登录。配置了微信参数后返回 404。"""
-    return auth.wechat_mock_login(body.state, body.wxid)
+def auth_wechat_mock_login(body: WechatMockLoginIn, request: Request) -> dict[str, Any]:
+    """测试模式专用：模拟微信身份登录。配置了微信参数后返回 404；生产环境返回 403。"""
+    return auth.wechat_mock_login(body.state, body.wxid, ip=client_ip(request))
 
 
 @app.post("/api/auth/admin/login")
-def auth_admin_login(body: IdentifierLoginIn) -> dict[str, Any]:
-    """管理员登录：用户名或手机号 + 密码。"""
-    return auth.password_login(body.identifier, body.password)
+def auth_admin_login(body: IdentifierLoginIn, request: Request) -> dict[str, Any]:
+    """管理员登录：用户名或手机号 + 密码（失败锁定见 auth.password_login）。"""
+    return auth.password_login(body.identifier, body.password, ip=client_ip(request))
 
 
 @app.get("/api/auth/admin-setup-status")
@@ -549,6 +571,28 @@ class SystemSettingsIn(BaseModel):
     membership_enabled: bool | None = None
     feedback_enabled: bool | None = None
     site_notice: str | None = Field(default=None, max_length=200)
+    consent_enforced: bool | None = None
+    contact_info: str | None = Field(default=None, max_length=200)
+
+
+# ------------------------------------------------------------------ P3-B 请求模型
+
+class LegalConsentIn(BaseModel):
+    docTypes: list[str] = Field(min_length=1, max_length=10)
+
+
+class DeletionRequestIn(BaseModel):
+    confirm: str = Field(min_length=1, max_length=20)
+    reason: str = Field(default="", max_length=200)
+
+
+class MiniLoginIn(BaseModel):
+    code: str | None = Field(default=None, max_length=128)
+    mockWxid: str | None = Field(default=None, max_length=64)
+
+
+class ComplianceUnlockIn(BaseModel):
+    key: str = Field(min_length=1, max_length=120)
 
 
 @app.post("/api/admin/import/preview")
@@ -907,6 +951,100 @@ def admin_system_backup(admin: Annotated[dict[str, Any], Depends(require_admin)]
 @app.get("/api/admin/system/backups")
 def admin_system_backups(_: Annotated[dict[str, Any], Depends(require_admin)], conn=Depends(db_conn)) -> list[dict[str, Any]]:
     return core.admin_system_backups(conn)
+
+
+# ------------------------------------------------------------------ P3-B 合规与账号数据
+
+@app.get("/api/legal/docs")
+def legal_docs(conn=Depends(db_conn)) -> dict[str, Any]:
+    """合规文档列表（公开）。"""
+    return core.legal_docs_list_public(conn)
+
+
+@app.get("/api/legal/docs/{doc_type}")
+def legal_doc_detail(doc_type: str, conn=Depends(db_conn)) -> dict[str, Any]:
+    """合规文档正文（公开）：terms / privacy / minor。"""
+    return core.legal_doc_detail_public(conn, doc_type)
+
+
+@app.get("/api/me/account")
+def me_account(student_id: Annotated[str, Depends(require_student)], conn=Depends(db_conn)) -> dict[str, Any]:
+    """账号与数据：注销申请状态、同意记录与合规文档同意状态。"""
+    return core.me_account(conn, int(student_id))
+
+
+@app.post("/api/legal/consent")
+def legal_consent(body: LegalConsentIn, student_id: Annotated[str, Depends(require_student)], conn=Depends(db_conn)) -> dict[str, Any]:
+    """记录学生同意（幂等），返回与 /api/me/account 相同结构。"""
+    return core.legal_consent(conn, int(student_id), body.docTypes)
+
+
+@app.get("/api/me/export")
+def me_export(student_id: Annotated[str, Depends(require_student)], conn=Depends(db_conn)) -> Response:
+    """导出学生的个人数据（JSON 附件，不含密码与微信标识；10 分钟内最多 3 次）。"""
+    payload, filename = core.me_export_payload(conn, int(student_id))
+    return Response(
+        content=json.dumps(payload, ensure_ascii=False, default=str),
+        media_type="application/json",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@app.post("/api/me/deletion-request")
+def me_deletion_request(body: DeletionRequestIn, student_id: Annotated[str, Depends(require_student)], conn=Depends(db_conn)) -> dict[str, Any]:
+    """提交注销申请：confirm 必须为「注销账号」；7 天冷静期内可撤销。"""
+    return core.me_deletion_request(conn, int(student_id), body.confirm, body.reason)
+
+
+@app.post("/api/me/deletion-request/cancel")
+def me_deletion_cancel(student_id: Annotated[str, Depends(require_student)], conn=Depends(db_conn)) -> dict[str, Any]:
+    """撤销待处理的注销申请。"""
+    return core.me_deletion_cancel(conn, int(student_id))
+
+
+# ------------------------------------------------------------------ P3-B 小程序登录
+
+@app.get("/api/auth/wechat/mini/config")
+def auth_wechat_mini_config() -> dict[str, Any]:
+    """小程序登录配置状态（公开）：不返回 appId / secret。"""
+    return auth.wechat_mini_config_public()
+
+
+@app.post("/api/auth/wechat/mini-login")
+def auth_wechat_mini_login(body: MiniLoginIn, request: Request) -> dict[str, Any]:
+    """小程序登录：配置后走 jscode2session；未配置时非生产为 mock，生产 503。"""
+    return auth.wechat_mini_login(body.code, body.mockWxid, ip=client_ip(request))
+
+
+# ------------------------------------------------------------------ P3-B 管理端：合规与注销
+
+@app.get("/api/admin/compliance")
+def admin_compliance(_: Annotated[dict[str, Any], Depends(require_admin)], conn=Depends(db_conn)) -> dict[str, Any]:
+    return core.admin_compliance(conn)
+
+
+@app.post("/api/admin/compliance/unlock")
+def admin_compliance_unlock(body: ComplianceUnlockIn, admin: Annotated[dict[str, Any], Depends(require_admin)], conn=Depends(db_conn)) -> dict[str, Any]:
+    return core.admin_compliance_unlock(conn, body.key, actor=admin["username"])
+
+
+@app.get("/api/admin/deletion-requests")
+def admin_deletion_requests(
+    _: Annotated[dict[str, Any], Depends(require_admin)],
+    status: Annotated[str, Query(max_length=20)] = "all",
+    conn=Depends(db_conn),
+) -> dict[str, Any]:
+    return core.admin_deletion_requests(conn, status=status)
+
+
+@app.post("/api/admin/deletion-requests/{request_id}/execute")
+def admin_deletion_execute(request_id: int, admin: Annotated[dict[str, Any], Depends(require_admin)], conn=Depends(db_conn)) -> dict[str, Any]:
+    return core.admin_deletion_execute(conn, request_id, actor=admin["username"])
+
+
+@app.post("/api/admin/deletion-requests/{request_id}/cancel")
+def admin_deletion_cancel(request_id: int, admin: Annotated[dict[str, Any], Depends(require_admin)], conn=Depends(db_conn)) -> dict[str, Any]:
+    return core.admin_deletion_cancel(conn, request_id, actor=admin["username"])
 
 
 # ------------------------------------------------------------------ 静态资源（前端与管理后台）

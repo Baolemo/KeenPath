@@ -6,15 +6,17 @@
 D:\初中\后端
 ├─ admin\index.html            运营管理后台源码（单文件原生 HTML + JS，无构建步骤）
 ├─ server\                     FastAPI 后端源码
-│  ├─ app\config.py            路径、数据目录配置（XIAOJU_DATA_DIR / XIAOJU_DB）、.env 加载与微信参数（WECHAT_APP_ID / WECHAT_APP_SECRET / WECHAT_REDIRECT_URI）、小程序参数（WECHAT_MINI_*）与支付配置（WECHAT_PAY_*，未配置即测试模式）、APP_VERSION
-│  ├─ app\db.py                SQLite 表结构、连接与旧库自动迁移（P2 题库生产五表、P3-A 会员/订单/权益/反馈五表与 users.disabled）
+│  ├─ app\config.py            路径、数据目录配置（XIAOJU_DATA_DIR / XIAOJU_DB）、.env 加载与微信参数（WECHAT_APP_ID / WECHAT_APP_SECRET / WECHAT_REDIRECT_URI）、小程序参数（WECHAT_MINI_*）与支付配置（WECHAT_PAY_*，未配置即测试模式）、APP_VERSION、运行环境（XIAOJU_ENV / is_production / trust_proxy）
+│  ├─ app\db.py                SQLite 表结构、连接与旧库自动迁移（P2 题库生产五表、P3-A 会员/订单/权益/反馈五表与 users.disabled、P3-B 合规同意/注销申请/限流三表与 users.mini_openid/deleted_at）
 │  ├─ app\auth.py              账号：微信 OAuth2 / 测试模式模拟登录、一次性 state 与 ticket、密码哈希（仅管理员）、会话 token、随机用户名、改名、禁用账号登录拦截（P3-A）
-│  ├─ app\core.py              导入、组卷乱序、判分、错题/收藏、审核上架、日志、首页概览（get_overview）、学习偏好（get_prefs/set_prefs）、练习会话、首页摘要（get_home）、后台汇总（admin_summary 含 learning 学习统计与 pendingNote 带备注待审）、批量预检（admin_batch_preview）、P2 题库导入预检/确认、知识点与速记管理、免费 AI 模型管理（密钥只读环境变量）、自动审核规则校验与 verdict（validate_* / evaluate_question / TEMPLATE_RULES）、异常隔离处理、学习分析与容量统计、P3-A 会员套餐/订单/测试支付/退款（幂等）/会员权益/反馈处理/管理员账号/系统设置与备份
-│  ├─ app\main.py              路由、鉴权（含只读 /api/overview 与 P0 /api/prefs、/api/home、/api/practice/sessions 系列、P1 /api/admin/batch/preview、P2 题库导入/知识点/AI 模型/自动审核/隔离/学习分析/容量共 26 个新端点、P3-A 会员/订单/反馈/管理员/系统设置与备份共 26 个新端点）、静态托管（/ 学生端、/admin 后台、/wechat/callback 回调落地页）
+│  ├─ app\legal.py             P3-B 合规文档：用户协议 / 隐私政策 / 未成年人保护（版本 2026-12-28，联系方式占位 {contact}）
+│  ├─ app\core.py              导入、组卷乱序、判分、错题/收藏、审核上架、日志、首页概览（get_overview）、学习偏好（get_prefs/set_prefs）、练习会话、首页摘要（get_home）、后台汇总（admin_summary 含 learning 学习统计与 pendingNote 带备注待审）、批量预检（admin_batch_preview）、P2 题库导入预检/确认、知识点与速记管理、免费 AI 模型管理（密钥只读环境变量）、自动审核规则校验与 verdict（validate_* / evaluate_question / TEMPLATE_RULES）、异常隔离处理、学习分析与容量统计、P3-A 会员套餐/订单/测试支付/退款（幂等）/会员权益/反馈处理/管理员账号/系统设置与备份、P3-B 合规文档与同意/数据导出/注销申请与执行/合规与安全
+│  ├─ app\main.py              路由、鉴权（含只读 /api/overview 与 P0 /api/prefs、/api/home、/api/practice/sessions 系列、P1 /api/admin/batch/preview、P2 题库导入/知识点/AI 模型/自动审核/隔离/学习分析/容量共 26 个新端点、P3-A 会员/订单/反馈/管理员/系统设置与备份共 26 个新端点、P3-B 合规/导出/注销/小程序登录/合规与安全共 13 个新端点 + 安全响应头中间件）、静态托管（/ 学生端、/admin 后台、/wechat/callback 回调落地页）
 │  ├─ app\import_bank.py       题库导入命令行
 │  ├─ tests\test_api.py        接口测试（30 项，使用临时数据目录，不碰真实库）
 │  ├─ tests\test_p2.py         P2 接口测试（28 项：迁移幂等与回填、导入预检/提交、知识点/速记、AI 模型 CRUD 与密钥不回显、规则校验纯函数、自动审核 verdict 与自动上架、隔离处理、学习分析、容量清理、权限 401/403；隔离临时库运行）
 │  ├─ tests\test_p3.py         P3-A 接口测试（20 项：套餐 CRUD 与校验、服务端定价、测试支付幂等与顺延、取消、退款撤销权益与幂等、权限 401/403、反馈提交/校验/处理/驳回、用户列表与档案、管理员创建/禁用（不能禁自己）/重置密码、系统设置与备份文件、迁移幂等；隔离临时库运行）
+│  ├─ tests\test_p3b.py        P3-B 接口测试（21 项：合规文档公开与 404、同意幂等与版本升级、强制同意开关、导出脱敏与限流、注销校验/撤销/到期登录自动执行/管理员执行与撤销/匿名化与订单保留、管理端登录锁定（账号/IP/正确密码也 429/不泄露账号/解锁）、学生 IP 限流、小程序登录 mock/真实（patch）/错误码/unionid 打通、生产守卫（mock-login 与 mock-pay 403）、安全响应头、系统设置扩展、迁移幂等；隔离临时库运行）
 │  ├─ seed\                    种子题库 bank.json、notes.json
 │  ├─ .env.example             微信登录参数模板（复制为 .env 后填写真实值；.env 不要外发）
 │  ├─ requirements.txt
@@ -56,10 +58,10 @@ $env:PYTHONUTF8 = "1"
 `admin\index.html` 是唯一源码文件，HTML、CSS、JS 都在里面，改完直接刷新浏览器即可，无需构建或重启后端。
 页面通过 `/api/admin/*` 接口工作，请求头统一带 `Authorization: Bearer <token>`（登录后 token 保存在当前标签页的 sessionStorage，键名 `xiaoju_admin_token`；任何接口返回 401 就清掉会话回到登录页）。
 
-布局与交互（P3-A 商业闭环与用户体系后，方案与验收见 `docs\P2-题库生产与自动审核方案与验收.md` 与 `docs\P3-A-商业与用户体系方案与验收.md`，效果图 `docs\mockups\admin-*-p2`、`admin-*-p3`；P1 登录与工作台见 `docs\P1-管理后台优化方案与验收.md`）：
+布局与交互（P3-B 合规与正式接入后，方案与验收见 `docs\P2-题库生产与自动审核方案与验收.md`、`docs\P3-A-商业与用户体系方案与验收.md` 与 `docs\P3-B-合规与正式接入方案与验收.md`，效果图 `docs\mockups\admin-*-p2`、`admin-*-p3`、`admin-*-p3b`；P1 登录与工作台见 `docs\P1-管理后台优化方案与验收.md`）：
 
 - **登录页（整屏左右分栏）**：桌面 ≥1000px 左右各半——左侧深绿渐变品牌区（品牌 mark +「小橘练习 · 测试版」、小字「初中题库 / 管理后台」、大标题「小橘练习工作台」、副标题、小橘读书吉祥物插画与「把关每一道题」说明）；右侧浅色表单区（「管理员登录」+ 登录状态说明 + 用户名/密码输入（带图标）+ 密码显示/隐藏切换 + 红色错误提示条 + 主按钮「登录管理后台」+「学生请前往 用户端微信登录 ↗」+ 底部「小橘练习 · 管理后台 / 管理员与学生账号互不通用」）。<1000px 品牌区折叠为顶部条。首次部署无管理员时在同一表单区显示「创建管理员账号」流程；登录、setup、sessionStorage、角色隔离（学生账号 403）逻辑保持不变。
-- **整体框架**：深绿渐变侧栏（230px，品牌区 + P3-A 起八个分组「工作空间（运营概览 / 题目审核（待审核数徽标）/ 学科与上架（学科数））/ 题库管理（题库导入 / 知识点管理 / 异常隔离（待处理数徽标））/ AI 管理（AI 模型 / 自动审核）/ 学习数据（学习分析）/ 用户管理（用户列表 / 反馈管理（待处理数徽标））/ 商业管理（套餐管理 / 订单管理 / 会员管理）/ 系统管理（管理员账号 / 系统设置）/ 管理（操作日志（日志数）/ 账号设置）」；底部管理员账号菜单与「初中版 · 内容管理」）+ 白色顶栏（60px，面包屑「管理后台 / 当前视图」+「查看学生端 ↗」「刷新」「进入审核 →」「账号设置」）+ 主区。17 个视图用 hash 路由切换，不整页刷新：`#/overview` 概览、`#/review` 题目审核、`#/subjects` 学科与上架、`#/import` 题库导入、`#/topics` 知识点管理、`#/quarantine` 异常隔离、`#/ai-models` AI 模型、`#/auto-review` 自动审核、`#/analytics` 学习分析、`#/users` 用户列表、`#/feedback` 反馈管理、`#/plans` 套餐管理、`#/orders` 订单管理、`#/members` 会员管理、`#/admins` 管理员账号、`#/system` 系统设置、`#/logs` 操作日志；刷新后保留当前视图，未知 hash 由 `hashchange` 统一规范回 `#/overview`。仍未实现的模块（自动出题等）不做假入口。未登录或非管理员仍回到登录 / 创建管理员页。
+- **整体框架**：深绿渐变侧栏（230px，品牌区 + P3-B 起八个分组「工作空间（运营概览 / 题目审核（待审核数徽标）/ 学科与上架（学科数））/ 题库管理（题库导入 / 知识点管理 / 异常隔离（待处理数徽标））/ AI 管理（AI 模型 / 自动审核）/ 学习数据（学习分析）/ 用户管理（用户列表 / 反馈管理（待处理数徽标）/ 注销申请（待处理数徽标））/ 商业管理（套餐管理 / 订单管理 / 会员管理）/ 系统管理（管理员账号 / 系统设置 / 合规与安全）/ 管理（操作日志（日志数）/ 账号设置）」；底部管理员账号菜单与「初中版 · 内容管理」）+ 白色顶栏（60px，面包屑「管理后台 / 当前视图」+「查看学生端 ↗」「刷新」「进入审核 →」「账号设置」）+ 主区。19 个视图用 hash 路由切换，不整页刷新：`#/overview` 概览、`#/review` 题目审核、`#/subjects` 学科与上架、`#/import` 题库导入、`#/topics` 知识点管理、`#/quarantine` 异常隔离、`#/ai-models` AI 模型、`#/auto-review` 自动审核、`#/analytics` 学习分析、`#/users` 用户列表、`#/feedback` 反馈管理、`#/deletion-requests` 注销申请、`#/plans` 套餐管理、`#/orders` 订单管理、`#/members` 会员管理、`#/admins` 管理员账号、`#/system` 系统设置、`#/compliance` 合规与安全、`#/logs` 操作日志；刷新后保留当前视图，未知 hash 由 `hashchange` 统一规范回 `#/overview`。仍未实现的模块（自动出题等）不做假入口。未登录或非管理员仍回到登录 / 创建管理员页。
 - **概览（运营概览）**：首行 4 张可点击题库 KPI（已上架「占全部题目的 N%」/ 待审核「其中 N 道需要优先复核，无带备注待审时显示待逐题复核」/ 已通过未上架「可按学科集中处理」/ 已驳回「查看驳回原因」，数据取 `/api/admin/summary` 的 `totals`，点击跳 `#/review` 并带对应状态筛选，已通过未上架 = approved + published=false 精确筛选）；第二行 4 张学习数据 KPI（注册用户 / 今日活跃 / 总答题 / 今日答题，全部来自 `summary.learning` 真实查询）+「AI 审核与程序验证已接入；未配置免费模型密钥时自动审核仅运行规则校验」说明行；「各年级上架进度」卡（七 / 八 / 九 三行进度条 + 已上架/总数 + 百分比 + 学科数，行可点击跳审核并预选年级；页脚「去重后共 N 个学科 · M 题」+「查看全部学科 →」）；「审核待办」卡三行（优先复核（带审核备注）= `totals.pendingNote` 真实计数 / 其余待审 / 批量上架确认 = 已通过未上架，点击跳对应筛选）；「最近操作」表（操作时间 / 操作对象 / 动作 / 结果标签 / 操作人，取 `/api/admin/logs?limit=5`，底部「查看全部日志」）。
 - **题目审核（审核工作台，左右分栏）**：顶部筛选 = 状态标签（全部 / 待审核 / 已通过 / 已驳回 / 已上架，带数量）+ 年级 / 学科联动下拉 + 重置；批量操作行沿用 `POST /api/admin/batch`（approve_publish / approve / unpublish / reset / reject），**确认前先调 `POST /api/admin/batch/preview` 在确认框显示真实影响数量**。主体左侧约 420px「审核队列」（计数「1 – 20 / 348」、搜索框（题号/题干/知识点，回车搜索）、题目卡片（年级·学科 + 知识点 + 题号 + 题干 + 状态标签，每页 20 + 分页）；右侧详情面板常驻（桌面端默认选中第一题，点击队列行切换；<900px 改全屏抽屉带关闭按钮）。详情面板含：题型 chip + 年级学科/知识点 chip + 题号、元信息行（知识点/题型/审核状态/上架状态）、题干、4 个选项（题库原始顺序，正确项高亮「✓ 标准答案」，小字说明学生端会打乱）、答案解析、学习提示、**自动审核**（P2 起真实数据：自动审核结论 = 未运行 / 待 AI 盲审 / 已通过 / 已隔离 / 校验失败 + 结论说明；选项唯一性与数值复算 = 前端真实检查）、元信息表（标准答案 / 题目编号 / 学科·年级 / 知识点 / 题目来源 / 来源授权（自编已确认 / 自编未确认 / 来源未核实）/ 版本记录 v{current_version}（内容哈希·模板·变式）/ 最近更新）、审核备注框；底部状态提示 + 「驳回并备注 / 仅通过 / 通过并上架 / 下架」（已上架时主按钮为下架）。操作后保持筛选、分页与备注滚动位置；当前页被清空时回退上一页。
 - **学科与上架**：年级下拉选择器（与原同口径的 4 项统计，左对齐，菜单不被面板裁剪）+ 搜索学科，表格列出全部学科（种子库 22 行）：题数、待审核、已通过未上架、已驳回、已上架、上架进度条、快捷操作（通过并上架 / 下架）。
@@ -101,7 +103,7 @@ P0 在学生端新增 9 个接口，全部要求学生学习 token（未登录 4
 - `GET /api/practice/sessions/{session_id}/result`：完成结果（题量、答对 / 答错、正确率、用时、知识点掌握情况、错题列表）。
 
 原 `GET /api/overview` 保留只读；学科数量统计改为按已上架题目去重动态计算。
-后端接口测试共 78 项（原有 23 项 + P0 `test_p0_*` 7 项 + P1 增强 + P2 `tests/test_p2.py` 28 项 + P3-A `tests/test_p3.py` 20 项；隔离临时库运行、不碰真实库）；隔离临时库 + 8010 的浏览器 E2E PASS 632 项断言（第 0–36 节全部通过，含 P1 管理后台、P2 题库生产 / 自动审核与 P3-A 商业闭环断言）。
+后端接口测试共 99 项（原有 23 项 + P0 `test_p0_*` 7 项 + P1 增强 + P2 `tests/test_p2.py` 28 项 + P3-A `tests/test_p3.py` 20 项 + P3-B `tests/test_p3b.py` 21 项；隔离临时库运行、不碰真实库）；隔离临时库 + 8010 的浏览器 E2E PASS 706 项断言（第 0–39 节全部通过，含 P1 管理后台、P2 题库生产 / 自动审核、P3-A 商业闭环与 P3-B 合规接入断言）。
 
 ## P2 题库生产、免费 AI 模型、自动审核、异常隔离与学习分析
 
@@ -130,6 +132,17 @@ P3-A 在 `app/core.py` 新增约 900 行核心逻辑 + `app/main.py` 26 个端�
 - **管理员账号（管理端）**：`GET|POST /api/admin/admins`（创建：用户名 2–16 位、密码 ≥8 位且含字母数字、手机号可选唯一；PBKDF2 哈希存储）、`POST /api/admin/admins/{id}/disable|enable`（不能禁用自己、不能禁用最后一个可用管理员，违规 409；禁用删除其全部会话，登录 403）、`POST /api/admin/admins/{id}/reset-password`（写日志；保留操作人自身会话，注销目标管理员现有会话）。手机号一律脱敏返回（`138****1234`），不回显 openid / 哈希。
 - **系统设置与备份（管理端）**：`GET /api/admin/system`（运行版本 `APP_VERSION=0.1.0-test`、库文件大小与路径、各表计数、微信 / 小程序 / 支付配置状态（只显示「已配置 / 测试模式 / 未配置」）、功能设置、备份列表）、`PUT /api/admin/system/settings`（`membership_enabled` / `feedback_enabled` / `site_notice` ≤200 字，写 `system_settings` 日志）、`POST /api/admin/system/backup`（`sqlite3` 在线 `backup()` 到 `data\backups\xiaoju-manual-<时间戳>.db`）、`GET /api/admin/system/backups`；`GET /api/admin/users` / `GET /api/admin/system` 不做在线恢复（恢复需停服手动覆盖库文件）。`users` 表新增 `disabled` 列：禁用管理员在密码登录与会话校验两处都返回 403 / 拒绝。
 - **测试**：`tests/test_p3.py` 20 项覆盖上述全部校验、幂等、权限（学生 token 403、未登录 401）与迁移幂等；全部通过后端单测共 78 项。
+
+## P3-B 合规文档与同意、数据导出与注销、登录限流、小程序登录与部署准备
+
+P3-B 在 `app/legal.py`（新文件）+ `app/core.py` + `app/main.py` 新增 13 个端点（学生 7 + 管理端 4 + 小程序 2；方案与验收见 `docs\P3-B-合规与正式接入方案与验收.md`）：
+
+- **合规文档与同意**：`GET /api/legal/docs`、`GET /api/legal/docs/{type}`（公开，terms/privacy/minor，未知 404）、`POST /api/legal/consent`（学生，幂等 `INSERT OR IGNORE`，返回与 `/api/me/account` 同构）；`GET /api/me/account`（注销申请状态 + 同意记录 + 文档同意状态）。`require_consent` 辅助在 `consent_enforced=1` 时对练习创建 / 答题提交 / 反馈 / 下单 / 导出 / 注销申请返回 403「请先阅读并同意《用户协议》和《隐私政策》」（默认 0 不拦截）。文档正文与实际功能一致：只收集微信 openid/unionid、头像、站内用户名、学习记录、订单、反馈与安全日志，不收集手机号与微信昵称；联系方式 `{contact}` 占位由 `contact_info` 替换。
+- **数据导出与注销**：`GET /api/me/export`（JSON 附件，不含 `password_hash` / openid / unionid / mini_openid / token；`user:<id>:export` 10 分钟 3 次限流）；`POST /api/me/deletion-request`（`confirm` 必须为「注销账号」，reason ≤200 字；`user:<id>:deletion` 限流；pending 去重 409；7 天冷静期）、`POST /api/me/deletion-request/cancel`。登录路径（`wechat_exchange_ticket` / `wechat_mock_login` / `wechat_mini_login`）统一 `check_login_allowed`：`deleted_at` 非空或 pending 到期 → 先在事务内执行注销再 403「账号已注销」。`_finalize_deletion`（事务内）：删除 `student_prefs` / `favorites` / `mistakes` / `attempts` / 练习会话与题序 / `feedback` / `user_consents` / `sessions` / `user_entitlements`，账号匿名化（`已注销用户_<id>`、`deleted:<id>`、微信标识与密码置 NULL、`disabled=1`、`deleted_at`），订单与支付事件去标识保留，写 `account_deleted` 日志。管理端：`GET /api/admin/deletion-requests`（筛选 + 计数）、`POST /api/admin/deletion-requests/{id}/execute|cancel`。
+- **登录限流与安全**：`auth_rate_limits` 表 + `auth.py` 常量（可被测试 `mock.patch.object` 覆盖）：管理端登录失败锁定（`admin:<sha256(identifier)>` 5 次 / 15 分钟 + `adminip:<ip>` 30 次 / 15 分钟，锁定 900 秒，锁定期内正确密码也 429「登录失败次数过多，请 N 分钟后再试」，成功清零，文案不泄露账号是否存在）；学生登录 IP 限流（`studentip:<ip>` 120 次 / 分钟，超限 429）；`POST /api/admin/compliance/unlock` 解锁并写 `rate_limit_unlock` 日志。安全响应头中间件：`X-Content-Type-Options: nosniff`、`Referrer-Policy: strict-origin-when-cross-origin`、`X-Frame-Options: SAMEORIGIN`、`Permissions-Policy: camera=(), microphone=(), geolocation=()`。
+- **小程序登录与生产守卫**：`config.env()/is_production()/trust_proxy()`（`APP_VERSION=0.2.0`）；`GET /api/auth/wechat/mini/config`（公开，不返回 appId）；`POST /api/auth/wechat/mini-login`（配置 `WECHAT_MINI_APP_ID/SECRET` 后 `_mini_code2session` 调 `jscode2session`（超时 5 秒；errcode 40029/40163 → 401，网络错误 → 502），不保存 session_key；`unionid` 非空时与网页账号打通（`_upsert_wechat_student(source="mini")` 用 `mini_openid` 列）；未配置时非生产 mock（`mockmini:<wxid>`），生产 503）。生产守卫：`XIAOJU_ENV=production` 时 `mock-login` → 403「生产环境已禁用模拟登录」、`mock-pay` → 403「生产环境已禁用测试支付」。
+- **管理端合规与安全**：`GET /api/admin/compliance`（环境 `env/version/production/checks`（运行环境、微信网页 / 小程序登录、微信支付、联系信息、强制同意、HTTPS 回调域名、数据目录可写、备份目录 9 项）、文档与同意统计、注销计数、当前锁定列表）、`GET /api/admin/system` 扩展 `environment.checks` 与 `consent_enforced` / `contact_info` 设置、`PUT /api/admin/system/settings` 扩展两项；`admin_summary` 新增 `deletionOpen`（侧栏徽标）。后台新增「注销申请」「合规与安全」两个视图（侧栏 8 组 19 视图）；登录页锁定提示与按钮倒计时。
+- **测试**：`tests/test_p3b.py` 21 项（清单见文件树注释）；后端单测共 99 项，E2E 706 项断言（第 0–39 节）。
 
 ## 登录与账号（学生端微信登录，管理后台用户名或手机号 + 密码）
 
@@ -185,9 +198,12 @@ P3-A 在 `app/core.py` 新增约 900 行核心逻辑 + `app/main.py` 26 个端�
 | `payment_events` | 支付事件幂等表（P3-A）：订单、事件类型、`idempotency_key` 唯一（`create:<单号>` / `mock-pay:<id>` / `cancel:<id>` / `refund:<id>`），防重复扣款与重复退款 |
 | `user_entitlements` | 会员权益（P3-A）：用户、来源订单、生效 / 到期时间、状态 `active/expired/revoked`；续费顺延（新权益从当前最晚到期起算），退款撤销 |
 | `feedback` | 学生反馈（P3-A）：类型 `question_error/suggestion/other`、内容 5–500 字、可选关联题号、状态 `open/resolved/rejected`、处理备注 / 处理人 / 处理时间 |
-| `app_settings` | 应用设置（P2，键值表）：`auto_review_paused`、`auto_publish_enabled`、`ai_log_retention_days`、`source_original_confirmed`；P3-A 新增 `membership_enabled`、`feedback_enabled`、`site_notice` |
+| `user_consents` | 合规同意记录（P3-B）：用户 × 文档（terms/privacy/minor）× 版本唯一，`agreed_at`；版本升级后需重新同意 |
+| `account_deletion_requests` | 账号注销申请（P3-B）：原因、状态 `pending/cancelled/completed`、申请 / 计划执行（7 天冷静期）/ 撤销 / 完成时间与处理人 |
+| `auth_rate_limits` | 登录限流与锁定（P3-B）：key（`admin:<哈希>` / `adminip:<ip>` / `studentip:<ip>` / `user:<id>:export|deletion`）、计数、窗口起点、锁定截止时间 |
+| `app_settings` | 应用设置（P2，键值表）：`auto_review_paused`、`auto_publish_enabled`、`ai_log_retention_days`、`source_original_confirmed`；P3-A 新增 `membership_enabled`、`feedback_enabled`、`site_notice`；P3-B 新增 `consent_enforced`（默认 0）、`contact_info`（默认空） |
 
-> 旧的 `verification_codes` 表已删除。`init_db()` 启动时自动迁移旧库：旧 `users` 表缺少 `wechat_openid` 时在事务内重建（保留原有账号数据，放开手机号、密码非空限制），并清理过期的 state / ticket；P2 起还会幂等补齐 `questions` / `attempts` 的增量列、为没有 v1 版本行的存量题回填 `question_versions`（`created_by='migration'`）、写入 `app_settings` 默认项、种入 2 个默认停用的智谱模型并清理过期 AI 调用日志；P3-A 起还会幂等建 5 张商业与用户表、为旧 `users` 补 `disabled` 列（默认 0）、写入 `membership_enabled` / `feedback_enabled` / `site_notice` 默认设置并在套餐表为空时种入三档套餐；迁移只新增、不删除，重复启动不重复插入。`users` 表 P3-A 起含 `disabled` 列（禁用管理员，默认 0）。
+> 旧的 `verification_codes` 表已删除。`init_db()` 启动时自动迁移旧库：旧 `users` 表缺少 `wechat_openid` 时在事务内重建（保留原有账号数据，放开手机号、密码非空限制），并清理过期的 state / ticket；P2 起还会幂等补齐 `questions` / `attempts` 的增量列、为没有 v1 版本行的存量题回填 `question_versions`（`created_by='migration'`）、写入 `app_settings` 默认项、种入 2 个默认停用的智谱模型并清理过期 AI 调用日志；P3-A 起还会幂等建 5 张商业与用户表、为旧 `users` 补 `disabled` 列（默认 0）、写入 `membership_enabled` / `feedback_enabled` / `site_notice` 默认设置并在套餐表为空时种入三档套餐；迁移只新增、不删除，重复启动不重复插入。`users` 表 P3-A 起含 `disabled` 列（禁用管理员，默认 0），P3-B 起含 `mini_openid`（部分唯一索引）与 `deleted_at` 列。
 
 > 表结构以 `server\app\db.py` 的 `SCHEMA` 为准（测试版 SQLite）；`初中后台开发包\schema.sql` 是正式版 PostgreSQL 设计，两者字段并不完全相同。
 

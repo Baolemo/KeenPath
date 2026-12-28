@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import math
 import re
 import secrets
 import sqlite3
@@ -34,6 +35,21 @@ WECHAT_AUTHORIZE_URL = "https://open.weixin.qq.com/connect/qrconnect"
 WECHAT_TOKEN_URL = "https://api.weixin.qq.com/sns/oauth2/access_token"
 WECHAT_USERINFO_URL = "https://api.weixin.qq.com/sns/userinfo"
 MOCK_OPENID_PREFIX = "mock:"  # 真实 openid 不会包含冒号，模拟身份与真实身份天然隔离
+MOCK_MINI_PREFIX = "mockmini:"  # 小程序测试模式的模拟身份前缀
+
+# P3-B 登录限流（常量可被测试 mock.patch.object 覆盖）
+LOGIN_FAIL_LIMIT = 5          # 管理端账号维度：连续失败次数
+LOGIN_FAIL_WINDOW = 900       # 失败计数窗口（秒）
+LOGIN_LOCK_SECONDS = 900      # 触发锁定后的锁定时长（秒）
+LOGIN_IP_FAIL_LIMIT = 30      # 管理端 IP 维度：失败次数
+LOGIN_IP_WINDOW = 900
+STUDENT_LOGIN_IP_LIMIT = 120  # 学生登录 IP 维度：窗口内允许次数
+STUDENT_LOGIN_IP_WINDOW = 60
+EXPORT_LIMIT = 3              # 数据导出限流（次 / 窗口）
+EXPORT_WINDOW = 600
+DELETION_LIMIT = 5            # 注销申请限流（次 / 窗口）
+DELETION_WINDOW = 600
+RATE_LIMIT_TTL = 86400        # 限流记录保留时长（秒），过期顺手清理
 
 
 # ---------------------------------------------------------------- 时间与校验
@@ -195,6 +211,62 @@ def revoke_session(token: str | None) -> None:
         tx.execute("DELETE FROM sessions WHERE token_hash = ?", (_token_hash(token),))
 
 
+# ---------------------------------------------------------------- 限流（P3-B）
+
+def admin_fail_key(identifier: str) -> str:
+    ident = (identifier or "").strip().lower()
+    return "admin:" + hashlib.sha256(ident.encode("utf-8")).hexdigest()[:24]
+
+
+def _rate_locked(tx: sqlite3.Connection, key: str) -> int:
+    """该 key 是否处于锁定期：返回剩余秒数（0 = 未锁定）。"""
+    if not key:
+        return 0
+    row = tx.execute("SELECT locked_until FROM auth_rate_limits WHERE key = ?", (key,)).fetchone()
+    if row is None or not row["locked_until"]:
+        return 0
+    remaining = (datetime.fromisoformat(row["locked_until"]) - _now_dt()).total_seconds()
+    return max(0, int(remaining))
+
+
+def _rate_hit(tx: sqlite3.Connection, key: str, limit: int, window: int, lock: int = 0) -> tuple[int, int]:
+    """记录一次访问：返回 (当前计数, 锁定剩余秒数)。count 达到 limit 且 lock > 0 时设置锁定。"""
+    now = _now_dt()
+    now_s = now.isoformat()
+    tx.execute("DELETE FROM auth_rate_limits WHERE updated_at <= ?", (_iso_after(seconds=-RATE_LIMIT_TTL),))
+    row = tx.execute("SELECT count, window_start FROM auth_rate_limits WHERE key = ?", (key,)).fetchone()
+    count = 1
+    window_start = now_s
+    if row is not None:
+        old_start = datetime.fromisoformat(row["window_start"])
+        if (now - old_start).total_seconds() <= window:
+            count = int(row["count"]) + 1
+            window_start = row["window_start"]
+    locked_until = (now + timedelta(seconds=lock)).isoformat() if (lock and count >= limit) else None
+    tx.execute(
+        "INSERT INTO auth_rate_limits (key, count, window_start, locked_until, updated_at) VALUES (?,?,?,?,?) "
+        "ON CONFLICT(key) DO UPDATE SET count = excluded.count, window_start = excluded.window_start,"
+        " locked_until = COALESCE(excluded.locked_until, auth_rate_limits.locked_until), updated_at = excluded.updated_at",
+        (key, count, window_start, locked_until, now_s),
+    )
+    remaining = _rate_locked(tx, key)
+    return count, remaining
+
+
+def _rate_clear(tx: sqlite3.Connection, key: str) -> None:
+    if key:
+        tx.execute("DELETE FROM auth_rate_limits WHERE key = ?", (key,))
+
+
+def _student_ip_hit(tx: sqlite3.Connection, ip: str | None) -> None:
+    """学生登录 IP 限流：窗口内超过上限返回 429（不含锁定语义）。"""
+    if not ip:
+        return
+    count, _ = _rate_hit(tx, f"studentip:{ip}", STUDENT_LOGIN_IP_LIMIT, STUDENT_LOGIN_IP_WINDOW)
+    if count > STUDENT_LOGIN_IP_LIMIT:
+        raise ApiError(429, "操作过于频繁，请稍后再试")
+
+
 # ---------------------------------------------------------------- 微信登录公共逻辑
 
 def _consume_state(tx: sqlite3.Connection, state: str, mode: str) -> None:
@@ -211,10 +283,27 @@ def _consume_state(tx: sqlite3.Connection, state: str, mode: str) -> None:
         raise ApiError(400, "登录请求无效或已使用，请重新发起微信登录")
 
 
-def _upsert_wechat_student(tx: sqlite3.Connection, openid: str, unionid: str | None = None, avatar_url: str | None = None) -> tuple[sqlite3.Row, bool]:
-    """按微信 openid 查找学生账号，没有则自动注册（随机用户名「小橘xxxxxx」）。真实回调与模拟登录共用。"""
+def _upsert_wechat_student(
+    tx: sqlite3.Connection,
+    openid: str,
+    unionid: str | None = None,
+    avatar_url: str | None = None,
+    source: str = "web",
+) -> tuple[sqlite3.Row, bool]:
+    """按微信 openid 查找学生账号，没有则自动注册（随机用户名「小橘xxxxxx」）。
+
+    source="web" 使用 wechat_openid 列（开放平台网站应用），source="mini" 使用 mini_openid 列（小程序）；
+    两侧共用 wechat_unionid：同一开放平台主体下 unionid 相同即视为同一学生（网页 / 小程序打通）。
+    """
+    openid_col = "wechat_openid" if source == "web" else "mini_openid"
     now_s = now_iso()
-    row = tx.execute("SELECT * FROM users WHERE wechat_openid = ?", (openid,)).fetchone()
+    row = tx.execute(f"SELECT * FROM users WHERE {openid_col} = ?", (openid,)).fetchone()
+    if row is None and unionid:
+        # 网页 / 小程序同一 unionid 打通：复用已有学生账号，补绑当前端标识
+        row = tx.execute("SELECT * FROM users WHERE wechat_unionid = ?", (unionid,)).fetchone()
+        if row is not None:
+            tx.execute(f"UPDATE users SET {openid_col} = ?, updated_at = ? WHERE id = ?", (openid, now_s, row["id"]))
+            row = tx.execute("SELECT * FROM users WHERE id = ?", (row["id"],)).fetchone()
     if row is not None:
         if row["role"] != "student":
             raise ApiError(403, "该微信账号不能登录学生端")
@@ -229,7 +318,7 @@ def _upsert_wechat_student(tx: sqlite3.Connection, openid: str, unionid: str | N
         return row, False
     username = random_username(tx, "student")
     cur = tx.execute(
-        "INSERT INTO users (username, username_key, phone, password_hash, role, wechat_openid, wechat_unionid, avatar_url, created_at, updated_at) VALUES (?,?,NULL,NULL,'student',?,?,?,?,?)",
+        f"INSERT INTO users (username, username_key, phone, password_hash, role, {openid_col}, wechat_unionid, avatar_url, created_at, updated_at) VALUES (?,?,NULL,NULL,'student',?,?,?,?,?)",
         (username, username.lower(), openid, unionid, avatar_url, now_s, now_s),
     )
     row = tx.execute("SELECT * FROM users WHERE id = ?", (int(cur.lastrowid),)).fetchone()
@@ -339,7 +428,7 @@ def wechat_callback(code: str, state: str) -> str:
     return "/wechat/callback?" + urllib.parse.urlencode({"ticket": ticket})
 
 
-def wechat_exchange_ticket(ticket: str) -> dict[str, Any]:
+def wechat_exchange_ticket(ticket: str, ip: str | None = None) -> dict[str, Any]:
     """用回调页拿到的一次性 ticket 换取 Bearer 会话 token。ticket 一次性、2 分钟有效。"""
     value = (ticket or "").strip()
     if not value:
@@ -358,7 +447,13 @@ def wechat_exchange_ticket(ticket: str) -> dict[str, Any]:
         user_row = tx.execute("SELECT * FROM users WHERE id = ?", (int(row["user_id"]),)).fetchone()
         if user_row is None or user_row["role"] != "student":
             raise ApiError(403, "该账号不能登录学生端")
-        token, expires_at = _create_session(tx, int(user_row["id"]))
+        _student_ip_hit(tx, ip)
+        from . import core
+        blocked = core.check_login_allowed(tx, user_row)
+        if not blocked:
+            token, expires_at = _create_session(tx, int(user_row["id"]))
+    if blocked:
+        raise ApiError(403, "账号已注销")
     return {
         "token": token,
         "expiresAt": expires_at,
@@ -368,20 +463,29 @@ def wechat_exchange_ticket(ticket: str) -> dict[str, Any]:
     }
 
 
-def wechat_mock_login(state: str, wxid: str) -> dict[str, Any]:
+def wechat_mock_login(state: str, wxid: str, ip: str | None = None) -> dict[str, Any]:
     """测试模式专用：模拟微信身份登录（仅未配置微信参数时可用）。
 
     与真实回调走同一套 state 消费与建号/登录逻辑；wxid 映射为稳定的模拟 openid（mock:<wxid>），
-    同一个 wxid 再次登录复用同一个学生账号。配置了 WECHAT_APP_ID / WECHAT_APP_SECRET 后一律 404。
+    同一个 wxid 再次登录复用同一个学生账号。配置了 WECHAT_APP_ID / WECHAT_APP_SECRET 后一律 404；
+    生产环境（XIAOJU_ENV=production）一律 403。
     """
+    if config.is_production():
+        raise ApiError(403, "生产环境已禁用模拟登录")
     if config.wechat_config()["enabled"]:
         raise ApiError(404, "微信登录已启用，模拟登录入口不可用")
     wxid = validate_wxid(wxid)
     openid = MOCK_OPENID_PREFIX + wxid
     with transaction() as tx:
         _consume_state(tx, state, "mock")
+        _student_ip_hit(tx, ip)
         row, is_new = _upsert_wechat_student(tx, openid)
-        token, expires_at = _create_session(tx, int(row["id"]))
+        from . import core
+        blocked = core.check_login_allowed(tx, row)
+        if not blocked:
+            token, expires_at = _create_session(tx, int(row["id"]))
+    if blocked:
+        raise ApiError(403, "账号已注销")
     return {
         "token": token,
         "expiresAt": expires_at,
@@ -391,24 +495,142 @@ def wechat_mock_login(state: str, wxid: str) -> dict[str, Any]:
     }
 
 
+# ---------------------------------------------------------------- 微信小程序登录（P3-B）
+
+WECHAT_MINI_CODE2SESSION_URL = "https://api.weixin.qq.com/sns/jscode2session"
+
+
+def wechat_mini_config_public() -> dict[str, Any]:
+    cfg = config.wechat_mini_config()
+    enabled = bool(cfg["enabled"])
+    return {"enabled": enabled, "mock": not enabled}
+
+
+def _mini_code2session(code: str) -> dict[str, Any]:
+    """用小程序 wx.login 的 code 调 jscode2session 换 openid / unionid。不保存 session_key。单独成函数便于测试替换。"""
+    cfg = config.wechat_mini_config()
+    if not cfg["enabled"]:
+        raise ApiError(503, "微信小程序登录未配置")
+    try:
+        with httpx.Client(timeout=5.0) as client:
+            resp = client.get(
+                WECHAT_MINI_CODE2SESSION_URL,
+                params={
+                    "appid": cfg["appId"],
+                    "secret": cfg["appSecret"],
+                    "js_code": code,
+                    "grant_type": "authorization_code",
+                },
+            )
+            data = resp.json()
+    except httpx.HTTPError as exc:
+        raise ApiError(502, "微信登录服务暂不可用，请稍后重试") from exc
+    if not isinstance(data, dict):
+        raise ApiError(401, "微信登录失败")
+    errcode = data.get("errcode")
+    if errcode in (40029, 40163):
+        raise ApiError(401, "微信登录凭证无效或已过期，请重试")
+    if errcode or not data.get("openid"):
+        raise ApiError(401, "微信登录失败")
+    return {"openid": str(data["openid"]), "unionid": data.get("unionid") or None}
+
+
+def wechat_mini_login(code: str | None, mock_wxid: str | None = None, ip: str | None = None) -> dict[str, Any]:
+    """小程序登录：已配置参数走 jscode2session；未配置时非生产为 mock（mockmini:<wxid>），生产 503。"""
+    from . import core
+
+    cfg = config.wechat_mini_config()
+    if cfg["enabled"]:
+        code_value = (code or "").strip()
+        if not code_value:
+            raise ApiError(422, "缺少微信登录 code，请重试")
+        info = _mini_code2session(code_value)
+        with transaction() as tx:
+            _student_ip_hit(tx, ip)
+            row, is_new = _upsert_wechat_student(tx, info["openid"], info["unionid"], None, source="mini")
+            blocked = core.check_login_allowed(tx, row)
+            if not blocked:
+                token, expires_at = _create_session(tx, int(row["id"]))
+        if blocked:
+            raise ApiError(403, "账号已注销")
+        return {
+            "token": token,
+            "expiresAt": expires_at,
+            "user": public_user(row),
+            "isNew": is_new,
+            "mode": "wechat",
+            "mini": True,
+        }
+    if config.is_production():
+        raise ApiError(503, "微信小程序登录未配置")
+    wxid = validate_wxid(mock_wxid)
+    with transaction() as tx:
+        _student_ip_hit(tx, ip)
+        row, is_new = _upsert_wechat_student(tx, MOCK_MINI_PREFIX + wxid, None, None, source="mini")
+        blocked = core.check_login_allowed(tx, row)
+        if not blocked:
+            token, expires_at = _create_session(tx, int(row["id"]))
+    if blocked:
+        raise ApiError(403, "账号已注销")
+    return {
+        "token": token,
+        "expiresAt": expires_at,
+        "user": public_user(row),
+        "isNew": is_new,
+        "mode": "mock",
+        "mini": True,
+    }
+
+
 # ---------------------------------------------------------------- 管理员登录 / 初始化
 
-def password_login(identifier: str, password: str) -> dict[str, Any]:
-    """管理员登录：用户名或手机号 + 密码。学生账号没有密码，不能从这里登录。"""
+def _lock_minutes(seconds: int) -> int:
+    return max(1, math.ceil(seconds / 60))
+
+
+def password_login(identifier: str, password: str, ip: str | None = None) -> dict[str, Any]:
+    """管理员登录：用户名或手机号 + 密码。学生账号没有密码，不能从这里登录。
+
+    防爆破：账号维度连续失败 5 次 / 15 分钟、IP 维度失败 30 次 / 15 分钟即锁定 15 分钟；
+    锁定期内即使密码正确也返回 429；成功登录清零。文案不泄露账号是否存在。
+    """
+    admin_key = admin_fail_key(identifier)
+    ip_key = f"adminip:{ip}" if ip else ""
+    with transaction() as tx:
+        remaining = _rate_locked(tx, admin_key)
+        if not remaining:
+            remaining = _rate_locked(tx, ip_key)
+    if remaining > 0:
+        raise ApiError(429, f"登录失败次数过多，请 {_lock_minutes(remaining)} 分钟后再试")
     conn = connect()
     try:
         row = _find_by_identifier(conn, identifier)
     finally:
         conn.close()
-    if row is None:
-        raise ApiError(401, "账号或密码错误")
-    if row["role"] != "admin":
+    if row is not None and row["role"] != "admin":
         raise ApiError(403, "这是学生账号，请到用户端使用微信登录")
-    if row["disabled"]:
-        raise ApiError(403, "该管理员账号已被禁用，请联系其他管理员")
-    if not row["password_hash"] or not verify_password(password, row["password_hash"]):
+    valid = (
+        row is not None
+        and row["role"] == "admin"
+        and not row["disabled"]
+        and bool(row["password_hash"])
+        and verify_password(password, row["password_hash"])
+    )
+    if not valid:
+        with transaction() as tx:
+            _, locked = _rate_hit(tx, admin_key, LOGIN_FAIL_LIMIT, LOGIN_FAIL_WINDOW, LOGIN_LOCK_SECONDS)
+            if not locked and ip_key:
+                _, locked = _rate_hit(tx, ip_key, LOGIN_IP_FAIL_LIMIT, LOGIN_IP_WINDOW, LOGIN_LOCK_SECONDS)
+        if locked > 0:
+            raise ApiError(429, f"登录失败次数过多，请 {_lock_minutes(locked)} 分钟后再试")
+        if row is None or not row["password_hash"] or not verify_password(password, row["password_hash"]):
+            raise ApiError(401, "账号或密码错误")
+        if row["disabled"]:
+            raise ApiError(403, "该管理员账号已被禁用，请联系其他管理员")
         raise ApiError(401, "账号或密码错误")
     with transaction() as tx:
+        _rate_clear(tx, admin_key)
+        _rate_clear(tx, ip_key)
         token, expires_at = _create_session(tx, int(row["id"]))
     return {"token": token, "expiresAt": expires_at, "user": public_user(row)}
 

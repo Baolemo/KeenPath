@@ -1,0 +1,28 @@
+.summary {
+  text-align: center;
+  padding: 48rpx 28rpx;
+}
+.score {
+  font-size: 72rpx;
+  font-weight: 700;
+  color: var(--brand);
+}
+
+.stat {
+  padding: 14rpx 0;
+}
+.stat-value {
+  font-weight: 600;
+}
+
+.wrong {
+  padding: 12rpx 0;
+  border-bottom: 1rpx solid var(--line);
+}
+.wrong:last-child {
+  border-bottom: none;
+}
+.wrong-prompt {
+  font-weight: 600;
+  margin-bottom: 6rpx;
+}

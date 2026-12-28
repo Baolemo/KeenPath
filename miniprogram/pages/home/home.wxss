@@ -1,0 +1,18 @@
+.header {
+  padding: 12rpx 4rpx 24rpx;
+}
+.hello {
+  font-size: 40rpx;
+  font-weight: 700;
+}
+.me-link {
+  color: var(--brand);
+  font-size: 26rpx;
+  padding: 8rpx 20rpx;
+  border: 1rpx solid var(--brand);
+  border-radius: 999rpx;
+}
+
+.active-card {
+  border-color: var(--brand);
+}

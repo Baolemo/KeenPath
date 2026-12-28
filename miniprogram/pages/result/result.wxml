@@ -1,0 +1,43 @@
+<view wx:if="{{loading}}" class="page muted">正在统计结果…</view>
+
+<view wx:elif="{{failed}}" class="page">
+  <view class="card muted">结果加载失败，请返回首页重试。</view>
+  <button class="btn" bindtap="goHome">返回首页</button>
+</view>
+
+<view wx:elif="{{result}}" class="page">
+  <view class="card summary">
+    <view class="score">{{result.correct}} / {{result.total}}</view>
+    <view class="muted">
+      答对 {{result.correct}} 题 · 答错 {{result.wrong}} 题
+      <block wx:if="{{result.unanswered > 0}}"> · 未答 {{result.unanswered}} 题</block>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="stat row">
+      <view class="grow">正确率</view>
+      <view class="stat-value">{{result.accuracyText}}</view>
+    </view>
+    <view class="stat row">
+      <view class="grow">用时</view>
+      <view class="stat-value">{{result.elapsedText}}</view>
+    </view>
+    <view class="stat row">
+      <view class="grow">年级 / 学科</view>
+      <view class="stat-value">{{result.gradeText}} · {{result.subject}}</view>
+    </view>
+  </view>
+
+  <view wx:if="{{result.wrongItems.length}}" class="card">
+    <view class="card-title">错题回顾</view>
+    <view class="wrong" wx:for="{{result.wrongItems}}" wx:key="seq" wx:for-item="w">
+      <view class="wrong-prompt">{{w.seq}}. {{w.prompt}}</view>
+      <view class="muted">你的答案：{{w.chosenText}}</view>
+      <view class="muted">正确答案：{{w.answerText}}</view>
+      <view class="muted">解析：{{w.explanation}}</view>
+    </view>
+  </view>
+
+  <button class="btn" bindtap="goHome">返回首页</button>
+</view>

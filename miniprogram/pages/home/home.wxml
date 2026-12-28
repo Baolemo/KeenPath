@@ -1,0 +1,43 @@
+<view class="page">
+  <view class="row header">
+    <view class="grow">
+      <view class="hello">你好{{username ? '，' + username : ''}}</view>
+      <view class="muted">{{todayText}} · {{totalsText}}</view>
+    </view>
+    <view class="me-link" bindtap="goProfile">我的</view>
+  </view>
+
+  <view wx:if="{{activeSession}}" class="card active-card">
+    <view class="card-title">继续练习</view>
+    <view class="muted">{{activeSession.label}} · 已答 {{activeSession.answered}}/{{activeSession.total}} 题</view>
+    <button class="btn" bindtap="resumePractice">继续本次练习</button>
+  </view>
+
+  <view wx:elif="{{suggestion}}" class="card">
+    <view class="card-title">开始练习</view>
+    <view class="muted">{{suggestion.label}} · 当前可练 {{suggestion.available}} 题</view>
+    <button class="btn" bindtap="goSuggestion">开始练习（{{suggestion.count}} 题）</button>
+  </view>
+
+  <view class="card" wx:for="{{grades}}" wx:key="grade" wx:for-item="g">
+    <view class="card-title">{{g.label}}</view>
+    <view
+      class="list-item"
+      wx:for="{{g.subjects}}"
+      wx:key="subject"
+      wx:for-item="s"
+      data-grade="{{g.grade}}"
+      data-subject="{{s.subject}}"
+      bindtap="goPractice"
+    >
+      <view class="grow">{{s.subject}}</view>
+      <view class="muted">{{s.count}} 题</view>
+      <view class="list-arrow">›</view>
+    </view>
+    <view wx:if="{{!g.subjects.length}}" class="muted">该年级暂无已上架题目</view>
+  </view>
+
+  <view wx:if="{{!grades.length && !loading}}" class="card muted">
+    题库还没有已上架题目，请稍后再试或联系运营方。
+  </view>
+</view>

@@ -10,6 +10,9 @@ import NotesView from './components/NotesView.vue'
 import LoginView from './components/LoginView.vue'
 import ProfileView from './components/ProfileView.vue'
 import MembershipView from './components/MembershipView.vue'
+import ConsentView from './components/ConsentView.vue'
+import LegalDocView from './components/LegalDocView.vue'
+import AccountView from './components/AccountView.vue'
 import SetupView from './components/SetupView.vue'
 import FocusQuiz from './components/FocusQuiz.vue'
 import ResultView from './components/ResultView.vue'
@@ -29,8 +32,15 @@ interface PracticePreset {
 const GRADE_NAME: Record<number, string> = { 7: '七年级', 8: '八年级', 9: '九年级' }
 
 const tab = ref<Tab>('home')
-/** 首页快捷入口进入的收藏子视图 / 我的进入的会员中心子视图（不占底部导航位置） */
-const subview = ref<'favorites' | 'membership' | null>(null)
+/** 首页快捷入口进入的收藏子视图 / 我的进入的会员中心、账号与数据、合规文档子视图（不占底部导航位置） */
+const subview = ref<'favorites' | 'membership' | 'account' | 'legal' | null>(null)
+/** 正在查看的合规文档类型与来源（返回时回到对应界面） */
+const legalType = ref('terms')
+const legalFrom = ref<'guest' | 'consent' | 'account' | 'profile'>('profile')
+/** 未登录时从登录页打开合规文档 */
+const guestDoc = ref<string | null>(null)
+/** 首次登录合规同意：未同意当前版本协议与隐私政策时全屏拦截 */
+const consentNeeded = ref(false)
 /** 当前登录用户；null 表示未登录（只显示登录页，不渲染主界面和 KeepAlive 缓存） */
 const user = ref<User | null>(null)
 const authChecked = ref(false)
@@ -77,8 +87,10 @@ const onboarding = computed(
   () => !!user.value && tab.value === 'home' && !focus.value && !replaying.value && !result.value && !setupEdit.value && !!home.value?.needsOnboarding,
 )
 
-/** 专注答题 / 错题重练回放 / 结果页 / 首次引导 / 会员中心：全屏，不显示全局品牌头与底部导航 */
-const immersive = computed(() => !!(focus.value || replaying.value || result.value || onboarding.value || subview.value === 'membership'))
+/** 专注答题 / 错题重练回放 / 结果页 / 首次引导 / 子视图：全屏，不显示全局品牌头与底部导航 */
+const immersive = computed(
+  () => !!(focus.value || replaying.value || result.value || onboarding.value || subview.value !== null || consentNeeded.value),
+)
 
 /** 错题本 / 速记 / 我的 沿用全局品牌头；首页自带问候栏，练习设置页自带页面头 */
 const showTop = computed(
@@ -176,6 +188,30 @@ function openPractice(p: { grade: number; subject: string; topic: string; topics
   window.scrollTo(0, 0)
 }
 
+function openLegal(type: string, from: 'guest' | 'consent' | 'account' | 'profile') {
+  legalType.value = type
+  legalFrom.value = from
+  if (from === 'guest') guestDoc.value = type
+  else subview.value = 'legal'
+  window.scrollTo(0, 0)
+}
+
+function closeLegal() {
+  subview.value = null
+  guestDoc.value = null
+  window.scrollTo(0, 0)
+}
+
+/** 登录后检查首次同意：未同意当前版本 terms+privacy 时全屏拦截（加载失败不拦截） */
+async function checkConsent() {
+  try {
+    const acc = await api.getMeAccount()
+    consentNeeded.value = !acc.allAgreed
+  } catch {
+    consentNeeded.value = false
+  }
+}
+
 function openFavorites() {
   subview.value = 'favorites'
   refreshFavorites()
@@ -198,6 +234,8 @@ function resetSession() {
   replaying.value = null
   setupEdit.value = false
   subview.value = null
+  consentNeeded.value = false
+  guestDoc.value = null
   tab.value = 'home'
   // 清掉上一条提示，避免退出后重新登录时又弹出上一个账号的提示
   if (toastTimer) clearTimeout(toastTimer)
@@ -208,6 +246,7 @@ function onAuthed(u: User, isNew: boolean) {
   resetSession()
   user.value = u
   if (isNew) showToast('已创建账号，用户名 ' + u.username + '，可在「我的」里修改')
+  checkConsent()
 }
 
 function onUserUpdated(u: User) {
@@ -255,6 +294,7 @@ onMounted(async () => {
         resetSession()
         user.value = r.user
         if (r.isNew) notice = '已创建账号，用户名 ' + r.user.username + '，可在「我的」里修改'
+        checkConsent()
       } catch (e) {
         notice = (e as Error).message || '微信登录失败，请重新扫码'
         noticeMs = 4500
@@ -266,6 +306,7 @@ onMounted(async () => {
   } else if (api.getToken()) {
     try {
       user.value = (await api.getMe()).user
+      checkConsent()
     } catch {
       api.clearToken()
       user.value = null
@@ -289,7 +330,7 @@ watch(tab, (t) => {
   if (!user.value) return
   // 收藏子视图只在首页有效；会员中心只在「我的」有效，切走时关闭
   if (subview.value === 'favorites' && (t !== 'home' || focus.value || result.value || replaying.value)) subview.value = null
-  if (subview.value === 'membership' && t !== 'profile') subview.value = null
+  if ((subview.value === 'membership' || subview.value === 'account' || subview.value === 'legal') && t !== 'profile') subview.value = null
   if (t === 'home') {
     // 从其它页回到首页时静默刷新（不闪骨架）
     loadHome(true)
@@ -422,7 +463,13 @@ async function toggleFavorite(q: PublicQuestion) {
       {{ bootText }}
     </div>
 
-    <LoginView v-else-if="!user" @authed="onAuthed" />
+    <LegalDocView
+      v-else-if="!user && guestDoc"
+      :key="guestDoc"
+      :doc-type="guestDoc"
+      @back="guestDoc = null"
+    />
+    <LoginView v-else-if="!user" @authed="onAuthed" @open-legal="(t: string) => openLegal(t, 'guest')" />
 
     <template v-else>
       <header v-if="showTop" class="top">
@@ -437,7 +484,22 @@ async function toggleFavorite(q: PublicQuestion) {
       </header>
 
       <main class="stage">
-        <section v-if="metaError && !meta" class="state">
+        <!-- 首次登录合规同意：不可跳过（查看文档后返回继续） -->
+        <ConsentView
+          v-if="consentNeeded && subview !== 'legal'"
+          @agreed="consentNeeded = false"
+          @logout="doLogout"
+          @open-doc="(t: string) => openLegal(t, 'consent')"
+          @notify="showToast"
+        />
+        <LegalDocView
+          v-else-if="subview === 'legal'"
+          :key="legalType"
+          :doc-type="legalType"
+          @back="closeLegal"
+        />
+
+        <section v-else-if="metaError && !meta" class="state">
           <div class="ico warm" aria-hidden="true">!</div>
           <h3>题库加载失败</h3>
           <p>{{ metaError }}</p>
@@ -534,6 +596,12 @@ async function toggleFavorite(q: PublicQuestion) {
             @back="subview = null"
             @notify="showToast"
           />
+          <AccountView
+            v-else-if="subview === 'account'"
+            @back="subview = null"
+            @open-doc="(t: string) => openLegal(t, 'account')"
+            @notify="showToast"
+          />
           <HomeView
             v-else-if="tab === 'home' && home"
             :user="user"
@@ -572,6 +640,8 @@ async function toggleFavorite(q: PublicQuestion) {
             @logout="doLogout"
             @notify="showToast"
             @open-membership="subview = 'membership'"
+            @open-account="subview = 'account'"
+            @open-doc="(t: string) => openLegal(t, 'profile')"
           />
         </KeepAlive>
       </main>

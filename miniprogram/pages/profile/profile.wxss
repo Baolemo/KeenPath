@@ -1,0 +1,38 @@
+.user-card {
+  padding: 32rpx 28rpx;
+}
+.avatar {
+  width: 96rpx;
+  height: 96rpx;
+  border-radius: 50%;
+  background: var(--brand);
+  color: #ffffff;
+  font-size: 44rpx;
+  text-align: center;
+  line-height: 96rpx;
+  margin-right: 24rpx;
+}
+.username {
+  font-size: 34rpx;
+  font-weight: 700;
+}
+
+.member-title {
+  margin-bottom: 4rpx;
+}
+
+.feedback-panel {
+  padding: 16rpx 0;
+}
+.textarea {
+  min-height: 160rpx;
+}
+
+.logout-text {
+  color: var(--bad);
+}
+
+.foot {
+  text-align: center;
+  padding: 16rpx 32rpx;
+}

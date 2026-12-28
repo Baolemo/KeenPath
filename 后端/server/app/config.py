@@ -12,7 +12,21 @@ PROJECT_DIR = BACKEND_DIR.parent                     # 项目根 D:\初中
 DATA_DIR = Path(os.environ.get("XIAOJU_DATA_DIR") or (BACKEND_DIR / "data")).resolve()
 DB_PATH = Path(os.environ.get("XIAOJU_DB") or (DATA_DIR / "xiaoju.db")).resolve()
 
-APP_VERSION = "0.1.0-test"
+APP_VERSION = "0.2.0"
+
+
+def env() -> str:
+    """运行环境：XIAOJU_ENV 环境变量，默认 development；production 为生产环境。"""
+    return (os.environ.get("XIAOJU_ENV") or "development").strip().lower() or "development"
+
+
+def is_production() -> bool:
+    return env() == "production"
+
+
+def trust_proxy() -> bool:
+    """生产部署在 Nginx 反代之后时设 XIAOJU_TRUST_PROXY=1，取 X-Forwarded-For 首段作为客户端 IP。"""
+    return (os.environ.get("XIAOJU_TRUST_PROXY") or "").strip() == "1"
 
 
 def _read_dotenv(path: Path) -> dict[str, str]:
@@ -66,7 +80,7 @@ def wechat_config() -> dict[str, object]:
 
 
 def wechat_mini_config() -> dict[str, object]:
-    """微信小程序登录参数（P3-A 系统设置页配置状态展示用；本轮未实现小程序登录）。"""
+    """微信小程序登录参数：配置后 mini-login 走 jscode2session，未配置时非生产为 mock、生产 503。"""
     app_id = (os.environ.get("WECHAT_MINI_APP_ID") or "").strip()
     app_secret = (os.environ.get("WECHAT_MINI_APP_SECRET") or "").strip()
     return {

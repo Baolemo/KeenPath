@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import * as api from '../api'
 import type { User, WechatConfig } from '../api'
 
-const emit = defineEmits<{ (e: 'authed', user: User, isNew: boolean): void }>()
+const emit = defineEmits<{ (e: 'authed', user: User, isNew: boolean): void; (e: 'open-legal', type: string): void }>()
 
 /** 模拟微信身份：2–64 位字母、数字、下划线、点或短横线（与服务端校验一致） */
 const WXID_RE = /^[A-Za-z0-9_.-]{2,64}$/
@@ -178,6 +178,7 @@ async function onWechatLogin() {
           {{ loading ? '正在跳转微信…' : '微信扫码登录' }}
         </button>
         <p class="hint">点击后跳转到微信开放平台授权页，用微信扫描二维码并确认即可登录。登录即表示同意我们仅获取你的微信公开信息（头像、昵称）用于创建与展示账号。</p>
+        <p class="legal-line">登录即表示同意<a href="#" @click.prevent="emit('open-legal', 'terms')">《用户协议》</a>和<a href="#" @click.prevent="emit('open-legal', 'privacy')">《隐私政策》</a>，首次登录后需确认同意。</p>
       </template>
 
       <p class="admin-link">管理员账号请到 <a href="/admin">管理后台</a> 登录</p>
@@ -285,6 +286,8 @@ async function onWechatLogin() {
   line-height: 1.55;
 }
 .hint { font-size: 12.5px; line-height: 1.7; color: var(--muted); }
+.legal-line { margin-top: 10px; font-size: 12.5px; color: var(--muted); text-align: center; }
+.legal-line a { color: var(--green-700); font-weight: 600; text-decoration: underline; }
 .admin-link { margin-top: 16px; padding-top: 12px; border-top: 1px dashed var(--line); font-size: 12.5px; color: var(--muted); text-align: center; }
 .admin-link a { color: var(--green-700); font-weight: 600; }
 </style>

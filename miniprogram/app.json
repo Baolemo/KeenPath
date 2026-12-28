@@ -1,0 +1,22 @@
+{
+  "pages": [
+    "pages/login/login",
+    "pages/home/home",
+    "pages/practice/practice",
+    "pages/result/result",
+    "pages/profile/profile",
+    "pages/membership/membership",
+    "pages/legal/legal",
+    "pages/account/account"
+  ],
+  "window": {
+    "navigationBarTitleText": "小橘练习",
+    "navigationBarBackgroundColor": "#00795f",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#f7faf8",
+    "backgroundTextStyle": "light"
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents"
+}

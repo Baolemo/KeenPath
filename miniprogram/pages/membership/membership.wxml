@@ -1,0 +1,53 @@
+<view wx:if="{{loading}}" class="page muted">正在加载套餐…</view>
+
+<view wx:elif="{{!enabled}}" class="page">
+  <view class="card muted">会员功能暂未开放。</view>
+</view>
+
+<view wx:else class="page">
+  <view class="card" wx:for="{{plans}}" wx:key="id" wx:for-item="p">
+    <view class="row">
+      <view class="grow">
+        <view class="card-title">{{p.name}}</view>
+        <view class="muted">{{p.durationDays}} 天 · {{p.description}}</view>
+      </view>
+      <view class="price-wrap">
+        <text class="price">¥{{p.priceText}}</text>
+        <text wx:if="{{p.originalText}}" class="price-original">¥{{p.originalText}}</text>
+      </view>
+    </view>
+    <view class="feature muted" wx:for="{{p.features}}" wx:key="*this" wx:for-item="f">· {{f}}</view>
+    <button class="btn" data-id="{{p.id}}" bindtap="buy">立即开通</button>
+  </view>
+
+  <view class="card">
+    <view class="card-title">我的订单</view>
+    <view class="muted" wx:if="{{paymentMode === 'mock'}}">测试模式 · 不会真实扣款；微信支付需商户资质，未接入。</view>
+    <view class="muted" wx:else>微信支付待接入（需商户资质），暂只能创建待支付订单。</view>
+
+    <view wx:if="{{!orders.length}}" class="muted order-empty">还没有订单。</view>
+
+    <view class="order" wx:for="{{orders}}" wx:key="id" wx:for-item="o">
+      <view class="row">
+        <view class="grow">
+          <view>{{o.planName}} · {{o.durationDays}} 天</view>
+          <view class="muted">{{o.orderNo}} · {{o.createdAtText}}</view>
+        </view>
+        <view class="order-right">
+          <view class="price">¥{{o.amountText}}</view>
+          <view class="chip {{o.status === 'pending' ? 'chip-pending' : ''}}">{{o.statusText}}</view>
+        </view>
+      </view>
+      <view class="row order-actions" wx:if="{{o.status === 'pending'}}">
+        <view class="grow muted pay-note" wx:if="{{paymentMode === 'mock'}}">测试模式 · 不会真实扣款</view>
+        <button
+          wx:if="{{paymentMode === 'mock'}}"
+          class="btn btn-accent btn-sm"
+          data-id="{{o.id}}"
+          bindtap="mockPay"
+        >测试支付</button>
+        <button class="btn btn-ghost btn-sm" data-id="{{o.id}}" bindtap="cancelOrder">取消</button>
+      </view>
+    </view>
+  </view>
+</view>

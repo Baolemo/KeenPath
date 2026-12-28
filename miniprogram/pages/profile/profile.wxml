@@ -1,0 +1,57 @@
+<view class="page">
+  <view class="card user-card row" wx:if="{{user}}">
+    <view class="avatar">{{avatarChar}}</view>
+    <view class="grow">
+      <view class="username">{{user.username}}</view>
+      <view class="muted">{{joinedText}}</view>
+    </view>
+  </view>
+
+  <view class="card" bindtap="goMembership">
+    <view class="row">
+      <view class="grow">
+        <view class="card-title member-title" wx:if="{{membership && membership.active}}">
+          {{membership.planName}}
+        </view>
+        <view class="card-title" wx:else>会员</view>
+        <view class="muted" wx:if="{{membership && membership.active}}">
+          到期：{{membership.expiresAtText}}（剩余 {{membership.daysLeft}} 天）
+        </view>
+        <view class="muted" wx:else>未开通会员，了解套餐权益</view>
+      </view>
+      <view class="list-arrow">›</view>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="list-item" bindtap="toggleFeedback">
+      <view class="grow">意见反馈</view>
+      <view class="list-arrow">{{feedbackOpen ? '收起' : '›'}}</view>
+    </view>
+    <view wx:if="{{feedbackOpen}}" class="feedback-panel">
+      <textarea
+        class="textarea"
+        placeholder="描述问题或建议（5–500 字）"
+        placeholder-class="muted"
+        value="{{feedbackText}}"
+        maxlength="500"
+        bindinput="onFeedbackInput"
+      ></textarea>
+      <button class="btn" disabled="{{feedbackBusy}}" bindtap="submitFeedback">提交反馈</button>
+    </view>
+
+    <view class="list-item" bindtap="goAccount">
+      <view class="grow">账号与数据</view>
+      <view class="list-arrow">›</view>
+    </view>
+    <view class="list-item" bindtap="goLegal">
+      <view class="grow">合规文档</view>
+      <view class="list-arrow">›</view>
+    </view>
+    <view class="list-item" bindtap="logout">
+      <view class="grow logout-text">退出登录</view>
+    </view>
+  </view>
+
+  <view class="muted foot">练习数据仅用于提供本服务；可在「账号与数据」中导出或申请注销。</view>
+</view>

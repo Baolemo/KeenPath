@@ -636,6 +636,7 @@
         </div>
         <div class="login-err" id="loginErr" role="alert"></div>
         <button class="btn primary login-submit" id="pwdSubmit" type="submit">登录管理后台</button>
+        <p class="tip" id="loginHint" hidden>连续失败 5 次将锁定 15 分钟；锁定期内即使密码正确也无法登录。</p>
       </form>
       <p class="student-link">学生请前往 <a href="/" id="studentEntry">用户端微信登录 ↗</a></p>
       <div class="form-foot"><span>小橘练习 · 管理后台</span><span>管理员与学生账号互不通用</span></div>
@@ -667,6 +668,7 @@
       <div class="nav-group">用户管理</div>
       <a href="#/users" data-nav="users"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3.5 19c.6-3 2.8-4.5 5.5-4.5s4.9 1.5 5.5 4.5"/><circle cx="17" cy="9" r="2.5"/><path d="M15.5 14.7c2.3.2 4.2 1.5 4.9 3.8"/></svg>用户列表</a>
       <a href="#/feedback" data-nav="feedback"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h16v10H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg>反馈管理<span class="num" id="navFeedback" hidden>0</span></a>
+      <a href="#/deletion-requests" data-nav="deletion-requests"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7"/><path d="M6.5 7l1 12.5a2 2 0 0 0 2 1.5h5a2 2 0 0 0 2-1.5L17.5 7"/><path d="M10 11v6M14 11v6"/></svg>注销申请<span class="num" id="navDeletion" hidden>0</span></a>
       <div class="nav-group">商业管理</div>
       <a href="#/plans" data-nav="plans"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="6" width="17" height="13" rx="2.5"/><path d="M3.5 10.5h17M8 3.5v3M16 3.5v3"/></svg>套餐管理</a>
       <a href="#/orders" data-nav="orders"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4.5h12l1.5 4.5a2.6 2.6 0 0 1-2.6 2.6A2.7 2.7 0 0 1 14.3 9a2.7 2.7 0 0 1-4.6 0 2.7 2.7 0 0 1-2.6 2.6A2.6 2.6 0 0 1 4.5 9z"/><path d="M5.5 11.5V19a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5v-7.5"/><path d="M10 16.5h4"/></svg>订单管理</a>
@@ -674,6 +676,7 @@
       <div class="nav-group">系统管理</div>
       <a href="#/admins" data-nav="admins"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="8" r="3.5"/><path d="M4 19.5c.7-3.2 3-4.8 6-4.8 1.5 0 2.8.4 3.9 1.2"/><path d="m17.5 13.5.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2-1.45-1.4 2-.3z"/></svg>管理员账号</a>
       <a href="#/system" data-nav="system"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h0a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55h0a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v0a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg>系统设置</a>
+      <a href="#/compliance" data-nav="compliance"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 5.5v6c0 4.4 2.9 7.6 7 9.5 4.1-1.9 7-5.1 7-9.5v-6z"/><path d="m9 11.5 2 2 4-4"/></svg>合规与安全</a>
       <div class="nav-group">管理</div>
       <a href="#/logs" data-nav="logs"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg>操作日志<span class="dim" id="navLogs">—</span></a>
       <button type="button" class="nav-settings" id="navSettings" data-act="settings"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.9 2.8l-.1-.1a1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-.3-1.9V9a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0 1-1.5z"/></svg>账号设置</button>
@@ -1287,6 +1290,72 @@
           <div class="bk-list" id="sysBackups"></div>
         </section>
       </section>
+      <section class="view" id="view-deletion-requests" hidden aria-label="注销申请">
+        <div class="pagehead">
+          <div>
+            <h1>注销申请</h1>
+            <p>学生提交的账号注销申请；7 天冷静期内可撤销，到期或管理员可立即执行</p>
+          </div>
+          <button class="btn" type="button" data-act="dl-refresh">刷新</button>
+        </div>
+        <div class="err-bar" id="dlErr" hidden></div>
+        <div class="kpis" id="dlKpis"></div>
+        <section class="panel" style="margin-top:14px">
+          <div class="panel-head">
+            <div><h2>申请列表</h2><p id="dlCount">共 0 条</p></div>
+            <div class="chips" id="dlFilters">
+              <button class="chip on" type="button" data-act="dl-filter" data-status="all">全部</button>
+              <button class="chip" type="button" data-act="dl-filter" data-status="pending">待处理</button>
+              <button class="chip" type="button" data-act="dl-filter" data-status="completed">已完成</button>
+              <button class="chip" type="button" data-act="dl-filter" data-status="cancelled">已撤销</button>
+            </div>
+          </div>
+          <div class="table-wrap"><table><thead><tr>
+            <th>用户</th><th>申请时间</th><th>计划执行时间</th><th>原因</th><th>状态</th><th>操作</th>
+          </tr></thead><tbody id="dlBody"></tbody></table></div>
+        </section>
+        <div class="warn-bar">执行注销：删除学习数据与同意记录、匿名化账号（已注销用户_&lt;id&gt;）；订单与支付记录按法规保留（去标识）。操作前需二次确认。</div>
+      </section>
+      <section class="view" id="view-compliance" hidden aria-label="合规与安全">
+        <div class="pagehead">
+          <div>
+            <h1>合规与安全</h1>
+            <p>合规文档版本、用户同意统计、登录限流与部署环境检查；密钥类配置只显示已配置 / 未配置</p>
+          </div>
+          <button class="btn" type="button" data-act="cmp-refresh">刷新</button>
+        </div>
+        <div class="err-bar" id="cmpErr" hidden></div>
+        <div class="kpis" id="cmpKpis"></div>
+        <div class="sys-grid" style="margin-top:14px">
+          <section class="panel">
+            <div class="panel-head"><div><h2>部署环境检查</h2><p>生产上线前需全部通过；未通过项按提示补齐</p></div><span class="tag todo" id="cmpEnvTag">测试环境</span></div>
+            <div class="sys-rows" id="cmpChecks"></div>
+          </section>
+          <section class="panel">
+            <div class="panel-head"><div><h2>合规文档与同意</h2><p>版本升级后学生需重新同意</p></div></div>
+            <div class="table-wrap"><table><thead><tr>
+              <th>文档</th><th>版本</th><th>更新时间</th><th>已同意人数</th><th>操作</th>
+            </tr></thead><tbody id="cmpDocs"></tbody></table></div>
+            <div class="set-rows" style="margin-top:8px">
+              <div class="set-row">
+                <div class="set-name"><b>强制同意</b><small>开启后未同意当前版本的学生写接口返回 403</small></div>
+                <button type="button" class="switch" id="swConsent" data-act="sys-switch" data-key="consent_enforced" role="switch" aria-checked="false"><i></i></button>
+              </div>
+              <div class="set-row">
+                <div class="set-name" style="flex:none"><b>联系信息</b><small>展示在合规文档末尾（≤ 200 字）</small></div>
+                <input type="text" id="cmpContact" maxlength="200" placeholder="运营方联系方式" aria-label="运营方联系方式" />
+              </div>
+              <div class="set-save"><button class="btn primary" type="button" data-act="cmp-save">保存联系信息</button></div>
+            </div>
+          </section>
+        </div>
+        <section class="panel" style="margin-top:14px">
+          <div class="panel-head">
+            <div><h2>登录限流锁定</h2><p>管理端账号 5 次 / 15 分钟、IP 30 次 / 15 分钟；学生登录按 IP 120 次 / 分钟计数</p></div>
+          </div>
+          <div id="cmpLocks"></div>
+        </section>
+      </section>
     </main>
   </div>
 </div>
@@ -1422,7 +1491,8 @@
     import: '题库导入', topics: '知识点管理', quarantine: '异常隔离',
     'ai-models': 'AI 模型', 'auto-review': '自动审核', analytics: '学习分析',
     users: '用户列表', feedback: '反馈管理', plans: '套餐管理', orders: '订单管理',
-    members: '会员管理', admins: '管理员账号', system: '系统设置'
+    members: '会员管理', admins: '管理员账号', system: '系统设置',
+    'deletion-requests': '注销申请', compliance: '合规与安全'
   }
   var GRADE = { 7: '七年级', 8: '八年级', 9: '九年级' }
   var STATUS = { pending: '待审核', approved: '已通过', rejected: '已驳回' }
@@ -1437,7 +1507,8 @@
     ai_explain_apply: '解析生成应用', capacity_cleanup: '清理 AI 日志',
     plan_create: '新增套餐', plan_update: '更新套餐', plan_toggle: '启用/停用套餐', order_refund: '订单退款',
     feedback_resolve: '处理反馈', admin_create: '新增管理员', admin_disable: '禁用管理员', admin_enable: '启用管理员',
-    admin_reset_password: '重置管理员密码', system_settings: '更新系统设置', system_backup: '数据备份'
+    admin_reset_password: '重置管理员密码', system_settings: '更新系统设置', system_backup: '数据备份',
+    account_deletion_request: '注销申请', account_deletion_cancel: '撤销注销申请', account_deleted: '账号注销', rate_limit_unlock: '解除登录锁定'
   }
   var LOG_FILTERS = [['all', '全部'], ['publish', '上架'], ['unpublish', '下架'], ['approve', '审核通过'], ['reject', '驳回'], ['batch', '批量操作'], ['other', '其他']]
   var PHONE_RE = /^1[3-9]\d{9}$/
@@ -1464,6 +1535,8 @@
     feedback: { items: [], summary: null, total: 0, status: '', type: '', loading: false, selectedId: null, selected: null },
     admins: { items: [], loading: false, resetId: null },
     system: { info: null, loading: false },
+    deletion: { items: [], counts: null, status: 'all', loading: false },
+    compliance: { data: null, loading: false },
     pendingProfileUserId: null
   }
   var $ = function (id) { return document.getElementById(id) }
@@ -1662,6 +1735,7 @@
     $('navPending').hidden = true; $('navPending').textContent = '0'
     $('navSubjects').textContent = '—'; $('navLogs').textContent = '—'; $('navQuarantine').hidden = true; $('navQuarantine').textContent = '0'
     $('navFeedback').hidden = true; $('navFeedback').textContent = '0'
+    $('navDeletion').hidden = true; $('navDeletion').textContent = '0'
     $('fGrade').value = ''; $('fQ').value = ''; $('bGrade').value = ''; $('subjQ').value = ''
     $('fSubject').innerHTML = '<option value="">全部学科</option>'; $('bSubject').innerHTML = '<option value="">全部学科</option>'
     closeDrawer()
@@ -1729,6 +1803,8 @@
     else if (view === 'members') { loadMembers() }
     else if (view === 'admins') { loadAdmins() }
     else if (view === 'system') { loadSystem() }
+    else if (view === 'deletion-requests') { loadDeletion() }
+    else if (view === 'compliance') { loadCompliance() }
   }
 
   // ------------------------------------------------------------ 登录 / 创建管理员 / 退出
@@ -1839,8 +1915,39 @@
       $('loginPwd').value = ''
       await enter(r.token, r.user)
     } catch (err) {
-      $('loginErr').textContent = err.message || '登录失败，请重试'
-    } finally { btn.disabled = false; btn.textContent = '登录' }
+      var msg = err.message || '登录失败，请重试'
+      if (err.status === 429) {
+        $('loginErr').textContent = msg
+        var m = /请\s*(\d+)\s*分钟/.exec(msg)
+        var secs = m ? Number(m[1]) * 60 : 900
+        startLoginLockdown(secs)
+      } else {
+        stopLoginLockdown()
+        $('loginErr').textContent = msg
+        $('loginHint').hidden = false
+      }
+    } finally { if (!$('pwdSubmit').disabled || !loginLockTimer) { btn.disabled = false; btn.textContent = '登录' } }
+  }
+
+  var loginLockTimer = null
+  function startLoginLockdown(secs) {
+    stopLoginLockdown()
+    var btn = $('pwdSubmit')
+    btn.disabled = true
+    var left = secs
+    var tick = function () {
+      var mm = Math.max(1, Math.ceil(left / 60))
+      btn.textContent = '请 ' + mm + ' 分钟后重试'
+      if (left <= 0) { stopLoginLockdown(); return }
+      left -= 1
+      loginLockTimer = window.setTimeout(tick, 1000)
+    }
+    tick()
+  }
+  function stopLoginLockdown() {
+    if (loginLockTimer) { window.clearTimeout(loginLockTimer); loginLockTimer = null }
+    var btn = $('pwdSubmit')
+    if (btn) { btn.disabled = false; btn.textContent = '登录' }
   }
 
   // ------------------------------------------------------------ 账号设置（修改用户名 / 密码）
@@ -1929,6 +2036,9 @@
     var fOpen = state.summary ? Number(state.summary.feedbackOpen) || 0 : 0
     $('navFeedback').hidden = !fOpen
     $('navFeedback').textContent = String(fOpen)
+    var dOpen = (state.summary && Number(state.summary.deletionOpen) || 0)
+    $('navDeletion').hidden = !dOpen
+    $('navDeletion').textContent = String(dOpen)
   }
 
   function renderKpis() {
@@ -3923,6 +4033,11 @@
     $('swFeedback').classList.toggle('on', set.feedback_enabled === '1')
     $('swFeedback').setAttribute('aria-checked', set.feedback_enabled === '1' ? 'true' : 'false')
     $('sysNotice').value = set.site_notice || ''
+    if (set.consent_enforced !== undefined && $('swConsent')) {
+      $('swConsent').classList.toggle('on', set.consent_enforced === '1')
+      $('swConsent').setAttribute('aria-checked', set.consent_enforced === '1' ? 'true' : 'false')
+    }
+    if ($('cmpContact') && document.activeElement !== $('cmpContact')) $('cmpContact').value = set.contact_info || ''
     var list = $('sysBackups')
     if (!d.backups.length) { list.innerHTML = '<p class="empty-row">暂无备份文件；点击「立即备份」生成</p>'; return }
     list.innerHTML = d.backups.map(function (b) {
@@ -3935,7 +4050,10 @@
     body[key] = enabled
     try {
       await api('/system/settings', { method: 'PUT', body: body })
-      toast(key === 'membership_enabled' ? (enabled ? '会员功能已开启' : '会员功能已关闭') : (enabled ? '反馈功能已开启' : '反馈功能已关闭'))
+      toast(key === 'membership_enabled' ? (enabled ? '会员功能已开启' : '会员功能已关闭')
+        : key === 'feedback_enabled' ? (enabled ? '反馈功能已开启' : '反馈功能已关闭')
+        : key === 'consent_enforced' ? (enabled ? '强制同意已开启：未同意当前版本的学生写接口将返回 403' : '强制同意已关闭')
+        : '设置已保存')
       loadSystem(true); loadSummary(true)
     } catch (e) {
       toast(e.message || '保存失败')
@@ -3945,8 +4063,8 @@
 
   async function sysSaveNotice() {
     try {
-      await api('/system/settings', { method: 'PUT', body: { site_notice: $('sysNotice').value } })
-      toast('站点公告已保存')
+      await api('/system/settings', { method: 'PUT', body: { site_notice: $('sysNotice').value, contact_info: $('cmpContact') ? $('cmpContact').value : undefined } })
+      toast('设置已保存')
       loadSummary(true)
     } catch (e) { toast(e.message || '保存失败') }
   }
@@ -3957,6 +4075,129 @@
       toast('已备份：' + r.name)
       loadSystem(true)
     } catch (e) { toast(e.message || '备份失败') }
+  }
+
+  // ------------------------------------------------------------ P3-B 注销申请 / 合规与安全
+
+  async function loadDeletion(silent) {
+    try {
+      var d = await api('/deletion-requests?status=' + (state.deletion.status || 'all'))
+      state.deletion.items = d.items; state.deletion.counts = d.counts
+      $('dlErr').hidden = true
+    } catch (e) {
+      if (!state.token) return
+      if (!silent) toast('注销申请加载失败：' + e.message)
+      $('dlErr').textContent = e.message || '加载失败'; $('dlErr').hidden = false
+    }
+    renderDeletion()
+  }
+
+  function renderDeletion() {
+    var c = state.deletion.counts || { pending: 0, completed: 0, cancelled: 0 }
+    $('dlKpis').innerHTML =
+      kpiHtml('待处理', String(c.pending), '冷静期内可撤销', 'orange', '🕐') +
+      kpiHtml('已完成', String(c.completed), '已匿名化并删除学习数据', 'green', '✓') +
+      kpiHtml('已撤销', String(c.cancelled), '学生或管理员撤销', 'blue', '↩') +
+      kpiHtml('冷静期', '7 天', '到期登录自动执行', 'green', '⏱')
+    Array.prototype.forEach.call(document.querySelectorAll('#dlFilters .chip'), function (ch) {
+      ch.classList.toggle('on', ch.getAttribute('data-status') === state.deletion.status)
+    })
+    var rows = state.deletion.items
+    $('dlCount').textContent = '共 ' + rows.length + ' 条'
+    var body = $('dlBody')
+    if (!rows.length) { body.innerHTML = '<tr><td colspan="6" class="empty-row">暂无注销申请</td></tr>'; return }
+    body.innerHTML = rows.map(function (r) {
+      var st = r.status === 'pending' ? '<span class="tag todo">待处理</span>'
+        : r.status === 'completed' ? '<span class="tag ok">已完成</span>'
+        : '<span class="tag">已撤销</span>'
+      var ops = '—'
+      if (r.status === 'pending') {
+        ops = '<button class="btn sm danger" type="button" data-act="dl-execute" data-id="' + r.id + '">立即执行</button> ' +
+          '<button class="btn sm" type="button" data-act="dl-cancel" data-id="' + r.id + '">撤销申请</button>'
+      } else if (r.completedAt) {
+        ops = fmtTime(r.completedAt) + ' · ' + esc(r.handledBy || '—')
+      } else if (r.cancelledAt) {
+        ops = fmtTime(r.cancelledAt) + ' · ' + esc(r.handledBy || '—')
+      }
+      var name = esc(r.username || ('用户 #' + r.userId))
+      if (r.userDeleted) name = esc(r.username || '已注销用户') + ' <span class="tag">已匿名化</span>'
+      return '<tr>' +
+        '<td><b>' + name + '</b><br><small style="color:var(--muted)">ID ' + r.userId + ' · 学生</small></td>' +
+        '<td class="tnum">' + fmtTime(r.requestedAt) + '</td>' +
+        '<td class="tnum">' + fmtTime(r.scheduledAt) + '</td>' +
+        '<td>' + (r.reason ? esc(r.reason) : '—') + '</td>' +
+        '<td>' + st + '</td>' +
+        '<td>' + ops + '</td></tr>'
+    }).join('')
+  }
+
+  async function dlAction(id, action) {
+    var isExec = action === 'execute'
+    var ok = true
+    if (isExec) ok = window.confirm('立即执行注销 #[' + id + ']？将删除该学生的学习数据与同意记录、匿名化账号；订单与支付记录按法规保留（去标识）。此操作不可撤销。')
+    if (!ok) return
+    try {
+      var r = await api('/deletion-requests/' + id + '/' + action, { method: 'POST', body: {} })
+      toast(isExec ? '注销已执行' : '注销申请已撤销')
+      loadDeletion(true); loadSummary(true)
+    } catch (e) { toast(e.message || '操作失败') }
+  }
+
+  async function loadCompliance(silent) {
+    try {
+      var d = await api('/compliance')
+      state.compliance.data = d
+      $('cmpErr').hidden = true
+    } catch (e) {
+      if (!state.token) return
+      if (!silent) toast('合规信息加载失败：' + e.message)
+      $('cmpErr').textContent = e.message || '加载失败'; $('cmpErr').hidden = false
+    }
+    renderCompliance()
+  }
+
+  function renderCompliance() {
+    var d = state.compliance.data
+    if (!d) return
+    var locks = d.locks.length
+    $('cmpKpis').innerHTML =
+      kpiHtml('合规文档', d.docs.length + ' 篇', '版本 ' + d.environment.version, 'blue', '§') +
+      kpiHtml('已同意用户', d.consent.allAgreed + ' / ' + d.consent.students, '用户协议 + 隐私政策', 'green', '👤') +
+      kpiHtml('待处理注销申请', String(d.deletion.pending), '冷静期 7 天', 'orange', '🗑') +
+      kpiHtml('登录锁定数', String(locks), '管理端账号 / IP 锁定', locks ? 'orange' : 'green', '🔒')
+    var envTag = $('cmpEnvTag')
+    envTag.textContent = d.environment.production ? '生产环境' : '测试环境'
+    envTag.className = d.environment.production ? 'tag ok' : 'tag todo'
+    $('cmpChecks').innerHTML = d.environment.checks.map(function (c) {
+      return '<div class="kv"><span style="display:flex;align-items:center;gap:8px" class="cfg-name"><b>' + esc(c.label) + '</b><small>' + esc(c.hint) + '</small></span>' +
+        (c.ok ? '<span class="tag ok">通过</span>' : '<span class="tag todo">待办</span>') + '</div>'
+    }).join('')
+    $('cmpDocs').innerHTML = d.docs.map(function (doc) {
+      return '<tr><td><b>' + esc(doc.title) + '</b></td><td class="tnum">v' + esc(doc.version) + '</td>' +
+        '<td class="tnum">' + fmtTime(doc.updatedAt) + '</td><td class="tnum">' + doc.agreedUsers + ' 人</td>' +
+        '<td><a href="/api/legal/docs/' + doc.type + '" target="_blank" rel="noopener" class="btn sm">查看</a></td></tr>'
+    }).join('')
+    var sw = $('swConsent')
+    sw.classList.toggle('on', !!d.settings.consent_enforced)
+    sw.setAttribute('aria-checked', d.settings.consent_enforced ? 'true' : 'false')
+    if (document.activeElement !== $('cmpContact')) $('cmpContact').value = d.settings.contact_info || ''
+    var locksBox = $('cmpLocks')
+    if (!d.locks.length) { locksBox.innerHTML = '<p class="empty-row">当前没有登录锁定</p>'; return }
+    locksBox.innerHTML = '<div class="table-wrap"><table><thead><tr><th>类型</th><th>标识</th><th>失败次数</th><th>锁定至</th><th>剩余</th><th>操作</th></tr></thead><tbody>' +
+      d.locks.map(function (l) {
+        return '<tr><td><b>' + esc(l.label) + '</b></td><td class="tnum">' + esc(l.key.length > 24 ? l.key.slice(0, 24) + '…' : l.key) + '</td>' +
+          '<td class="tnum">' + l.count + '</td><td class="tnum">' + fmtTime(l.lockedUntil) + '</td>' +
+          '<td class="tnum">' + Math.ceil(l.remainingSeconds / 60) + ' 分钟</td>' +
+          '<td><button class="btn sm" type="button" data-act="cmp-unlock" data-key="' + esc(l.key) + '">解锁</button></td></tr>'
+      }).join('') + '</tbody></table></div>'
+  }
+
+  async function cmpSaveContact() {
+    try {
+      await api('/system/settings', { method: 'PUT', body: { contact_info: $('cmpContact').value } })
+      toast('联系信息已保存')
+      loadCompliance(true)
+    } catch (e) { toast(e.message || '保存失败') }
   }
 
   // ------------------------------------------------------------ 事件委托
@@ -4013,6 +4254,8 @@
         else if (state.view === 'members') loadMembers(true)
         else if (state.view === 'admins') loadAdmins(true)
         else if (state.view === 'system') loadSystem(true)
+        else if (state.view === 'deletion-requests') loadDeletion(true)
+        else if (state.view === 'compliance') loadCompliance(true)
         toast('已刷新'); break
       case 'go-group': {
         state.filter = { status: el.getAttribute('data-status') || '', grade: el.getAttribute('data-grade') || '', subject: el.getAttribute('data-subject') || '', q: '', publishedOnly: false }
@@ -4152,6 +4395,22 @@
       }
       case 'sys-save': sysSaveNotice(); break
       case 'sys-backup': sysBackup(); break
+      case 'dl-refresh': loadDeletion(); break
+      case 'dl-filter': {
+        state.deletion.status = el.getAttribute('data-status') || 'all'
+        loadDeletion(true); break
+      }
+      case 'dl-execute': dlAction(Number(el.getAttribute('data-id')), 'execute'); break
+      case 'dl-cancel': dlAction(Number(el.getAttribute('data-id')), 'cancel'); break
+      case 'cmp-refresh': loadCompliance(); break
+      case 'cmp-unlock': {
+        var uk = el.getAttribute('data-key')
+        api('/compliance/unlock', { method: 'POST', body: { key: uk } })
+          .then(function () { toast('已解锁'); loadCompliance(true) })
+          .catch(function (e) { toast(e.message || '解锁失败') })
+        break
+      }
+      case 'cmp-save': cmpSaveContact(); break
       default: break
     }
   }

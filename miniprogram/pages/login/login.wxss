@@ -1,0 +1,40 @@
+.login {
+  padding-top: 120rpx;
+}
+
+.brand {
+  text-align: center;
+  margin-bottom: 48rpx;
+}
+.brand-mark {
+  font-size: 56rpx;
+  font-weight: 700;
+  color: var(--brand);
+  letter-spacing: 4rpx;
+}
+.brand-sub {
+  color: var(--text-2);
+  font-size: 26rpx;
+  margin-top: 8rpx;
+}
+
+.login .input {
+  margin-bottom: 8rpx;
+}
+
+.agree-card {
+  margin-top: 40rpx;
+}
+.agree-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: 26rpx;
+}
+.agree-line checkbox {
+  transform: scale(0.8);
+  margin-right: 4rpx;
+}
+.agree-note {
+  margin-top: 12rpx;
+}

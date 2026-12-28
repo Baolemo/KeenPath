@@ -1,0 +1,33 @@
+<view wx:if="{{loading}}" class="page muted">正在准备题目…</view>
+
+<view wx:elif="{{question}}" class="page">
+  <view class="muted progress-line">第 {{index + 1}} / {{total}} 题 · 本次已答 {{session.answered}}</view>
+
+  <view class="card">
+    <view class="chip">{{question.subject}} · {{question.topic}}</view>
+    <view class="prompt">{{question.prompt}}</view>
+    <view wx:if="{{!question.available}}" class="muted warn-line">该题目已下架或改版，无法继续作答，可跳过。</view>
+    <view
+      class="choice {{selectedId === c.id ? 'choice-selected' : ''}} {{answered && answerResult.answerOptionId === c.id ? 'choice-answer' : ''}} {{answered && !answerResult.correct && c.id === selectedId ? 'choice-wrong' : ''}}"
+      wx:for="{{question.choices}}"
+      wx:key="id"
+      wx:for-item="c"
+      data-id="{{c.id}}"
+      bindtap="onChoice"
+    >
+      {{c.text}}
+    </view>
+  </view>
+
+  <view wx:if="{{answered}}" class="card">
+    <view class="card-title {{answerResult.correct ? 'verdict-ok' : 'verdict-bad'}}">
+      {{answerResult.correct ? '回答正确' : '回答错误'}}
+    </view>
+    <view class="muted">正确答案：{{answerText}}</view>
+    <view class="explain">{{answerResult.explanation}}</view>
+    <view wx:if="{{answerResult.studyNote}}" class="muted note-line">速记：{{answerResult.studyNote}}</view>
+    <button class="btn" bindtap="onNext">{{nextIsLast ? '查看结果' : '下一题'}}</button>
+  </view>
+</view>
+
+<view wx:else class="page muted">题目加载失败，请返回重试。</view>

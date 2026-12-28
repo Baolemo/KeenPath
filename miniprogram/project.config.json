@@ -1,0 +1,24 @@
+{
+  "description": "小橘练习 · 微信小程序原生骨架（未在微信开发者工具/真机验证，见 README.md）",
+  "appid": "touristappid",
+  "compileType": "miniprogram",
+  "projectname": "xiaoju-miniprogram",
+  "libVersion": "3.0.0",
+  "setting": {
+    "es6": true,
+    "enhance": true,
+    "postcss": true,
+    "minified": true,
+    "urlCheck": false,
+    "coverView": true,
+    "autoAudits": false,
+    "showShadowRootInWxmlPanel": true,
+    "compileHotReLoad": false,
+    "babelSetting": {
+      "ignore": [],
+      "disablePlugins": [],
+      "outputPath": ""
+    }
+  },
+  "condition": {}
+}

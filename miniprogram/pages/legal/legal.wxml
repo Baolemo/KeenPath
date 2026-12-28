@@ -1,0 +1,41 @@
+<view wx:if="{{loading}}" class="page muted">正在加载…</view>
+
+<view wx:elif="{{doc}}" class="page">
+  <view class="doc-head">
+    <view class="doc-title">{{doc.title}}</view>
+    <view class="muted">版本 {{doc.version}} · 更新于 {{doc.updatedText}}</view>
+  </view>
+
+  <view class="card section" wx:for="{{doc.sections}}" wx:key="heading" wx:for-item="s">
+    <view class="section-heading">{{s.heading}}</view>
+    <view class="section-body">{{s.body}}</view>
+  </view>
+
+  <view wx:if="{{contact}}" class="muted contact-line">运营方联系方式：{{contact}}</view>
+
+  <button class="btn" disabled="{{consentBusy}}" bindtap="onConsent">同意并继续</button>
+  <button class="btn btn-ghost" bindtap="backToList">返回文档列表</button>
+</view>
+
+<view wx:else class="page">
+  <view class="muted list-tip">以下文档说明本服务如何运行、收集哪些信息以及你的权利。登录前请先阅读《用户协议》与《隐私政策》。</view>
+  <view
+    class="card doc-item"
+    wx:for="{{docs}}"
+    wx:key="type"
+    wx:for-item="d"
+    data-type="{{d.type}}"
+    bindtap="openDoc"
+  >
+    <view class="row">
+      <view class="grow">
+        <view class="card-title">{{d.title}}</view>
+        <view class="muted">版本 {{d.version}} · 更新于 {{d.updatedText}}</view>
+        <view class="muted">{{d.summary}}</view>
+      </view>
+      <view class="list-arrow">›</view>
+    </view>
+  </view>
+
+  <view wx:if="{{contact}}" class="muted contact-line">运营方联系方式：{{contact}}</view>
+</view>

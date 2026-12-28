@@ -577,3 +577,108 @@ export const submitFeedback = (payload: { type: 'question_error' | 'suggestion' 
   request<FeedbackItem>('/feedback', { method: 'POST', body: JSON.stringify(payload) })
 
 export const getMyFeedback = () => request<FeedbackItem[]>('/feedback/mine')
+
+// ---------------------------------------------------------------- 合规与账号数据（P3-B）
+
+export interface LegalDocSummary {
+  type: string
+  title: string
+  version: string
+  updatedAt: string
+  summary: string
+}
+
+export interface LegalDocsResponse {
+  version: string
+  contact: string
+  docs: LegalDocSummary[]
+}
+
+export interface LegalDocSection {
+  heading: string
+  body: string
+}
+
+export interface LegalDocDetail {
+  type: string
+  title: string
+  version: string
+  updatedAt: string
+  summary: string
+  contact: string
+  sections: LegalDocSection[]
+}
+
+export interface ConsentInfo {
+  docType: string
+  version: string
+  agreedAt: string
+}
+
+export interface DeletionRequestInfo {
+  id: number
+  userId: number
+  status: 'pending' | 'cancelled' | 'completed'
+  requestedAt: string
+  scheduledAt: string
+  reason: string
+  cancelledAt: string | null
+  completedAt: string | null
+  handledBy: string | null
+}
+
+export interface MeAccount {
+  deletion: DeletionRequestInfo | null
+  consents: ConsentInfo[]
+  docs: { type: string; title: string; version: string; agreed: boolean; agreedAt: string | null }[]
+  allAgreed: boolean
+  enforced: boolean
+}
+
+export const getLegalDocs = () => request<LegalDocsResponse>('/legal/docs')
+
+export const getLegalDoc = (type: string) => request<LegalDocDetail>('/legal/docs/' + type)
+
+export const getMeAccount = () => request<MeAccount>('/me/account')
+
+export const postLegalConsent = (docTypes: string[]) =>
+  request<MeAccount>('/legal/consent', { method: 'POST', body: JSON.stringify({ docTypes }) })
+
+export const requestDeletion = (confirm: string, reason: string) =>
+  request<{ request: DeletionRequestInfo }>('/me/deletion-request', {
+    method: 'POST',
+    body: JSON.stringify({ confirm, reason }),
+  })
+
+export const cancelDeletion = () =>
+  request<{ request: DeletionRequestInfo }>('/me/deletion-request/cancel', { method: 'POST' })
+
+/** 导出个人数据：带 token 下载 JSON 附件（不含密码与微信标识） */
+export async function downloadMyExport(): Promise<void> {
+  const headers: Record<string, string> = {}
+  const token = getToken()
+  if (token) headers.Authorization = 'Bearer ' + token
+  let res: Response
+  try {
+    res = await fetch('/api/me/export', { headers })
+  } catch {
+    throw new ApiError(0, '网络连接失败，请检查网络后重试')
+  }
+  if (!res.ok) {
+    let detail = '导出失败，请稍后重试'
+    try {
+      const data = await res.json()
+      if (typeof data?.detail === 'string' && data.detail) detail = data.detail
+    } catch { /* ignore */ }
+    throw new ApiError(res.status, detail)
+  }
+  const blob = await res.blob()
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = 'xiaoju-export.json'
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 4000)
+}

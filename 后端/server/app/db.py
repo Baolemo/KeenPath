@@ -89,8 +89,10 @@ CREATE TABLE IF NOT EXISTS users (
   role TEXT NOT NULL DEFAULT 'student' CHECK(role IN ('student', 'admin')),
   wechat_openid TEXT UNIQUE,
   wechat_unionid TEXT,
+  mini_openid TEXT,
   avatar_url TEXT,
   disabled INTEGER NOT NULL DEFAULT 0,
+  deleted_at TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
@@ -347,6 +349,38 @@ CREATE TABLE IF NOT EXISTS feedback (
 );
 CREATE INDEX IF NOT EXISTS idx_feedback_status ON feedback(status, created_at);
 CREATE INDEX IF NOT EXISTS idx_feedback_user ON feedback(user_id, created_at);
+-- P3-B 合规同意记录：同一用户对同一文档同一版本只记一次；文档版本升级后需重新同意。
+CREATE TABLE IF NOT EXISTS user_consents (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  doc_type TEXT NOT NULL CHECK(doc_type IN ('terms', 'privacy', 'minor')),
+  doc_version TEXT NOT NULL,
+  agreed_at TEXT NOT NULL,
+  UNIQUE(user_id, doc_type, doc_version)
+);
+CREATE INDEX IF NOT EXISTS idx_user_consents_user ON user_consents(user_id);
+-- P3-B 账号注销申请：7 天冷静期；pending → cancelled / completed。
+CREATE TABLE IF NOT EXISTS account_deletion_requests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  reason TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'cancelled', 'completed')),
+  requested_at TEXT NOT NULL,
+  scheduled_at TEXT NOT NULL,
+  cancelled_at TEXT,
+  completed_at TEXT,
+  handled_by TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_deletion_user ON account_deletion_requests(user_id, status);
+CREATE INDEX IF NOT EXISTS idx_deletion_status ON account_deletion_requests(status, scheduled_at);
+-- P3-B 限流计数：key 形如 admin:<sha256(identifier)> / ip:<ip> / user:<id>:export / user:<id>:deletion。
+CREATE TABLE IF NOT EXISTS auth_rate_limits (
+  key TEXT PRIMARY KEY,
+  count INTEGER NOT NULL DEFAULT 0,
+  window_start TEXT NOT NULL,
+  locked_until TEXT,
+  updated_at TEXT NOT NULL
+);
 """
 
 # 旧版（手机号验证码）users 表重建时拷贝的公共列
@@ -388,8 +422,10 @@ def _migrate(conn: sqlite3.Connection) -> None:
                   role TEXT NOT NULL DEFAULT 'student' CHECK(role IN ('student', 'admin')),
                   wechat_openid TEXT UNIQUE,
                   wechat_unionid TEXT,
+                  mini_openid TEXT,
                   avatar_url TEXT,
                   disabled INTEGER NOT NULL DEFAULT 0,
+                  deleted_at TEXT,
                   created_at TEXT NOT NULL,
                   updated_at TEXT NOT NULL
                 )
@@ -429,6 +465,12 @@ def _migrate(conn: sqlite3.Connection) -> None:
     user_cols_now = {row["name"] for row in conn.execute("PRAGMA table_info(users)").fetchall()}
     if user_cols_now and "disabled" not in user_cols_now:
         conn.execute("ALTER TABLE users ADD COLUMN disabled INTEGER NOT NULL DEFAULT 0")
+    # P3-B 增量列：小程序 openid（与网页 wechat_openid 分开存）与注销完成时间（非空即已注销）
+    if user_cols_now and "mini_openid" not in user_cols_now:
+        conn.execute("ALTER TABLE users ADD COLUMN mini_openid TEXT")
+    if user_cols_now and "deleted_at" not in user_cols_now:
+        conn.execute("ALTER TABLE users ADD COLUMN deleted_at TEXT")
+    conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_mini_openid ON users(mini_openid) WHERE mini_openid IS NOT NULL")
     # P2 回填：为没有 v1 版本行的存量题插入 question_versions(version=1)（重复启动不重复插入）
     conn.execute(
         """INSERT INTO question_versions
@@ -470,6 +512,9 @@ def _migrate(conn: sqlite3.Connection) -> None:
         ("membership_enabled", "1"),
         ("feedback_enabled", "1"),
         ("site_notice", ""),
+        # P3-B：强制同意默认关闭（0 = 前端拦截并记录；1 = 后端写接口强制 403）；运营方联系方式默认空
+        ("consent_enforced", "0"),
+        ("contact_info", ""),
     ):
         conn.execute(
             "INSERT INTO app_settings (key, value, updated_at) VALUES (?,?,?) "

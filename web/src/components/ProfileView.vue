@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onActivated, onMounted, ref, watch } from 'vue'
 import * as api from '../api'
-import type { FeedbackItem, MembershipMe, User } from '../api'
+import type { DeletionRequestInfo, FeedbackItem, MembershipMe, User } from '../api'
 
 const props = defineProps<{ user: User }>()
 const emit = defineEmits<{
@@ -9,6 +9,8 @@ const emit = defineEmits<{
   (e: 'logout'): void
   (e: 'notify', text: string): void
   (e: 'open-membership'): void
+  (e: 'open-account'): void
+  (e: 'open-doc', type: string): void
 }>()
 
 const username = ref('')
@@ -24,6 +26,18 @@ const showAvatar = computed(() => !!props.user.avatarUrl && !avatarBroken.value)
 // ---- 会员状态卡（只读展示；详情与购买在「会员中心」子视图）
 const membership = ref<MembershipMe | null>(null)
 const memberChecked = ref(false)
+
+// ---- 注销申请状态（pending 时顶部提示条）
+const deletionPending = ref<DeletionRequestInfo | null>(null)
+
+async function loadDeletion() {
+  try {
+    const acc = await api.getMeAccount()
+    deletionPending.value = acc.deletion && acc.deletion.status === 'pending' ? acc.deletion : null
+  } catch {
+    deletionPending.value = null
+  }
+}
 
 async function loadMembership() {
   try {
@@ -101,10 +115,12 @@ function fmtDateTime(iso: string | null): string {
 }
 
 onMounted(() => {
+  loadDeletion()
   loadMembership()
   loadFeedback()
 })
 onActivated(() => {
+  loadDeletion()
   loadMembership()
   loadFeedback()
 })
@@ -159,6 +175,10 @@ async function saveUsername() {
       </div>
     </section>
 
+    <button v-if="deletionPending" type="button" class="card delete-banner" @click="emit('open-account')">
+      账号注销申请处理中，将于 {{ (deletionPending.scheduledAt || '').slice(0, 10) }} 执行 · 点击查看
+    </button>
+
     <section v-if="memberChecked" class="card member-card">
       <div class="member-ico" aria-hidden="true">👑</div>
       <div class="member-info">
@@ -167,6 +187,19 @@ async function saveUsername() {
         <small v-else>开通会员，解锁全部学科题库与学习分析</small>
       </div>
       <button class="btn-member" type="button" @click="emit('open-membership')">会员中心 →</button>
+    </section>
+
+    <section class="card">
+      <h3>账号与数据</h3>
+      <p class="tip">导出你的学习数据，或申请注销账号；也可查看合规文档。</p>
+      <div class="acc-rows">
+        <button type="button" class="acc-row" @click="emit('open-account')">
+          <span>数据导出与注销账号</span><span class="acc-link">账号与数据 →</span>
+        </button>
+        <button type="button" class="acc-row" @click="emit('open-doc', 'terms')">
+          <span>用户协议 / 隐私政策</span><span class="acc-link">查看 →</span>
+        </button>
+      </div>
     </section>
 
     <section class="card form-card">
@@ -335,5 +368,20 @@ async function saveUsername() {
 }
 .btn-logout:hover { background: var(--red-50); }
 .foot-note { margin-top: 12px; font-size: 12.5px; line-height: 1.7; color: var(--muted); text-align: center; }
+
+.acc-rows { display: flex; flex-direction: column; }
+.acc-row {
+  display: flex; align-items: center; justify-content: space-between;
+  width: 100%; padding: 12px 2px; font-size: 14px; font-weight: 600; color: var(--ink);
+  border-top: 1px dashed var(--line);
+}
+.acc-row:first-child { border-top: none; }
+.acc-link { font-size: 12.5px; font-weight: 700; color: var(--green-700); }
+.delete-banner {
+  display: block; width: 100%; text-align: left;
+  background: var(--orange-100); color: #8a5408;
+  font-size: 13px; font-weight: 600; line-height: 1.6;
+  border: none; border-radius: 14px; padding: 12px 14px; margin-bottom: 12px;
+}
 </style>
 
