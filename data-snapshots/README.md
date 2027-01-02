@@ -6,9 +6,10 @@
 
 | 文件 | 说明 |
 | --- | --- |
-| `xiaoju-20261228.zip` | 2026-12-28 19:45 的 29 张表快照，解压得到 `xiaoju.db`（SQLite） |
+| `xiaoju-20270102.zip` | **最新**：2027-01-02 的完整表快照，解压得到 `xiaoju.db`（SQLite，已含 P4-A 册别迁移：`questions.term/retired`、`student_prefs.term`、`practice_sessions.term`） |
+| `xiaoju-20261228.zip` | 2026-12-28 19:45 的 29 张表快照，解压得到 `xiaoju.db`（旧结构，未含 term 列，启动新代码会自动迁移） |
 
-内容规模：题目 348、答题记录 89、错题 6、收藏 10、速记 78（共享速记按学科知识点）、练习会话 1、会员套餐 3（种子）、应用设置 9 项。
+`xiaoju-20270102.zip` 内容规模：题目 348（其中语文 9 / 数学 180 / 英语 9 共 198 道已按 P4-A 标记 `retired=1` 下线，有效 150 题、`term` 默认全部 `up`）、速记 78、答题记录 89、错题 6、收藏 10、练习会话 1、会员套餐 3（权益文案已改为六科）、应用设置 9 项。**下册题目尚未回填**（`term` 全为 `up`），属预期：需在后台「题目审核 → 册别筛选 / 勾选设为下册」按教材回填。
 
 ## 与真实库的差异（**已脱敏，不能登录**）
 
@@ -27,7 +28,7 @@
 
 ```powershell
 # 1. 解压到 后端\data\xiaoju.db（先停掉占用 8000 的进程）
-Expand-Archive -Path D:\初中\data-snapshots\xiaoju-20261228.zip -DestinationPath D:\初中\后端\data -Force
+Expand-Archive -Path D:\初中\data-snapshots\xiaoju-20270102.zip -DestinationPath D:\初中\后端\data -Force
 
 # 2. 给管理员设置一个新密码（密码哈希按项目现有规则生成）
 cd D:\初中\后端\server
@@ -41,3 +42,5 @@ cd D:\初中\后端\server
 ## 为什么真实库不在仓库里
 
 `后端/data/xiaoju.db` 由 `.gitignore` 排除（第 7 行 `后端/data/`）：它包含微信 openid、管理员手机号与密码哈希，仓库是**公开**仓库，提交原始库等于公开这些凭据。真实库与历次迁移备份保留在本地 `后端\data\` 与 `后端\data\backups\`（p2 / p3a / p3b 三份）。
+
+因此每次需要把「数据库」放进仓库时，都按本目录约定提交**脱敏快照 zip**（`data-snapshots/xiaoju-YYYYMMDD.zip`）：题库、速记、学习记录完整，凭据字段全部清空。最近的 `xiaoju-20270102.zip` 由 `后端\data\xiaoju.db` 用 SQLite 在线备份 API 只读复制 → 按上表脱敏 → 用当前代码 `app.db.init_db()` 自动迁移生成。
