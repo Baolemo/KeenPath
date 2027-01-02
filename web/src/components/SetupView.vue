@@ -12,6 +12,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'saved', payload: { grade: number; subject: string }): void
   (e: 'cancel'): void
+  (e: 'open-volume-sheet'): void
 }>()
 
 const GRADE_NAME: Record<number, string> = { 7: '七年级', 8: '八年级', 9: '九年级' }
@@ -22,8 +23,15 @@ const grades = computed(() => props.home.catalog.grades.filter((g) => g.subjects
 function pickSubjectFor(grade: number, prefer: string): string {
   const subs = grades.value.find((g) => g.grade === grade)?.subjects ?? []
   if (subs.some((s) => s.subject === prefer)) return prefer
-  return (subs.find((s) => s.subject === '数学') ?? subs[0])?.subject ?? ''
+  return subs[0]?.subject ?? ''
 }
+
+/** 当前册别卷标（P4-A）：已保存偏好带册别；首次引导显示按月份的默认册别 */
+const volShort = computed(() => {
+  const p = props.home.prefs
+  if (p) return api.volumeLabel(p.grade, p.term)
+  return api.volumeLabel(props.home.suggested?.grade ?? 7, 'up')
+})
 
 function initialGrade(): number {
   const list = grades.value
@@ -33,7 +41,7 @@ function initialGrade(): number {
 }
 
 const grade = ref(initialGrade())
-const subject = ref(pickSubjectFor(grade.value, (props.edit && props.home.prefs ? props.home.prefs.subject : props.home.suggested?.subject) ?? '数学'))
+const subject = ref(pickSubjectFor(grade.value, (props.edit && props.home.prefs ? props.home.prefs.subject : props.home.suggested?.subject) ?? ''))
 const saving = ref(false)
 const errorMsg = ref('')
 
@@ -48,7 +56,7 @@ watch(
     if (!list.length) return
     if (!list.some((g) => g.grade === grade.value)) grade.value = initialGrade()
     if (!subjects.value.some((s) => s.subject === subject.value)) {
-      subject.value = pickSubjectFor(grade.value, props.edit && props.home.prefs ? props.home.prefs.subject : '数学')
+      subject.value = pickSubjectFor(grade.value, props.edit && props.home.prefs ? props.home.prefs.subject : '')
     }
   },
   { immediate: true },
@@ -57,7 +65,7 @@ watch(
 function pickGrade(g: number) {
   if (g === grade.value) return
   grade.value = g
-  // 换年级时：原学科仍存在就保留，否则回到数学 / 第一个学科
+  // 换年级时：原学科仍存在就保留，否则回到第一个学科
   if (!subjects.value.some((s) => s.subject === subject.value)) subject.value = pickSubjectFor(g, subject.value)
   errorMsg.value = ''
 }
@@ -72,7 +80,7 @@ async function save() {
   saving.value = true
   errorMsg.value = ''
   try {
-    await api.putPrefs(grade.value, subject.value)
+    await api.putPrefs({ grade: grade.value, subject: subject.value })
     emit('saved', { grade: grade.value, subject: subject.value })
   } catch (e) {
     errorMsg.value = (e as Error).message || '保存失败，请重试'
@@ -100,7 +108,10 @@ async function save() {
         <h2>{{ edit ? '换一科，接着学' : '从哪儿开始学？' }}</h2>
         <p>{{ edit ? '选好年级和想先学的学科，首页会按新的选择推荐练习。' : '选好年级和想先学的学科，首页会按你的选择推荐练习和速记。' }}</p>
       </div>
-      <svg class="hero-art" viewBox="0 0 96 96" aria-hidden="true">
+      <button v-if="volShort" class="hero-vol" type="button" :aria-label="'当前册别 ' + volShort + '，点击切换'" @click="emit('open-volume-sheet')">
+        {{ volShort }} ▾
+      </button>
+      <svg v-else class="hero-art" viewBox="0 0 96 96" aria-hidden="true">
         <circle cx="48" cy="48" r="44" fill="rgba(255,255,255,.55)" />
         <circle cx="46" cy="54" r="23" fill="#FFAB43" />
         <path d="M55 33c5-10 15-12 22-9-3 8-11 14-21 13z" fill="#006C58" />
@@ -190,6 +201,10 @@ async function save() {
 .hero h2 { font-size: 21px; font-weight: 800; line-height: 1.3; }
 .hero p { margin-top: 6px; font-size: 13.5px; line-height: 1.6; color: #3d5750; }
 .hero-art { width: 86px; height: 86px; flex: none; }
+.hero-vol {
+  flex: none; align-self: center; min-height: 40px; padding: 0 13px; border-radius: 13px;
+  background: #0b5c46; color: #fff; font-size: 13.5px; font-weight: 800; font-variant-numeric: tabular-nums;
+}
 
 .step { display: flex; align-items: center; gap: 8px; margin: 20px 2px 10px; font-size: 16px; font-weight: 800; color: #142F30; }
 .step .num { width: 22px; height: 22px; border-radius: 50%; flex: none; display: grid; place-items: center; background: #006C58; color: #fff; font-size: 12.5px; font-weight: 800; }

@@ -26,7 +26,14 @@ const answeredCount = ref(props.session.answered)
 const serverCompleted = ref(props.session.status === 'completed')
 
 // 每道已提交题的判定结果（只用于答题卡状态，不重复展示解析）
-const outcomes = ref<Record<number, boolean>>({})
+// 缺陷 ④ 修复：续练恢复时从后端回传的 isCorrect 初始化，答题卡按对错着色而不是全灰
+const outcomes = ref<Record<number, boolean>>(
+  Object.fromEntries(
+    props.session.questions
+      .filter((x) => x.answered && typeof x.isCorrect === 'boolean')
+      .map((x) => [x.seq, x.isCorrect as boolean]),
+  ),
+)
 
 // 续练时定位到第一道未提交的题（与后端 currentSeq 一致）
 function firstUnanswered(): number {
@@ -48,6 +55,7 @@ const q = computed<SessionQuestion | null>(() => questions.value[idx.value] ?? n
 const isFav = computed(() => !!q.value && props.favoriteIds.includes(q.value.id))
 const blocked = computed(() => !!q.value && !result.value && (!!conflict.value || !q.value.available))
 const gradeLabel = computed(() => GRADE_NAME[props.session.grade] ?? props.session.grade + '年级')
+const volShort = computed(() => api.volumeLabel(props.session.grade, props.session.term))
 const progressPct = computed(() => (total > 0 ? Math.min(100, Math.round((answeredCount.value / total) * 100)) : 0))
 const remainingToAnswer = computed(() => questions.value.filter((x) => !x.answered).length)
 const submitLabel = computed(() => {
@@ -196,7 +204,7 @@ function goBack() {
     <header class="f-top">
       <button class="f-back" type="button" aria-label="退出练习，已作答的进度会保存" @click="goBack">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>
-        <span>{{ session.subject }}练习</span>
+        <span>{{ volShort }}{{ session.subject }}练习</span>
       </button>
       <div class="f-meta">
         <b aria-live="polite">{{ q ? seqText(q.seq) : '—' }} <small>/ {{ seqText(total) }} 题</small></b>
@@ -251,7 +259,7 @@ function goBack() {
       <article v-if="q" :key="q.seq" class="q-card">
         <div class="q-tags">
           <span class="q-type">单选题</span>
-          <span class="q-topic">{{ gradeLabel }}{{ session.subject }} · {{ q.topic }}</span>
+          <span class="q-topic">{{ volShort }} · {{ session.subject }} · {{ q.topic }}</span>
           <button
             class="fav"
             type="button"

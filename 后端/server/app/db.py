@@ -29,6 +29,8 @@ CREATE TABLE IF NOT EXISTS questions (
   review_note TEXT NOT NULL DEFAULT '',
   reviewed_at TEXT,
   published INTEGER NOT NULL DEFAULT 0,
+  term TEXT NOT NULL DEFAULT 'up',
+  retired INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
@@ -121,11 +123,12 @@ CREATE TABLE IF NOT EXISTS wechat_tickets (
   consumed_at TEXT,
   created_at TEXT NOT NULL
 );
--- 学生学习偏好（首次登录的年级 + 首选学科）。每个学生一行。
+-- 学生学习偏好（首次登录的年级 + 首选学科 + 册别）。每个学生一行。
 CREATE TABLE IF NOT EXISTS student_prefs (
   student_id TEXT PRIMARY KEY,
   grade INTEGER NOT NULL,
   subject TEXT NOT NULL,
+  term TEXT NOT NULL DEFAULT 'up',
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
@@ -143,6 +146,7 @@ CREATE TABLE IF NOT EXISTS practice_sessions (
   started_at TEXT NOT NULL,
   last_activity_at TEXT NOT NULL,
   completed_at TEXT,
+  term TEXT NOT NULL DEFAULT 'up',
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_practice_sessions_student ON practice_sessions(student_id, status, created_at);
@@ -471,6 +475,21 @@ def _migrate(conn: sqlite3.Connection) -> None:
     if user_cols_now and "deleted_at" not in user_cols_now:
         conn.execute("ALTER TABLE users ADD COLUMN deleted_at TEXT")
     conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_mini_openid ON users(mini_openid) WHERE mini_openid IS NOT NULL")
+    # P4-A 增量列：册别维度（up/down，旧数据默认上册）与下线标记（1 = 语数英已下线）
+    question_cols_now = {row["name"] for row in conn.execute("PRAGMA table_info(questions)").fetchall()}
+    if question_cols_now and "term" not in question_cols_now:
+        conn.execute("ALTER TABLE questions ADD COLUMN term TEXT NOT NULL DEFAULT 'up'")
+    if question_cols_now and "retired" not in question_cols_now:
+        conn.execute("ALTER TABLE questions ADD COLUMN retired INTEGER NOT NULL DEFAULT 0")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_questions_term ON questions(grade, subject, term, published, retired)")
+    prefs_cols = {row["name"] for row in conn.execute("PRAGMA table_info(student_prefs)").fetchall()}
+    if prefs_cols and "term" not in prefs_cols:
+        conn.execute("ALTER TABLE student_prefs ADD COLUMN term TEXT NOT NULL DEFAULT 'up'")
+    session_cols = {row["name"] for row in conn.execute("PRAGMA table_info(practice_sessions)").fetchall()}
+    if session_cols and "term" not in session_cols:
+        conn.execute("ALTER TABLE practice_sessions ADD COLUMN term TEXT NOT NULL DEFAULT 'up'")
+    # P4-A 幂等处置：语数英题目统一下线（init_db 时测试临时库还没有数据，不受影响；真实库迁移时执行一次）
+    conn.execute("UPDATE questions SET retired = 1 WHERE subject IN ('语文','数学','英语') AND retired = 0")
     # P2 回填：为没有 v1 版本行的存量题插入 question_versions(version=1)（重复启动不重复插入）
     conn.execute(
         """INSERT INTO question_versions
@@ -522,7 +541,7 @@ def _migrate(conn: sqlite3.Connection) -> None:
             (key, value, settings_now),
         )
     # P3-A 套餐种子（enabled=1，测试版价格为演示价；重复启动不重复插入）
-    plan_features = json.dumps(["全部学科题库", "错题本与知识点速记", "学习数据分析"], ensure_ascii=False)
+    plan_features = json.dumps(["道法 · 历史 · 地理 · 生物 · 物理 · 化学全科题库", "错题本与知识点速记", "学习数据分析"], ensure_ascii=False)
     for code, name, desc, days, price, orig, sort in (
         ("month", "月卡", "适合短期冲刺，按月灵活续费", 30, 1990, 2990, 1),
         ("quarter", "季卡", "覆盖一个学期，灵活备考", 90, 4990, 8970, 2),

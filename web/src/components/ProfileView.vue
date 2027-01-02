@@ -10,6 +10,7 @@ const emit = defineEmits<{
   (e: 'notify', text: string): void
   (e: 'open-membership'): void
   (e: 'open-account'): void
+  (e: 'open-report'): void
   (e: 'open-doc', type: string): void
 }>()
 
@@ -193,6 +194,9 @@ async function saveUsername() {
       <h3>账号与数据</h3>
       <p class="tip">导出你的学习数据，或申请注销账号；也可查看合规文档。</p>
       <div class="acc-rows">
+        <button type="button" class="acc-row" @click="emit('open-report')">
+          <span>成绩单（按册正确率与最近练习）</span><span class="acc-link">查看 →</span>
+        </button>
         <button type="button" class="acc-row" @click="emit('open-account')">
           <span>数据导出与注销账号</span><span class="acc-link">账号与数据 →</span>
         </button>
@@ -259,6 +263,9 @@ async function saveUsername() {
 .page-head p { margin-top: 4px; font-size: 13.5px; line-height: 1.65; color: var(--muted); }
 
 .me-card { display: flex; align-items: center; gap: 14px; padding: 16px; }
+/* 缺陷 ② 修复：统一「我的」页卡片垂直间距，会员卡与下一张卡片不再 0 间距粘连 */
+.profile > .card { margin-top: 12px; }
+.profile > .me-card { margin-top: 0; }
 .avatar {
   flex: none;
   width: 54px;

@@ -484,10 +484,15 @@
   .fb-content { background:#f8fbfa; border:1px solid var(--line-soft); border-radius:12px; padding:11px 13px; font-size:13.5px; line-height:1.7; }
   .fb-actions { display:flex; justify-content:flex-end; align-items:center; gap:8px; margin-top:12px; flex-wrap:wrap; }
   .fb-actions .hint { margin-right:auto; font-size:12px; color:var(--muted); }
-  .users-cols { display:grid; grid-template-columns:11fr 9fr; gap:14px; margin-top:12px; align-items:start; }
+  .users-cols { display:grid; grid-template-columns:minmax(0,11fr) minmax(0,9fr); gap:14px; margin-top:12px; align-items:start; }
   .profile-body { padding:4px 16px 16px; }
   .profile-body h3 { font-size:13px; font-weight:800; margin:14px 0 7px; color:var(--ink-2); }
   .profile-body h3:first-child { margin-top:6px; }
+  .ck { display:inline-flex; align-items:center; gap:8px; cursor:pointer; }
+  .ck input[type="checkbox"] { width:15px; height:15px; margin:0; accent-color:#0a8f74; }
+  .row-top .ck { margin-right:1px; }
+  .tag.vol { background:var(--blue-50); color:var(--blue-600); }
+  .ask-actions { display:flex; gap:10px; justify-content:flex-end; margin-top:14px; }
   .sys-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:12px; align-items:start; }
   .sys-rows { padding:2px 16px 12px; }
   .sys-rows .kv { padding:10px 0; }
@@ -765,6 +770,12 @@
               <option value="">全部年级</option><option value="7">七年级</option><option value="8">八年级</option><option value="9">九年级</option>
             </select>
             <select class="sel" id="fSubject" aria-label="学科筛选"><option value="">全部学科</option></select>
+            <select class="sel" id="fTerm" aria-label="册别筛选">
+              <option value="">全部册别</option><option value="up">上册</option><option value="down">下册</option>
+            </select>
+            <select class="sel" id="fRetired" aria-label="下线筛选">
+              <option value="">在架题目</option><option value="retired">已下线（语数英）</option>
+            </select>
             <button class="btn" id="clearBtn" type="button" data-act="reset-filter">重置</button>
           </div>
           <div class="tb-row">
@@ -778,13 +789,15 @@
             <button class="btn" type="button" data-batch="unpublish">下架</button>
             <button class="btn" type="button" data-batch="reset">重置审核</button>
             <button class="btn danger" type="button" data-batch="reject">批量驳回</button>
+            <button class="btn" id="ckSetUp" type="button" data-act="checked-set-term" data-term="up" disabled>勾选设为上册</button>
+            <button class="btn" id="ckSetDown" type="button" data-act="checked-set-term" data-term="down" disabled>勾选设为下册</button>
             <span class="tb-hint">批量操作按所选年级/学科整组生效，请先抽查</span>
           </div>
         </div>
 
         <div class="grid" id="reviewGrid">
           <section class="panel list" aria-label="审核队列">
-            <div class="list-head"><b>审核队列</b><span id="listCount"></span></div>
+            <div class="list-head"><label class="ck all"><input type="checkbox" id="ckAll" aria-label="全选当前页" /><b>审核队列</b></label><span id="listCount"></span></div>
             <div class="qsearch"><input id="fQ" type="search" placeholder="搜索题号或题干" aria-label="搜索题目" /></div>
             <div id="list" aria-live="polite"></div>
             <div class="pager" id="pager"></div>
@@ -845,7 +858,7 @@
         <div class="pagehead">
           <div>
             <h1>题库导入</h1>
-            <p>支持 bank.json 格式；新题一律待审未上架，内容变化的已上架题会自动退回待审并下架</p>
+            <p>支持 bank.json 格式；新题一律待审未上架，内容变化的已上架题会自动退回待审并下架；可选 term 字段设置册别（上 / 上册 / up，下 / 下册 / down，缺省上册）</p>
           </div>
         </div>
         <div class="import-grid">
@@ -1282,7 +1295,7 @@
                 <button type="button" class="switch" id="swFeedback" data-act="sys-switch" data-key="feedback_enabled" role="switch" aria-checked="true"><i></i></button>
               </div>
               <div class="set-row">
-                <div class="set-name" style="flex:none"><b>站点公告</b><small>显示在学生端首页顶部（≤ 200 字，可留空）</small></div>
+                <div class="set-name" style="flex:none"><b>站点公告</b><small>显示在学生端首页顶部，可关闭（≤ 200 字，可留空）</small></div>
                 <input type="text" id="sysNotice" maxlength="200" placeholder="暂无公告" aria-label="站点公告" />
               </div>
               <div class="set-save"><button class="btn primary" type="button" data-act="sys-save">保存设置</button></div>
@@ -1389,6 +1402,21 @@
       <div class="form-ok" id="setPwdOk" role="status"></div>
       <button class="btn primary" id="setPwdSubmit" type="submit">修改密码</button>
     </form>
+  </div>
+</div>
+<div id="askModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="askTitle">
+  <div class="modal-card">
+    <div class="modal-head"><h2 id="askTitle">确认操作</h2><button class="btn sm" type="button" data-act="ask-cancel">关闭</button></div>
+    <p class="modal-sub" id="askMsg"></p>
+    <div id="askNoteWrap" hidden>
+      <label class="tip" for="askNote" id="askNoteLabel">备注</label>
+      <textarea id="askNote" rows="3" maxlength="200" placeholder="选填" aria-label="备注"></textarea>
+      <div class="form-err" id="askErr" role="alert" hidden></div>
+    </div>
+    <div class="ask-actions">
+      <button class="btn" type="button" data-act="ask-cancel">取消</button>
+      <button class="btn primary" id="askOk" type="button">确认</button>
+    </div>
   </div>
 </div>
 <div id="noteModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="noteModalTitle">
@@ -1524,10 +1552,11 @@
   var state = {
     token: sessionStorage.getItem(TOKEN_KEY) || '', user: null, needSetup: false,
     view: '', summary: null, summaryErr: '',
-    filter: { status: '', grade: '', subject: '', q: '', publishedOnly: false },
+    filter: { status: '', grade: '', subject: '', q: '', publishedOnly: false, term: '', retired: '' },
+    checkedIds: {},
     page: 1, pageSize: 20, total: 0, list: [], listSeq: 0, listLoading: false, listErr: '',
     selectedId: null, selected: null, busy: false,
-    subjGrade: 'all', subjQ: '',
+    subjGrade: 'all', subjQ: '', subjects: null, subjectsLoading: false, subjectsErr: '',
     logs: [], logsErr: '', logsLoading: false, logFilter: 'all',
     importPlan: null, importBusy: false,
     topics: [], topicsLoading: false,
@@ -1729,9 +1758,11 @@
 
   function resetData() {
     state.summary = null; state.summaryErr = ''
-    state.filter = { status: '', grade: '', subject: '', q: '', publishedOnly: false }
+    state.filter = { status: '', grade: '', subject: '', q: '', publishedOnly: false, term: '', retired: '' }
+    state.checkedIds = {}
     state.page = 1; state.total = 0; state.list = []; state.listLoading = false; state.listErr = ''; state.selectedId = null; state.selected = null; state.busy = false
     state.subjGrade = 'all'; state.subjQ = ''
+    state.subjects = null; state.subjectsLoading = false; state.subjectsErr = ''
     state.logs = []; state.logsErr = ''; state.logsLoading = false; state.logFilter = 'all'
     state.view = ''
     ;['kpis', 'gradeRows', 'todoCard', 'feedBody', 'list', 'pager', 'statusTabs', 'subjTable', 'subjTabs', 'logsBody', 'logChips', 'learnKpis',
@@ -1744,6 +1775,7 @@
     $('navFeedback').hidden = true; $('navFeedback').textContent = '0'
     $('navDeletion').hidden = true; $('navDeletion').textContent = '0'
     $('fGrade').value = ''; $('fQ').value = ''; $('bGrade').value = ''; $('subjQ').value = ''
+    $('fTerm').value = ''; $('fRetired').value = ''; $('ckAll').checked = false
     $('fSubject').innerHTML = '<option value="">全部学科</option>'; $('bSubject').innerHTML = '<option value="">全部学科</option>'
     closeDrawer()
   }
@@ -1795,7 +1827,7 @@
     window.scrollTo({ top: 0 })
     if (view === 'overview') { if (!state.summary) loadSummary(); else renderSummaryAll(); loadLogsAll(true) }
     else if (view === 'review') { loadList({ autoSelect: true }) }
-    else if (view === 'subjects') { renderSubjects() }
+    else if (view === 'subjects') { loadSubjects() }
     else if (view === 'logs') { loadLogsAll(true) }
     else if (view === 'import') { renderImportPlan() }
     else if (view === 'topics') { loadTopics() }
@@ -1816,15 +1848,26 @@
 
   // ------------------------------------------------------------ 登录 / 创建管理员 / 退出
 
+  /** P4-A：界面计数（标签页/KPI/年级进度/侧栏）一律用「在架」口径（liveTotals/liveGroups，retired=0）；
+   *  全量（含已下线语数英）保留在 fullTotals/fullGroups，供筛选下拉与「已下线」视图使用。 */
+  function normalizeSummary(d) {
+    if (!d) return d
+    d.fullTotals = d.totals
+    d.fullGroups = d.groups
+    if (d.liveTotals) d.totals = d.liveTotals
+    if (d.liveGroups) d.groups = d.liveGroups
+    return d
+  }
+
   async function fetchSummaryStrict() {
-    state.summary = await api('/summary')
+    state.summary = normalizeSummary(await api('/summary'))
     state.summaryErr = ''
     renderSummaryAll()
   }
 
   async function loadSummary(silent) {
     try {
-      state.summary = await api('/summary'); state.summaryErr = ''
+      state.summary = normalizeSummary(await api('/summary')); state.summaryErr = ''
     } catch (e) {
       if (!state.token) return false
       state.summaryErr = e.message || '加载失败'
@@ -2236,59 +2279,98 @@
 
   function fillSubjectSelects() {
     if (!state.summary) return
+    var src = state.summary.fullGroups || state.summary.groups
     var all = [], seen = {}
-    state.summary.groups.forEach(function (g) { if (!seen[g.subject]) { seen[g.subject] = 1; all.push(g.subject) } })
-    function forGrade(g) { return g ? all.filter(function (s) { return state.summary.groups.some(function (x) { return String(x.grade) === String(g) && x.subject === s }) }) : all }
+    src.forEach(function (g) { if (!seen[g.subject]) { seen[g.subject] = 1; all.push(g.subject) } })
+    function forGrade(g) { return g ? all.filter(function (s) { return src.some(function (x) { return String(x.grade) === String(g) && x.subject === s }) }) : all }
     fillSelect($('fSubject'), forGrade($('fGrade').value))
     fillSelect($('bSubject'), forGrade($('bGrade').value))
     // 年级变化后，如果之前选的学科在新年级下不存在，回到全部学科（筛选行 / 批量行各自独立联动）
     var fg = $('fGrade').value, fs = $('fSubject').value
-    if (fg && fs && !state.summary.groups.some(function (x) { return String(x.grade) === String(fg) && x.subject === fs })) $('fSubject').value = ''
+    if (fg && fs && !src.some(function (x) { return String(x.grade) === String(fg) && x.subject === fs })) $('fSubject').value = ''
     var bg = $('bGrade').value, bs = $('bSubject').value
-    if (bg && bs && !state.summary.groups.some(function (x) { return String(x.grade) === String(bg) && x.subject === bs })) $('bSubject').value = ''
+    if (bg && bs && !src.some(function (x) { return String(x.grade) === String(bg) && x.subject === bs })) $('bSubject').value = ''
   }
 
   function renderSubjects() {
     renderGradeSelect($('subjTabs'), state.subjGrade, 'subj-grade', 'left', 'subjGradeMenu', '按年级筛选')
     var tbl = $('subjTable'), cnt = $('subjCount')
-    if (!state.summary) {
+    if (!state.subjects) {
       cnt.textContent = ''
-      tbl.innerHTML = '<tbody><tr><td><div class="state-box"><b>数据尚未加载</b><p>' + esc(state.summaryErr || '正在加载…') + '</p><button class="btn primary sm" type="button" data-act="retry-summary">重试</button></div></td></tr></tbody>'
+      var msg = state.subjectsErr
+        ? '<b>学科数据加载失败</b><p>' + esc(state.subjectsErr) + '</p><button class="btn primary sm" type="button" data-act="retry-subjects">重试</button>'
+        : '<span class="spinner"></span><p>正在加载学科数据…</p>'
+      tbl.innerHTML = '<tbody><tr><td><div class="state-box">' + msg + '</div></td></tr></tbody>'
+      if (!state.subjectsLoading && !state.subjectsErr) loadSubjects(true)
       return
     }
-    var all = state.summary.groups
+    var all = state.subjects
     var kw = state.subjQ.trim().toLowerCase()
-    var rows = all.filter(function (g) {
-      if (state.subjGrade !== 'all' && String(g.grade) !== String(state.subjGrade)) return false
+    var seen = {}, groups = []
+    all.forEach(function (r) {
+      var key = r.grade + '|' + r.subject
+      if (!seen[key]) { seen[key] = { grade: r.grade, subject: r.subject, terms: [] }; groups.push(seen[key]) }
+      seen[key].terms.push(r)
+    })
+    var rows = [], hiddenSubjects = []
+    groups.forEach(function (g) {
+      if (state.subjGrade !== 'all' && String(g.grade) !== String(state.subjGrade)) return
       if (kw) {
         var hay = (GRADE[g.grade] + ' ' + g.subject + ' ' + g.grade + '年级').toLowerCase()
-        if (hay.indexOf(kw) < 0) return false
+        if (hay.indexOf(kw) < 0) return
       }
-      return true
+      var tot = 0, ret = 0
+      g.terms.forEach(function (r) { tot += r.total; ret += r.retired })
+      if (tot > 0 && ret === tot) { hiddenSubjects.push(GRADE[g.grade] + ' · ' + g.subject); return }
+      rows.push(g)
     })
-    cnt.textContent = '共 ' + all.length + ' 个学科' + (rows.length !== all.length ? ' · 当前显示 ' + rows.length + ' 个' : '')
-    tbl.innerHTML = '<thead><tr><th>年级 · 学科</th><th>题数</th><th>待审核</th><th>已通过未上架</th><th>已驳回</th><th>已上架</th><th>上架进度</th><th>快捷操作</th></tr></thead><tbody>' +
-      (rows.length ? rows.map(subjRow).join('') : '<tr><td colspan="8"><div class="empty-inline">没有符合条件的学科</div></td></tr>') + '</tbody>'
+    var hiddenTxt = hiddenSubjects.length ? ' · 已整体下线 ' + hiddenSubjects.length + ' 个学科未显示' : ''
+    cnt.textContent = '共 ' + groups.length + ' 个学科' + hiddenTxt + (rows.length !== groups.length ? ' · 当前显示 ' + rows.length + ' 个' : '')
+    tbl.innerHTML = '<thead><tr><th>年级 · 学科</th><th>册别</th><th>题数</th><th>待审核</th><th>已驳回</th><th>已下线</th><th>已发布</th><th>上架进度</th><th>快捷操作</th></tr></thead><tbody>' +
+      (rows.length ? rows.map(subjTermRows).join('') : '<tr><td colspan="9"><div class="empty-inline">没有符合条件的学科</div></td></tr>') + '</tbody>' +
+      (hiddenSubjects.length ? '<tfoot><tr><td colspan="9" style="color:var(--muted);font-size:12px;padding:8px 12px">已整体下线（不再出现在学生端）：' + esc(hiddenSubjects.join('、')) + '</td></tr></tfoot>' : '')
   }
 
-  function subjRow(g) {
-    var m = metrics(g)
-    var canPub = m.pending + m.approvedOff > 0
-    var pubText = m.published > 0 ? '已上架' : '无需上架'
+  function subjTermRows(g) {
+    return g.terms.map(function (r) { return subjTermRow(g, r) }).join('')
+  }
+
+  function subjTermRow(g, r) {
+    var approvedOff = Math.max(0, r.total - r.published - r.pending - r.rejected)
+    var canPub = r.pending + approvedOff > 0
+    var termLabel = r.term === 'down' ? '下册' : '上册'
+    var scopeAttrs = 'data-grade="' + g.grade + '" data-subject="' + esc(g.subject) + '"'
+    var ops = ''
+    if (canPub) ops += '<button class="btn primary sm" type="button" data-act="group-batch" data-batch="approve_publish" ' + scopeAttrs + '>通过并上架</button>'
+    ops += '<button class="btn danger sm" type="button" data-act="group-batch" data-batch="unpublish" ' + scopeAttrs + '"' + (r.published > 0 ? '' : ' disabled') + '>下架</button>'
+    if (r.total > r.retired) {
+      ops += '<button class="btn sm" type="button" data-act="subj-set-term" ' + scopeAttrs + ' data-from="' + r.term + '" data-term="up"' + (r.term === 'up' ? ' disabled' : '') + '>设为上册</button>'
+      ops += '<button class="btn sm" type="button" data-act="subj-set-term" ' + scopeAttrs + ' data-from="' + r.term + '" data-term="down"' + (r.term === 'down' ? ' disabled' : '') + '>设为下册</button>'
+    }
     return '<tr>' +
-      '<td><button type="button" class="rowlink" data-act="go-group" data-grade="' + g.grade + '" data-subject="' + esc(g.subject) + '"><b>' + GRADE[g.grade] + ' · ' + esc(g.subject) + '</b></button></td>' +
-      '<td class="num">' + m.total + '</td>' +
-      '<td class="num">' + (m.pending > 0 ? '<span class="chip o">' + m.pending + '</span>' : '0') + '</td>' +
-      '<td class="num">' + m.approvedOff + '</td>' +
-      '<td class="num">' + (m.rejected > 0 ? '<span class="chip r">' + m.rejected + '</span>' : '0') + '</td>' +
-      '<td class="num ok-num">' + m.published + '</td>' +
-      '<td><div class="prog"><span class="bar"><i style="width:' + pct(m.published, m.total) + '%"></i></span><span>' + m.published + ' / ' + m.total + '</span></div></td>' +
-      '<td><div class="row-acts">' +
-        (canPub
-          ? '<button class="btn primary sm" type="button" data-act="group-batch" data-batch="approve_publish" data-grade="' + g.grade + '" data-subject="' + esc(g.subject) + '">通过并上架</button>'
-          : '<button class="btn sm" type="button" disabled>' + pubText + '</button>') +
-        '<button class="btn danger sm" type="button" data-act="group-batch" data-batch="unpublish" data-grade="' + g.grade + '" data-subject="' + esc(g.subject) + '"' + (m.published > 0 ? '' : ' disabled') + '>下架</button>' +
-      '</div></td></tr>'
+      '<td><button type="button" class="rowlink" data-act="go-group" ' + scopeAttrs + '><b>' + GRADE[g.grade] + ' · ' + esc(g.subject) + '</b></button></td>' +
+      '<td><span class="tag vol">' + termLabel + '</span></td>' +
+      '<td class="num">' + r.total + '</td>' +
+      '<td class="num">' + (r.pending > 0 ? '<span class="chip o">' + r.pending + '</span>' : '0') + '</td>' +
+      '<td class="num">' + (r.rejected > 0 ? '<span class="chip r">' + r.rejected + '</span>' : '0') + '</td>' +
+      '<td class="num">' + r.retired + '</td>' +
+      '<td class="num ok-num">' + r.published + '</td>' +
+      '<td><div class="prog"><span class="bar"><i style="width:' + pct(r.published, r.total) + '%"></i></span><span>' + r.published + ' / ' + r.total + '</span></div></td>' +
+      '<td><div class="row-acts">' + ops + '</div></td></tr>'
+  }
+
+  async function loadSubjects(silent) {
+    if (!state.token) return
+    if (!silent || !state.subjects) { state.subjectsLoading = true; state.subjectsErr = ''; renderSubjects() }
+    try {
+      var r = await api('/subjects')
+      state.subjects = r.items || []; state.subjectsLoading = false; state.subjectsErr = ''
+    } catch (e) {
+      if (!state.token) return
+      state.subjectsLoading = false; state.subjectsErr = e.message || '学科数据加载失败'
+      if (!silent) toast(state.subjectsErr)
+    }
+    renderSubjects()
   }
 
   function renderSummaryAll() {
@@ -2317,6 +2399,8 @@
     if (f.grade) p.set('grade', f.grade)
     if (f.subject) p.set('subject', f.subject)
     if (f.q) p.set('q', f.q)
+    if (f.term) p.set('term', f.term)
+    if (f.retired) p.set('retired', 'true')
     p.set('page', String(state.page)); p.set('pageSize', String(state.pageSize))
     return p.toString()
   }
@@ -2360,7 +2444,7 @@
     var stCls = q.reviewStatus === 'approved' ? 'ok' : (q.reviewStatus === 'rejected' ? 'red' : 'todo')
     var stTxt = STATUS[q.reviewStatus] || q.reviewStatus
     return '<div class="qrow' + (on ? ' on' : '') + '" role="button" tabindex="0" data-act="select-q" data-id="' + esc(q.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
-      '<div class="row-top"><span class="chip g">' + GRADE[q.grade] + ' · ' + esc(q.subject) + '</span><span class="chip">' + esc(q.topic) + '</span><span class="row-id">' + esc(q.id) + '</span></div>' +
+      '<div class="row-top"><label class="ck"><input type="checkbox" data-ck="' + esc(q.id) + '" aria-label="勾选该题"' + (state.checkedIds[q.id] ? ' checked' : '') + '></label><span class="chip g">' + GRADE[q.grade] + ' · ' + esc(q.subject) + '</span><span class="tag vol">' + (q.term === 'down' ? '下册' : '上册') + '</span>' + (q.retired ? '<span class="tag red">已下线</span>' : '') + '<span class="chip">' + esc(q.topic) + '</span><span class="row-id">' + esc(q.id) + '</span></div>' +
       '<div class="row-prompt">' + esc(q.prompt) + '</div>' +
       '<div class="row-tags">' +
         '<span class="tag ' + stCls + '">' + esc(stTxt) + '</span>' +
@@ -2390,6 +2474,9 @@
     }
     cnt.textContent = ((state.page - 1) * state.pageSize + 1) + ' – ' + ((state.page - 1) * state.pageSize + state.list.length) + ' / ' + state.total + (state.listLoading ? ' · 更新中' : '')
     box.innerHTML = state.list.map(rowHtml).join('') + (state.listErr ? '<div class="empty-inline" style="color:#8f2f1c">' + esc(state.listErr) + '</div>' : '')
+    updateCheckedUi()
+    var allCk = $('ckAll')
+    if (allCk) allCk.checked = state.list.length > 0 && state.list.every(function (q) { return state.checkedIds[q.id] })
     pager.innerHTML = state.list.length || state.total > state.pageSize
       ? '<button class="btn sm" type="button" data-act="page-prev"' + (state.page <= 1 ? ' disabled' : '') + '>上一页</button><span>' + state.page + ' / ' + pages + '</span><button class="btn sm" type="button" data-act="page-next"' + (state.page >= pages ? ' disabled' : '') + '>下一页</button>'
       : ''
@@ -2570,6 +2657,69 @@
 
   // ------------------------------------------------------------ 批量操作
 
+  // ------------------------------------------------------------ 通用确认模态与勾选（替代原生 confirm/prompt）
+
+  var askResolve = null
+  var askRequired = false
+  function updateCheckedUi() {
+    var n = Object.keys(state.checkedIds).length
+    ;['ckSetUp', 'ckSetDown'].forEach(function (id) { var b = $(id); if (b) b.disabled = n === 0 })
+  }
+  function closeAsk(result) {
+    var m = $('askModal')
+    if (!m || m.hidden) return
+    m.hidden = true
+    if (askResolve) { var r = askResolve; askResolve = null; r(result) }
+  }
+  function askConfirm(o) {
+    o = o || {}
+    return new Promise(function (resolve) {
+      askResolve = resolve
+      askRequired = !!o.noteRequired
+      $('askTitle').textContent = o.title || '确认操作'
+      $('askMsg').textContent = o.message || ''
+      $('askNoteWrap').hidden = !o.note
+      $('askNoteLabel').textContent = o.noteLabel || '备注'
+      $('askNote').value = ''
+      $('askNote').placeholder = o.notePlaceholder || '选填'
+      var err = $('askErr'); err.hidden = true; err.textContent = ''
+      $('askOk').textContent = o.okText || '确认'
+      $('askOk').className = 'btn ' + (o.danger ? 'danger' : 'primary')
+      $('askModal').hidden = false
+      if (o.note) $('askNote').focus()
+    })
+  }
+
+  async function setTermChecked(term) {
+    var ids = Object.keys(state.checkedIds)
+    if (!ids.length) { toast('请先勾选题目'); return }
+    if (ids.length > 200) { toast('一次最多设置 200 道题，请先取消部分勾选'); return }
+    var labelTerm = term === 'down' ? '下册' : '上册'
+    var res = await askConfirm({ title: '调整册别', message: '将勾选的 ' + ids.length + ' 题设为' + labelTerm + '？只调整册别归属，不改变上架状态。', okText: '确认调整' })
+    if (!res) return
+    try {
+      var r = await api('/questions/set-term', { method: 'POST', body: { ids: ids, toTerm: term } })
+      toast('已将 ' + r.updated + ' 题设为' + labelTerm)
+      state.checkedIds = {}; $('ckAll').checked = false; updateCheckedUi()
+      loadList({ silent: true }); loadSummary(true)
+    } catch (e) { toast(e && e.message ? e.message : '设置失败') }
+  }
+
+  async function setTermGroup(grade, subject, fromTerm, toTerm) {
+    var g = Number(grade)
+    if (!g || !subject) return
+    var fl = fromTerm === 'down' ? '下册' : '上册'
+    var tl = toTerm === 'down' ? '下册' : '上册'
+    var res = await askConfirm({ title: '调整学科册别', message: '将 ' + gradeOf(g) + ' · ' + subject + ' 的' + fl + '题目全部设为' + tl + '？只调整册别归属，不改变上架状态。', okText: '确认调整' })
+    if (!res) return
+    try {
+      var r = await api('/questions/set-term', { method: 'POST', body: { grade: g, subject: subject, fromTerm: fromTerm, toTerm: toTerm } })
+      toast('已将 ' + r.updated + ' 题设为' + tl)
+      loadSubjects(true); loadSummary(true)
+      if (state.view === 'review') loadList({ silent: true })
+    } catch (e) { toast(e && e.message ? e.message : '设置失败') }
+  }
+
   async function doBatch(action, grade, subject) {
     var g = grade !== undefined ? grade : $('bGrade').value
     var s = subject !== undefined ? subject : $('bSubject').value
@@ -2582,11 +2732,18 @@
     try { var pv = await api('/batch/preview', { method: 'POST', body: { action: action, scope: scope } }); affected = pv.affected } catch (e) { affected = null }
     var countTxt = affected === null ? '（影响数量暂未能预检，请确认范围无误）' : '预计影响 ' + affected + ' 题'
     var tip = action === 'approve_publish'
-      ? '将把「' + label + '」中所有未驳回的题标记为已通过并上架（已驳回的题不受影响）。\n' + countTxt + '。这代表你已确认可以批量上架，确定继续？'
-      : '将对「' + label + '」执行「' + ACTION_LABEL[action] + '」。\n' + countTxt + '，确定继续？'
-    if (!window.confirm(tip)) return
-    var note = ''
-    if (action === 'reject') { var n = window.prompt('驳回原因（写入审核备注，可留空）', ''); if (n === null) return; note = n.trim().slice(0, 200) }
+      ? '将把「' + label + '」中所有未驳回的题标记为已通过并上架（已驳回的题不受影响）。' + countTxt + '。这代表你已确认可以批量上架。'
+      : '将对「' + label + '」执行「' + ACTION_LABEL[action] + '」。' + countTxt + '。'
+    var res = await askConfirm({
+      title: '批量' + (ACTION_LABEL[action] || '操作'),
+      message: tip,
+      note: action === 'reject',
+      noteLabel: '驳回原因（写入审核备注，可留空）',
+      okText: '确认执行',
+      danger: action !== 'approve_publish'
+    })
+    if (!res) return
+    var note = (res.note || '').slice(0, 200)
     try {
       var r = await api('/batch', { method: 'POST', body: { action: action, scope: scope, note: note } })
       toast('已' + ACTION_LABEL[action] + ' ' + r.affected + ' 题')
@@ -2728,8 +2885,9 @@
       var plan2 = state.importPlan
       var msg = '预检统计：共 ' + plan2.total + ' 行 · 新增 ' + plan2.newCount + ' · 更新 ' + plan2.updateCount +
         '（其中已上架题退回待审并下架 ' + plan2.resetPublishedCount + ' 道）· 内容一致跳过 ' + plan2.unchangedCount +
-        ' · 失败/重复/冲突 ' + (plan2.invalid + plan2.duplicates + plan2.conflicts) + '。\n确认执行导入？'
-      if (!window.confirm(msg)) return
+        ' · 失败/重复/冲突 ' + (plan2.invalid + plan2.duplicates + plan2.conflicts) + '。'
+      var okGo = await askConfirm({ title: '确认执行导入', message: msg, okText: '执行导入', danger: true })
+      if (!okGo) return
       var r = await api('/import/commit', { method: 'POST', body: { text: text } })
       toast('导入完成：新增 ' + r.inserted + '，更新 ' + r.updated + '，一致 ' + r.unchanged + '，生成版本 ' + r.versionsCreated + ' 个')
       state.importPlan = null
@@ -3437,6 +3595,8 @@
     $('fGrade').value = state.filter.grade
     fillSubjectSelects()
     $('fSubject').value = state.filter.subject
+    $('fTerm').value = state.filter.term || ''
+    $('fRetired').value = state.filter.retired || ''
     $('fQ').value = state.filter.q
   }
 
@@ -3646,8 +3806,18 @@
     state.orders.items.forEach(function (x) { if (x.id === id) o = x })
     if (!o) return
     if (o.status !== 'paid') { toast('仅已支付订单可以退款'); return }
-    var note = window.prompt('退款 ' + o.orderNo + '（' + fmtMoney(o.amountCents) + '）\n退款会撤销对应订单的会员权益。请填写退款备注：', '') 
-    if (note === null) return
+    var res = await askConfirm({
+      title: '订单退款',
+      message: '退款 ' + o.orderNo + '（' + fmtMoney(o.amountCents) + '）。退款会撤销对应订单的会员权益。',
+      note: true,
+      noteRequired: true,
+      noteLabel: '退款备注（必填，至少 2 字）',
+      notePlaceholder: '请填写退款原因',
+      okText: '确认退款',
+      danger: true
+    })
+    if (!res) return
+    var note = res.note
     try {
       var r = await api('/orders/' + id + '/refund', { method: 'POST', body: { note: note } })
       if (r.alreadyRefunded) toast('该订单已是退款状态')
@@ -4140,9 +4310,15 @@
 
   async function dlAction(id, action) {
     var isExec = action === 'execute'
-    var ok = true
-    if (isExec) ok = window.confirm('立即执行注销 #[' + id + ']？将删除该学生的学习数据与同意记录、匿名化账号；订单与支付记录按法规保留（去标识）。此操作不可撤销。')
-    if (!ok) return
+    if (isExec) {
+      var ok = await askConfirm({
+        title: '执行注销',
+        message: '立即执行注销 #[' + id + ']？将删除该学生的学习数据与同意记录、匿名化账号；订单与支付记录按法规保留（去标识）。此操作不可撤销。',
+        okText: '立即执行',
+        danger: true
+      })
+      if (!ok) return
+    }
     try {
       var r = await api('/deletion-requests/' + id + '/' + action, { method: 'POST', body: {} })
       toast(isExec ? '注销已执行' : '注销申请已撤销')
@@ -4249,6 +4425,7 @@
       case 'refresh-all':
         loadSummary(true); loadLogsAll(true)
         if (state.view === 'review') loadList({ silent: true })
+        else if (state.view === 'subjects') loadSubjects(true)
         else if (state.view === 'topics') loadTopics()
         else if (state.view === 'quarantine') loadQuarantine()
         else if (state.view === 'ai-models') loadAiModels()
@@ -4285,6 +4462,10 @@
         break
       }
       case 'retry-summary': loadSummary(); break
+      case 'retry-subjects': loadSubjects(); break
+      case 'subj-set-term': setTermGroup(el.getAttribute('data-grade'), el.getAttribute('data-subject'), el.getAttribute('data-from'), el.getAttribute('data-term')); break
+      case 'checked-set-term': setTermChecked(el.getAttribute('data-term')); break
+      case 'ask-cancel': closeAsk(null); break
       case 'retry-logs': loadLogsAll(); break
       case 'retry-list': loadList(); break
       case 'subj-grade':
@@ -4295,7 +4476,7 @@
       case 'status-tab':
         applyFilter(el.getAttribute('data-status') || ''); break
       case 'reset-filter':
-        state.filter = { status: state.filter.status, grade: '', subject: '', q: '', publishedOnly: false }
+        state.filter = { status: state.filter.status, grade: '', subject: '', q: '', publishedOnly: false, term: '', retired: '' }
         syncFilterInputs(); state.page = 1; closeDrawer(); loadList({ autoSelect: true }); break
       case 'page-prev':
         if (state.page > 1) { state.page--; loadList() } break
@@ -4304,7 +4485,7 @@
         if (state.page < pages) { state.page++; loadList() }
         break
       }
-      case 'select-q': selectQuestion(el.getAttribute('data-id')); break
+      case 'select-q': if (e.target.closest('.ck')) break; selectQuestion(el.getAttribute('data-id')); break
       case 'drawer-close': closeDrawer(); break
       case 'dw-primary': onPrimary(); break
       case 'dw-approve': onApprove(); break
@@ -4438,6 +4619,7 @@
     if (e.key === 'Escape') {
       if (!$('settingsModal').hidden) { closeSettings(); return }
       if (!$('noteModal').hidden) { closeNoteModal(); return }
+      if (!$('askModal').hidden) { closeAsk(null); return }
       if (!$('amModal').hidden) { closeAmModal(); return }
       if (!$('planModal').hidden) { closePlanModal(); return }
       if (!$('orderModal').hidden) { $('orderModal').hidden = true; return }
@@ -4468,6 +4650,8 @@
   $('fQ').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); applyFilter() } })
   $('fGrade').addEventListener('change', function () { state.filter.grade = $('fGrade').value; fillSubjectSelects(); applyFilter() })
   $('fSubject').addEventListener('change', function () { applyFilter() })
+  $('fTerm').addEventListener('change', function () { readFilterInputs(); state.filter.term = $('fTerm').value; state.page = 1; closeDrawer(); renderStatusTabs(); loadList() })
+  $('fRetired').addEventListener('change', function () { readFilterInputs(); state.filter.retired = $('fRetired').value; state.page = 1; closeDrawer(); renderStatusTabs(); loadList() })
   $('bGrade').addEventListener('change', function () { fillSubjectSelects() })
   $('subjQ').addEventListener('input', function () { state.subjQ = $('subjQ').value; renderSubjects() })
 
@@ -4500,6 +4684,31 @@
   $('noteForm').addEventListener('submit', onNoteSave)
   $('noteModalClose').addEventListener('click', closeNoteModal)
   $('noteModal').addEventListener('click', function (e) { if (e.target === $('noteModal')) closeNoteModal() })
+  $('list').addEventListener('change', function (e) {
+    var t = e.target
+    if (t && t.hasAttribute && t.hasAttribute('data-ck')) {
+      var id = t.getAttribute('data-ck')
+      if (t.checked) state.checkedIds[id] = true; else delete state.checkedIds[id]
+      updateCheckedUi()
+    }
+  })
+  $('ckAll').addEventListener('change', function () {
+    var on = $('ckAll').checked
+    state.list.forEach(function (q) { if (on) state.checkedIds[q.id] = true; else delete state.checkedIds[q.id] })
+    renderList()
+  })
+  $('askModal').addEventListener('click', function (e) { if (e.target === $('askModal')) closeAsk(null) })
+  $('askOk').addEventListener('click', function () {
+    if (!$('askNoteWrap').hidden) {
+      var note = $('askNote').value.trim()
+      if (askRequired && note.length < 2) {
+        var err = $('askErr'); err.textContent = '请填写备注（至少 2 字）'; err.hidden = false
+        return
+      }
+      closeAsk({ note: note }); return
+    }
+    closeAsk({ note: '' })
+  })
   $('amForm').addEventListener('submit', onAmSave)
   $('amModalClose').addEventListener('click', closeAmModal)
   $('amModal').addEventListener('click', function (e) { if (e.target === $('amModal')) closeAmModal() })

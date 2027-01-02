@@ -17,6 +17,8 @@ import SetupView from './components/SetupView.vue'
 import FocusQuiz from './components/FocusQuiz.vue'
 import ResultView from './components/ResultView.vue'
 import QuizSession from './components/QuizSession.vue'
+import VolumeSheet from './components/VolumeSheet.vue'
+import ReportView from './components/ReportView.vue'
 
 type Tab = 'home' | 'practice' | 'mistakes' | 'notes' | 'profile'
 
@@ -32,8 +34,8 @@ interface PracticePreset {
 const GRADE_NAME: Record<number, string> = { 7: '七年级', 8: '八年级', 9: '九年级' }
 
 const tab = ref<Tab>('home')
-/** 首页快捷入口进入的收藏子视图 / 我的进入的会员中心、账号与数据、合规文档子视图（不占底部导航位置） */
-const subview = ref<'favorites' | 'membership' | 'account' | 'legal' | null>(null)
+/** 首页快捷入口进入的收藏子视图 / 我的进入的会员中心、账号与数据、合规文档子视图 / 成绩单（不占底部导航位置） */
+const subview = ref<'favorites' | 'membership' | 'account' | 'legal' | 'report' | null>(null)
 /** 正在查看的合规文档类型与来源（返回时回到对应界面） */
 const legalType = ref('terms')
 const legalFrom = ref<'guest' | 'consent' | 'account' | 'profile'>('profile')
@@ -50,8 +52,12 @@ const favoriteIds = ref<string[]>([])
 const home = ref<HomeData | null>(null)
 const homeLoading = ref(false)
 const homeError = ref('')
-const mistakesBySubject = ref<Record<string, number> | null>(null)
+/** 当前册错题数（首页角标，按当前年级 + 册别统计） */
+const mistakeCount = ref<number | null>(null)
 const practicePreset = ref<PracticePreset | null>(null)
+/** 六册矩阵面板（首页 / 速记等入口共用） */
+const volSheetOpen = ref(false)
+const volBusy = ref(false)
 /** 正在专注答题的会话（创建或续练后进入；不占底部导航） */
 const focus = ref<PracticeSession | null>(null)
 /** 本次练习结果页；保留到用户离开结果页，错题重练返回时还能看到 */
@@ -104,15 +110,24 @@ const replayLabel = computed(() => {
   return '错题重练'
 })
 
+// ---------- P4-A：当前册别（首页 / 成绩单共用展示口径）
+const currentTerm = computed<api.Term>(() => home.value?.prefs?.term ?? 'up')
+const currentGrade = computed(() => home.value?.prefs?.grade ?? 7)
+const currentVolumeLabel = computed(() => api.volumeLabel(currentGrade.value, currentTerm.value))
+const volumeState = computed(() => {
+  const p = home.value?.prefs
+  return p ? { grade: p.grade, term: p.term } : null
+})
+
 function showToast(text: string, ms = 2200) {
   toastText.value = text
   if (toastTimer) clearTimeout(toastTimer)
   toastTimer = setTimeout(() => (toastText.value = ''), ms)
 }
 
-async function refreshMeta(silent = true) {
+async function refreshMeta(silent = true, term?: api.Term) {
   try {
-    meta.value = await api.getMeta()
+    meta.value = await api.getMeta(term)
     metaError.value = ''
   } catch (e) {
     if (!silent || !meta.value) metaError.value = (e as Error).message || '题库加载失败'
@@ -128,15 +143,18 @@ async function refreshFavorites() {
   }
 }
 
-/** 各年级+学科错题数（首页学科行展示），失败时显示为无错题角标 */
-async function loadMistakesBySubject() {
+/** 当前册错题数（按已保存册别统计；失败时显示为无角标） */
+async function loadMistakeCount() {
+  const p = home.value?.prefs
+  if (!p) {
+    mistakeCount.value = null
+    return
+  }
   try {
-    const r = await api.getMistakes()
-    const map: Record<string, number> = {}
-    for (const q of r.items) map[q.grade + '|' + q.subject] = (map[q.grade + '|' + q.subject] ?? 0) + 1
-    mistakesBySubject.value = map
+    const r = await api.getMistakes(p.grade, p.term)
+    mistakeCount.value = r.items.length
   } catch {
-    mistakesBySubject.value = null
+    mistakeCount.value = null
   }
 }
 
@@ -150,14 +168,14 @@ async function loadHome(silent = false) {
   if (!silent || !home.value) homeLoading.value = true
   if (!silent) homeError.value = ''
   // 并行刷新题库统计、收藏与错题角标（互不阻塞；首页数据失败不影响这些）
-  refreshMeta()
+  refreshMeta(true, home.value?.prefs?.term)
   refreshFavorites()
-  loadMistakesBySubject()
   try {
     const data = await api.getHome()
     if (seq !== homeSeq) return
     home.value = data
     homeError.value = ''
+    loadMistakeCount()
   } catch (e) {
     if (seq !== homeSeq) return
     const msg = (e as Error).message || '首页数据加载失败'
@@ -197,9 +215,41 @@ function openLegal(type: string, from: 'guest' | 'consent' | 'account' | 'profil
 }
 
 function closeLegal() {
-  subview.value = null
   guestDoc.value = null
+  // 缺陷 ③：从「账号与数据」打开合规文档，返回时必须回到「账号与数据」，而不是掉回「我的」
+  subview.value = legalFrom.value === 'account' ? 'account' : null
   window.scrollTo(0, 0)
+}
+
+// ---------- P4-A 册别切换（VolBar 分段直切 / 六册矩阵面板确认）
+function openVolumeSheet() {
+  volSheetOpen.value = true
+}
+
+async function switchVolume(v: { grade: number; term: api.Term }) {
+  const cur = home.value?.prefs
+  if (cur && cur.grade === v.grade && cur.term === v.term) {
+    volSheetOpen.value = false
+    return
+  }
+  volBusy.value = true
+  try {
+    await api.putPrefs({ grade: v.grade, term: v.term })
+    volSheetOpen.value = false
+    await loadHome(true)
+    showToast('已切换到 ' + api.volumeFullName(v.grade, v.term))
+    window.scrollTo(0, 0)
+  } catch (e) {
+    showToast((e as Error).message || '切换失败，请重试')
+  } finally {
+    volBusy.value = false
+  }
+}
+
+/** 从六册矩阵进入「调整首选学科」（SetupView 编辑态） */
+function editPrefsFromSheet() {
+  volSheetOpen.value = false
+  setupEdit.value = true
 }
 
 /** 登录后检查首次同意：未同意当前版本 terms+privacy 时全屏拦截（加载失败不拦截） */
@@ -227,7 +277,7 @@ function resetSession() {
   home.value = null
   homeLoading.value = false
   homeError.value = ''
-  mistakesBySubject.value = null
+  mistakeCount.value = null
   practicePreset.value = null
   focus.value = null
   result.value = null
@@ -236,6 +286,7 @@ function resetSession() {
   subview.value = null
   consentNeeded.value = false
   guestDoc.value = null
+  volSheetOpen.value = false
   tab.value = 'home'
   // 清掉上一条提示，避免退出后重新登录时又弹出上一个账号的提示
   if (toastTimer) clearTimeout(toastTimer)
@@ -330,12 +381,12 @@ watch(tab, (t) => {
   if (!user.value) return
   // 收藏子视图只在首页有效；会员中心只在「我的」有效，切走时关闭
   if (subview.value === 'favorites' && (t !== 'home' || focus.value || result.value || replaying.value)) subview.value = null
-  if ((subview.value === 'membership' || subview.value === 'account' || subview.value === 'legal') && t !== 'profile') subview.value = null
+  if ((subview.value === 'membership' || subview.value === 'account' || subview.value === 'legal' || subview.value === 'report') && t !== 'profile') subview.value = null
   if (t === 'home') {
     // 从其它页回到首页时静默刷新（不闪骨架）
     loadHome(true)
   } else if (t === 'practice' || t === 'mistakes' || t === 'notes') {
-    refreshMeta()
+    refreshMeta(true, home.value?.prefs?.term)
   }
 })
 
@@ -439,6 +490,13 @@ function onRetryGroup(p: { grade: number; subject: string; topics: string[]; cou
   openPractice({ grade: p.grade, subject: p.subject, topic: '', topics: p.topics, count: p.count })
   // 从结果页进入「再练一组」后，若在设置页想返回，没有历史栈可退，这里只做数据刷新
   if (hadResult) refreshLearning()
+}
+
+/** 成绩单空态「去练一组」：关掉成绩单回练习设置 */
+function closeReportAndPractice() {
+  subview.value = null
+  tab.value = 'practice'
+  window.scrollTo(0, 0)
 }
 
 async function toggleFavorite(q: PublicQuestion) {
@@ -549,13 +607,14 @@ async function toggleFavorite(q: PublicQuestion) {
         />
 
         <!-- 修改起点/偏好 -->
-        <SetupView v-else-if="setupEdit && home" :home="home" edit @saved="onPrefsSaved" @cancel="setupEdit = false" />
+        <SetupView v-else-if="setupEdit && home" :home="home" edit @saved="onPrefsSaved" @cancel="setupEdit = false" @open-volume-sheet="openVolumeSheet" />
 
         <!-- 首次进入：新用户引导设置 -->
         <SetupView
           v-else-if="tab === 'home' && home && home.needsOnboarding"
           :home="home"
           @saved="onPrefsSaved"
+          @open-volume-sheet="openVolumeSheet"
         />
 
         <!-- 首页加载中：骨架屏（不闪题目、不显示假数据） -->
@@ -585,11 +644,13 @@ async function toggleFavorite(q: PublicQuestion) {
         <KeepAlive v-else>
           <FavoriteList
             v-if="tab === 'home' && subview === 'favorites'"
+            :volume="volumeState"
             :favorite-ids="favoriteIds"
             @toggle-favorite="toggleFavorite"
             @notify="showToast"
             @changed="refreshLearning"
             @back="subview = null"
+            @open-volume-sheet="openVolumeSheet"
           />
           <MembershipView
             v-else-if="subview === 'membership'"
@@ -602,19 +663,32 @@ async function toggleFavorite(q: PublicQuestion) {
             @open-doc="(t: string) => openLegal(t, 'account')"
             @notify="showToast"
           />
+          <ReportView
+            v-else-if="subview === 'report'"
+            :term="currentTerm"
+            :grade="currentGrade"
+            :volume-label="currentVolumeLabel"
+            @back="subview = null"
+            @start="closeReportAndPractice"
+          />
           <HomeView
             v-else-if="tab === 'home' && home"
             :user="user"
             :home="home"
-            :meta="meta"
-            :mistakes-by-subject="mistakesBySubject"
+            :mistake-count="mistakeCount"
             @start="openPractice"
             @resume="resumeSession"
             @open-mistakes="tab = 'mistakes'"
             @open-favorites="openFavorites"
             @open-notes="tab = 'notes'"
+            @open-report="subview = 'report'"
+            @open-membership="subview = 'membership'"
+            @open-profile="tab = 'profile'"
+            @switch-volume="switchVolume"
+            @open-volume-sheet="openVolumeSheet"
             @edit-prefs="setupEdit = true"
             @refresh="loadHome()"
+            @notify="showToast"
           />
           <PracticeView
             v-else-if="tab === 'practice'"
@@ -623,16 +697,18 @@ async function toggleFavorite(q: PublicQuestion) {
             :home="home"
             @started="onSessionStarted"
             @refresh="loadHome(true)"
+            @open-volume-sheet="openVolumeSheet"
           />
           <MistakeBook
             v-else-if="tab === 'mistakes'"
-            :meta="meta"
+            :volume="volumeState"
             :favorite-ids="favoriteIds"
             @toggle-favorite="toggleFavorite"
             @notify="showToast"
             @changed="refreshLearning"
+            @open-volume-sheet="openVolumeSheet"
           />
-          <NotesView v-else-if="tab === 'notes'" :meta="meta" />
+          <NotesView v-else-if="tab === 'notes'" :volume="volumeState" @open-volume-sheet="openVolumeSheet" @notify="showToast" />
           <ProfileView
             v-else
             :user="user"
@@ -641,10 +717,23 @@ async function toggleFavorite(q: PublicQuestion) {
             @notify="showToast"
             @open-membership="subview = 'membership'"
             @open-account="subview = 'account'"
+            @open-report="subview = 'report'"
             @open-doc="(t: string) => openLegal(t, 'profile')"
           />
         </KeepAlive>
       </main>
+
+      <!-- 六册矩阵面板（P4-A）：首页 VolBar / 速记册别胶囊等入口共用 -->
+      <VolumeSheet
+        :open="volSheetOpen"
+        :current="home?.prefs ? { grade: home.prefs.grade, term: home.prefs.term } : null"
+        :volumes="home?.volumes ?? []"
+        :busy="volBusy"
+        @close="volSheetOpen = false"
+        @enter="switchVolume"
+        @edit-prefs="editPrefsFromSheet"
+        @notify="showToast"
+      />
 
       <nav v-if="!immersive" class="tabbar" aria-label="主导航">
         <button

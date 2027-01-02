@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import * as api from '../api'
 import type { PublicQuestion, SessionResult, SessionWrongItem } from '../api'
 
 const props = defineProps<{
@@ -14,6 +15,7 @@ const emit = defineEmits<{
 
 const GRADE_NAME: Record<number, string> = { 7: '七年级', 8: '八年级', 9: '九年级' }
 const gradeLabel = computed(() => GRADE_NAME[props.result.grade] ?? props.result.grade + '年级')
+const volShort = computed(() => api.volumeLabel(props.result.grade, (props.result as { term?: string }).term ?? 'up'))
 const accuracyPct = computed(() => Math.round(props.result.accuracy * 100))
 const incomplete = computed(() => props.result.answered < props.result.total)
 const elapsedText = computed(() => {
@@ -66,7 +68,7 @@ function choiceLetter(item: SessionWrongItem, i: number): string {
     <header class="r-head">
       <span class="r-tag">练习结果</span>
       <h1>{{ headline }}</h1>
-      <p>{{ gradeLabel }}{{ result.subject }} · {{ topicText }}</p>
+      <p>{{ volShort }} · {{ result.subject }} · {{ topicText }}</p>
     </header>
 
     <div v-if="incomplete" class="r-banner" role="status">

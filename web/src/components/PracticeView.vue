@@ -25,10 +25,18 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'started', session: PracticeSession): void
   (e: 'refresh'): void
+  (e: 'open-volume-sheet'): void
 }>()
 
 const GRADE_NAME: Record<number, string> = { 7: '七年级', 8: '八年级', 9: '九年级' }
 const gradeLabel = (g: number) => GRADE_NAME[g] ?? g + '年级'
+
+/** 当前册别卷标（P4-A）：来自首页已保存偏好 */
+const volShort = computed(() => {
+  const p = props.home?.prefs
+  return p ? api.volumeLabel(p.grade, p.term) : ''
+})
+const sessionTerm = computed(() => props.home?.prefs?.term)
 
 // ---------- 配置项
 const grade = ref(7)
@@ -164,7 +172,7 @@ function normalizeSelection() {
   }
   const g = list.find((x) => x.grade === grade.value)
   if (g && !g.subjects.some((s) => s.subject === subject.value)) {
-    subject.value = (g.subjects.find((s) => s.subject === '数学') ?? g.subjects[0]).subject
+    subject.value = g.subjects[0]?.subject ?? ''
   }
 }
 
@@ -205,7 +213,7 @@ function applyPreset(p: PracticePreset) {
   grade.value = gi.grade
   subject.value = gi.subjects.some((x) => x.subject === p.subject)
     ? p.subject
-    : (gi.subjects.find((x) => x.subject === '数学') ?? gi.subjects[0]).subject
+    : gi.subjects[0]?.subject ?? ''
   subjectsExpanded.value = false
   startError.value = ''
   const sub = currentGrade.value?.subjects.find((x) => x.subject === subject.value)
@@ -272,6 +280,7 @@ async function start() {
       topics: validTopics.value,
       count: effectiveCount.value,
       order: order.value,
+      term: sessionTerm.value,
     })
     emit('started', session)
   } catch (e) {
@@ -300,7 +309,10 @@ async function start() {
           <h2>练习设置</h2>
           <p>选好学科、知识点和题量，再开始计时</p>
         </div>
-        <span class="badge">测试版</span>
+        <button v-if="volShort" class="vol-chip" type="button" :aria-label="'当前册别 ' + volShort + '，点击切换'" @click="emit('open-volume-sheet')">
+          {{ volShort }} ▾
+        </button>
+        <span v-else class="badge">测试版</span>
       </div>
 
       <!-- 年级 -->
@@ -484,6 +496,10 @@ async function start() {
 .page-head h2 { font-size: 21px; font-weight: 800; line-height: 1.25; color: #142F30; }
 .page-head p { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
 .badge { flex: none; margin-top: 4px; font-size: 12px; font-weight: 700; color: #9a5a08; background: var(--orange-100); padding: 4px 10px; border-radius: 999px; }
+.vol-chip {
+  flex: none; margin-top: 2px; min-height: 34px; padding: 0 12px; border-radius: 999px;
+  background: #0b5c46; color: #fff; font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums;
+}
 
 .card { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 12px 12px 13px; }
 .lab { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 14px 2px 8px; }

@@ -162,7 +162,9 @@ class WechatExchangeIn(BaseModel):
 
 class PrefsIn(BaseModel):
     grade: int = Field(ge=7, le=9)
-    subject: str = Field(min_length=1, max_length=20)
+    # P4-A：subject 可省略（仅切换年级 / 册别时沿用已保存学科）
+    subject: str | None = Field(default=None, min_length=1, max_length=20)
+    term: Literal["up", "down"] | None = None
 
 
 class SessionIn(BaseModel):
@@ -171,6 +173,16 @@ class SessionIn(BaseModel):
     topics: list[str] = Field(default_factory=list, max_length=50)
     count: int = Field(ge=1, le=500)
     order: Literal["random", "order"] = "random"
+    term: Literal["up", "down"] | None = None
+
+
+class SetTermIn(BaseModel):
+    """P4-A 批量设置册别：按勾选 ids 或 年级+学科 条件。"""
+    ids: list[str] | None = Field(default=None, max_length=200)
+    grade: int | None = Field(default=None, ge=7, le=9)
+    subject: str | None = Field(default=None, max_length=20)
+    fromTerm: Literal["up", "down"] | None = None
+    toTerm: Literal["up", "down"]
 
 
 class SessionAnswerIn(BaseModel):
@@ -283,8 +295,12 @@ def health() -> dict[str, str]:
 
 
 @app.get("/api/meta")
-def meta(conn=Depends(db_conn)) -> dict[str, Any]:
-    return core.get_meta(conn)
+def meta(
+    term: Annotated[Literal["up", "down"] | None, Query()] = None,
+    conn=Depends(db_conn),
+) -> dict[str, Any]:
+    """题库目录统计；term 可选（不传 = 全部，响应结构与空库行为不变）。"""
+    return core.get_meta(conn, term)
 
 
 @app.get("/api/questions")
@@ -292,10 +308,11 @@ def questions(
     grade: Annotated[int, Query(ge=7, le=9)],
     subject: Annotated[str, Query(min_length=1, max_length=20)],
     topic: Annotated[str | None, Query(max_length=40)] = None,
+    term: Annotated[Literal["up", "down"] | None, Query()] = None,
     student_id: str = Depends(optional_student),
     conn=Depends(db_conn),
 ) -> dict[str, Any]:
-    items = core.list_questions(conn, student_id, grade, subject, topic or None)
+    items = core.list_questions(conn, student_id, grade, subject, topic or None, term)
     return {"items": items, "total": len(items)}
 
 
@@ -308,10 +325,11 @@ def create_attempt(body: AttemptIn, student_id: str = Depends(require_student), 
 def mistakes(
     grade: Annotated[int | None, Query(ge=7, le=9)] = None,
     subject: Annotated[str | None, Query(max_length=20)] = None,
+    term: Annotated[Literal["up", "down"] | None, Query()] = None,
     student_id: str = Depends(require_student),
     conn=Depends(db_conn),
 ) -> dict[str, Any]:
-    items = core.list_mistakes(conn, student_id, grade, subject or None)
+    items = core.list_mistakes(conn, student_id, grade, subject or None, term)
     return {"items": items, "total": len(items)}
 
 
@@ -322,8 +340,12 @@ def delete_mistake(question_id: str, student_id: str = Depends(require_student),
 
 
 @app.get("/api/favorites")
-def favorites(student_id: str = Depends(require_student), conn=Depends(db_conn)) -> dict[str, Any]:
-    items = core.list_favorites(conn, student_id)
+def favorites(
+    term: Annotated[Literal["up", "down"] | None, Query()] = None,
+    student_id: str = Depends(require_student),
+    conn=Depends(db_conn),
+) -> dict[str, Any]:
+    items = core.list_favorites(conn, student_id, term)
     return {"items": items, "total": len(items)}
 
 
@@ -343,21 +365,40 @@ def delete_favorite(question_id: str, student_id: str = Depends(require_student)
 def notes(
     grade: Annotated[int | None, Query(ge=7, le=9)] = None,
     subject: Annotated[str | None, Query(max_length=20)] = None,
+    term: Annotated[Literal["up", "down"] | None, Query()] = None,
     conn=Depends(db_conn),
 ) -> dict[str, Any]:
-    items = core.list_notes(conn, grade, subject or None)
+    items = core.list_notes(conn, grade, subject or None, term)
     return {"items": items, "total": len(items)}
 
 
 @app.get("/api/stats")
-def stats(student_id: str = Depends(require_student), conn=Depends(db_conn)) -> dict[str, Any]:
-    return core.get_stats(conn, student_id)
+def stats(
+    term: Annotated[Literal["up", "down"] | None, Query()] = None,
+    student_id: str = Depends(require_student),
+    conn=Depends(db_conn),
+) -> dict[str, Any]:
+    return core.get_stats(conn, student_id, term)
 
 
 @app.get("/api/overview")
-def overview(student_id: str = Depends(require_student), conn=Depends(db_conn)) -> dict[str, Any]:
-    """学生端首页只读汇总（今日进度、连续天数、累计、学科进度、最近答题）。"""
-    return core.get_overview(conn, student_id)
+def overview(
+    term: Annotated[Literal["up", "down"] | None, Query()] = None,
+    student_id: str = Depends(require_student),
+    conn=Depends(db_conn),
+) -> dict[str, Any]:
+    """学生端首页只读汇总（今日进度、连续天数、累计、学科进度、最近答题）；term 可选，过滤统计口径。"""
+    return core.get_overview(conn, student_id, term)
+
+
+@app.get("/api/report")
+def report(
+    term: Annotated[Literal["up", "down"] | None, Query()] = None,
+    student_id: str = Depends(require_student),
+    conn=Depends(db_conn),
+) -> dict[str, Any]:
+    """成绩单页（P4-A）：按册统计卡 + 分学科正确率 + 最近 5 次练习；term 缺省 = 全部。"""
+    return core.get_report(conn, student_id, term)
 
 
 # ------------------------------------------------------------------ 学习偏好 / 练习会话 / 首页摘要（P0）
@@ -370,8 +411,8 @@ def prefs_get(student_id: str = Depends(require_student), conn=Depends(db_conn))
 
 @app.put("/api/prefs")
 def prefs_put(body: PrefsIn, student_id: str = Depends(require_student), conn=Depends(db_conn)) -> dict[str, Any]:
-    """保存首次/修改学习偏好（年级 + 首选学科），只接受有已上架题目的组合。"""
-    return core.set_prefs(conn, student_id, body.grade, body.subject)
+    """保存首次/修改学习偏好（年级 + 可选学科 + 可选册别），只接受有已上架题目的组合；仅切换册别时沿用已保存学科。"""
+    return core.set_prefs(conn, student_id, body.grade, body.subject, body.term)
 
 
 @app.get("/api/home")
@@ -382,8 +423,8 @@ def home(student_id: str = Depends(require_student), conn=Depends(db_conn)) -> d
 
 @app.post("/api/practice/sessions")
 def practice_session_create(body: SessionIn, student_id: str = Depends(require_student), conn=Depends(db_conn)) -> dict[str, Any]:
-    """学生点击「开始练习」后创建练习会话并冻结题序；该生之前未完成的会话标记为已放弃。"""
-    return core.create_session(conn, student_id, body.grade, body.subject, body.topics, body.count, body.order)
+    """学生点击「开始练习」后创建练习会话并冻结题序；该生之前未完成的会话标记为已放弃。term 缺省取已保存册别。"""
+    return core.create_session(conn, student_id, body.grade, body.subject, body.topics, body.count, body.order, body.term)
 
 
 @app.get("/api/practice/sessions/active")
@@ -431,11 +472,25 @@ def admin_questions(
     reviewStatus: Annotated[Literal["pending", "approved", "rejected"] | None, Query()] = None,
     published: Annotated[bool | None, Query()] = None,
     q: Annotated[str | None, Query(max_length=60)] = None,
+    term: Annotated[Literal["up", "down"] | None, Query()] = None,
+    retired: Annotated[bool, Query()] = False,
     page: Annotated[int, Query(ge=1)] = 1,
     pageSize: Annotated[int, Query(ge=1, le=100)] = 20,
     conn=Depends(db_conn),
 ) -> dict[str, Any]:
-    return core.admin_list_questions(conn, grade=grade, subject=subject or None, review_status=reviewStatus, published=published, keyword=q or None, page=page, page_size=pageSize)
+    return core.admin_list_questions(conn, grade=grade, subject=subject or None, review_status=reviewStatus, published=published, keyword=q or None, page=page, page_size=pageSize, term=term, retired=retired)
+
+
+@app.get("/api/admin/subjects")
+def admin_subjects(_: Annotated[dict[str, Any], Depends(require_admin)], conn=Depends(db_conn)) -> dict[str, Any]:
+    """学科与上架（P4-A）：按 年级 × 学科 × 册别 的题量 / 已发布 / 待审 / 已下线。"""
+    return core.admin_subjects(conn)
+
+
+@app.post("/api/admin/questions/set-term")
+def admin_set_term(body: SetTermIn, admin: Annotated[dict[str, Any], Depends(require_admin)], conn=Depends(db_conn)) -> dict[str, Any]:
+    """批量设置题目册别（勾选 ids 或 年级+学科条件），写操作日志。"""
+    return core.admin_set_term(conn, body.model_dump(), actor=admin["username"])
 
 
 @app.post("/api/admin/questions/{question_id}/review")
@@ -613,9 +668,10 @@ def admin_topics(
     grade: Annotated[int | None, Query(ge=7, le=9)] = None,
     subject: Annotated[str | None, Query(max_length=20)] = None,
     q: Annotated[str | None, Query(max_length=40)] = None,
+    term: Annotated[Literal["up", "down"] | None, Query()] = None,
     conn=Depends(db_conn),
 ) -> dict[str, Any]:
-    return core.admin_topics(conn, grade=grade, subject=subject or None, q=q or None)
+    return core.admin_topics(conn, grade=grade, subject=subject or None, q=q or None, term=term)
 
 
 @app.get("/api/admin/notes")

@@ -27,10 +27,13 @@ from . import config
 from . import legal
 from .db import now_iso, transaction
 
-SUBJECT_ORDER = ["数学", "物理", "化学", "语文", "英语", "历史", "道德与法治", "地理", "生物学"]
+SUBJECT_ORDER = ["道德与法治", "历史", "地理", "生物学", "物理", "化学"]
 DAILY_GOAL = 15  # 首页「今日目标」题数（只读展示，不可配置）
 CONTENT_FIELDS = ("id", "grade", "subject", "topic", "prompt", "choices", "answer", "explanation", "studyNote")
-PUBLISHED_SQL = "q.published = 1 AND q.review_status = 'approved'"
+# P4-A：学生可见题目 = 已上架 + 审核通过 + 未下线（retired=1 的语数英题只留历史记录，不再下发）
+PUBLISHED_SQL = "q.published = 1 AND q.review_status = 'approved' AND q.retired = 0"
+RETIRED_SUBJECTS = ("语文", "数学", "英语")  # P4-A 学科收窄：已下线学科
+TERM_LABELS = {"up": "上册", "down": "下册"}
 
 
 class ApiError(Exception):
@@ -42,6 +45,34 @@ class ApiError(Exception):
 
 def subject_rank(subject: str) -> int:
     return SUBJECT_ORDER.index(subject) if subject in SUBJECT_ORDER else len(SUBJECT_ORDER)
+
+
+def expected_subjects(grade: int) -> list[str]:
+    """年级应有学科（P4-A 学科收窄）：七年级 4 科，八年级 +物理，九年级 +物理 / 化学。"""
+    base = ["道德与法治", "历史", "地理", "生物学"]
+    if grade >= 8:
+        base.append("物理")
+    if grade >= 9:
+        base.append("化学")
+    return base
+
+
+def normalize_term(value: Any) -> str | None:
+    """册别归一：接受 上/上册/up/down/下/下册；其它返回 None（由调用方决定报错或取默认）。"""
+    if value is None:
+        return None
+    t = str(value).strip().lower()
+    if t in ("up", "上", "上册"):
+        return "up"
+    if t in ("down", "下", "下册"):
+        return "down"
+    return None
+
+
+def default_term(today: date | None = None) -> str:
+    """默认册别规则：9–12 月与 1 月为上册，2–7 月为下册，8 月（暑假）为上册。"""
+    d = today or date.today()
+    return "down" if 2 <= d.month <= 7 else "up"
 
 
 # ---------------------------------------------------------------- 哈希与导入
@@ -77,6 +108,8 @@ def _normalize_bank_item(raw: dict[str, Any]) -> dict[str, Any]:
         "template": raw.get("template"),
         "variant": raw.get("variant"),
         "source": str(raw.get("source") or "original_draft"),
+        # P4-A：册别（可选，接受 上/上册/up/down/下/下册；缺失默认上册，不报错）
+        "term": normalize_term(raw.get("term")) or "up",
     }
     if item["grade"] not in (7, 8, 9):
         raise ValueError(f"{qid}: grade 必须是 7/8/9")
@@ -103,11 +136,11 @@ def import_bank(bank: Iterable[dict[str, Any]], notes: Iterable[dict[str, Any]] 
                 conn.execute(
                     """INSERT INTO questions (id, grade, subject, topic, kind, prompt, choices_json, answer, explanation,
                            study_note, template, variant, source, content_hash, review_status, review_note, published,
-                           current_version, validation_status, quarantined, created_at, updated_at)
-                       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pending','',0,1,'',0,?,?)""",
+                           current_version, validation_status, quarantined, term, created_at, updated_at)
+                       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pending','',0,1,'',0,?,?,?)""",
                     (item["id"], item["grade"], item["subject"], item["topic"], item["kind"], item["prompt"],
                      choices_json, item["answer"], item["explanation"], item["studyNote"], item["template"],
-                     item["variant"], item["source"], content_hash, now, now),
+                     item["variant"], item["source"], content_hash, item["term"], now, now),
                 )
                 # 版本化：每道题始终有当前版本行（与 admin_import_commit 同口径）
                 conn.execute(
@@ -189,10 +222,14 @@ def to_public(row: sqlite3.Row, student_id: str) -> dict[str, Any]:
     }
 
 
-def get_meta(conn: sqlite3.Connection) -> dict[str, Any]:
-    rows = conn.execute(
-        f"SELECT q.grade, q.subject, q.topic, COUNT(*) AS c FROM questions q WHERE {PUBLISHED_SQL} GROUP BY q.grade, q.subject, q.topic"
-    ).fetchall()
+def get_meta(conn: sqlite3.Connection, term: str | None = None) -> dict[str, Any]:
+    sql = f"SELECT q.grade, q.subject, q.topic, COUNT(*) AS c FROM questions q WHERE {PUBLISHED_SQL}"
+    args: list[Any] = []
+    if term:
+        sql += " AND q.term = ?"
+        args.append(term)
+    sql += " GROUP BY q.grade, q.subject, q.topic"
+    rows = conn.execute(sql, args).fetchall()
     grades: dict[int, dict[str, dict[str, Any]]] = {}
     total = 0
     for r in rows:
@@ -210,9 +247,21 @@ def get_meta(conn: sqlite3.Connection) -> dict[str, Any]:
     return {"grades": out, "totalPublished": total}
 
 
-def list_questions(conn: sqlite3.Connection, student_id: str, grade: int, subject: str, topic: str | None) -> list[dict[str, Any]]:
+def list_questions(conn: sqlite3.Connection, student_id: str, grade: int, subject: str, topic: str | None,
+                   term: str | None = None) -> list[dict[str, Any]]:
+    # P4-A：已下线学科（语数英）拒绝查询；判据 = 该学科存在 retired=1 的行（真实库迁移后成立）。
+    # 空库 / 测试库（题目未下线）保持旧行为：200 + 空列表或正常列表。
+    if subject in RETIRED_SUBJECTS:
+        row = conn.execute(
+            "SELECT COUNT(*) AS c FROM questions q WHERE q.subject = ? AND q.retired = 1", (subject,)
+        ).fetchone()
+        if int(row["c"]) > 0:
+            raise ApiError(422, "该学科已下线，请选择道德与法治、历史、地理、生物学、物理或化学")
     sql = f"SELECT q.* FROM questions q WHERE {PUBLISHED_SQL} AND q.grade = ? AND q.subject = ?"
     args: list[Any] = [grade, subject]
+    if term:
+        sql += " AND q.term = ?"
+        args.append(term)
     if topic:
         sql += " AND q.topic = ?"
         args.append(topic)
@@ -293,7 +342,8 @@ def submit_attempt(conn: sqlite3.Connection, student_id: str, question_id: str, 
     return _attempt_response(row, option_id, correct)
 
 
-def list_mistakes(conn: sqlite3.Connection, student_id: str, grade: int | None = None, subject: str | None = None) -> list[dict[str, Any]]:
+def list_mistakes(conn: sqlite3.Connection, student_id: str, grade: int | None = None, subject: str | None = None,
+                  term: str | None = None) -> list[dict[str, Any]]:
     sql = (f"SELECT q.*, m.wrong_count, m.updated_at AS wrong_at FROM mistakes m "
            f"JOIN questions q ON q.id = m.question_id AND q.content_hash = m.content_hash "
            f"WHERE m.student_id = ? AND {PUBLISHED_SQL}")
@@ -304,11 +354,15 @@ def list_mistakes(conn: sqlite3.Connection, student_id: str, grade: int | None =
     if subject:
         sql += " AND q.subject = ?"
         args.append(subject)
+    if term:
+        sql += " AND q.term = ?"
+        args.append(term)
     sql += " ORDER BY m.updated_at DESC, q.id"
     items = []
     for r in conn.execute(sql, args).fetchall():
         p = to_public(r, student_id)
         p["wrongCount"] = r["wrong_count"]
+        p["term"] = r["term"] if "term" in r.keys() else "up"
         items.append(p)
     return items
 
@@ -318,10 +372,20 @@ def remove_mistake(conn: sqlite3.Connection, student_id: str, question_id: str) 
         tx.execute("DELETE FROM mistakes WHERE student_id = ? AND question_id = ?", (student_id, question_id))
 
 
-def list_favorites(conn: sqlite3.Connection, student_id: str) -> list[dict[str, Any]]:
+def list_favorites(conn: sqlite3.Connection, student_id: str, term: str | None = None) -> list[dict[str, Any]]:
     sql = (f"SELECT q.* FROM favorites f JOIN questions q ON q.id = f.question_id "
-           f"WHERE f.student_id = ? AND {PUBLISHED_SQL} ORDER BY f.created_at DESC, q.id")
-    return [to_public(r, student_id) for r in conn.execute(sql, (student_id,)).fetchall()]
+           f"WHERE f.student_id = ? AND {PUBLISHED_SQL}")
+    args: list[Any] = [student_id]
+    if term:
+        sql += " AND q.term = ?"
+        args.append(term)
+    sql += " ORDER BY f.created_at DESC, q.id"
+    items = []
+    for r in conn.execute(sql, args).fetchall():
+        p = to_public(r, student_id)
+        p["term"] = r["term"] if "term" in r.keys() else "up"
+        items.append(p)
+    return items
 
 
 def add_favorite(conn: sqlite3.Connection, student_id: str, question_id: str) -> None:
@@ -335,7 +399,8 @@ def remove_favorite(conn: sqlite3.Connection, student_id: str, question_id: str)
         tx.execute("DELETE FROM favorites WHERE student_id = ? AND question_id = ?", (student_id, question_id))
 
 
-def list_notes(conn: sqlite3.Connection, grade: int | None = None, subject: str | None = None) -> list[dict[str, Any]]:
+def list_notes(conn: sqlite3.Connection, grade: int | None = None, subject: str | None = None,
+               term: str | None = None) -> list[dict[str, Any]]:
     sql = "SELECT grade, subject, topic, note, count FROM notes WHERE 1=1"
     args: list[Any] = []
     if grade is not None:
@@ -344,13 +409,25 @@ def list_notes(conn: sqlite3.Connection, grade: int | None = None, subject: str 
     if subject:
         sql += " AND subject = ?"
         args.append(subject)
+    if term:
+        # 按册反查（notes 不加列）：同册同知识点下存在已上架未下线题目才显示该速记
+        sql += (f" AND EXISTS (SELECT 1 FROM questions q WHERE q.grade = notes.grade AND q.subject = notes.subject"
+                f" AND q.topic = notes.topic AND {PUBLISHED_SQL} AND q.term = ?)")
+        args.append(term)
     rows = conn.execute(sql, args).fetchall()
     rows = sorted(rows, key=lambda r: (r["grade"], subject_rank(r["subject"]), r["subject"], r["topic"], -r["count"], r["note"]))
     return [dict(r) for r in rows]
 
 
-def get_stats(conn: sqlite3.Connection, student_id: str) -> dict[str, Any]:
-    a = conn.execute("SELECT COUNT(*) AS total, COALESCE(SUM(is_correct), 0) AS correct FROM attempts WHERE student_id = ?", (student_id,)).fetchone()
+def get_stats(conn: sqlite3.Connection, student_id: str, term: str | None = None) -> dict[str, Any]:
+    if term:
+        a = conn.execute(
+            f"""SELECT COUNT(*) AS total, COALESCE(SUM(a.is_correct), 0) AS correct FROM attempts a
+                JOIN questions q ON q.id = a.question_id WHERE a.student_id = ? AND q.term = ?""",
+            (student_id, term),
+        ).fetchone()
+    else:
+        a = conn.execute("SELECT COUNT(*) AS total, COALESCE(SUM(is_correct), 0) AS correct FROM attempts WHERE student_id = ?", (student_id,)).fetchone()
     m = conn.execute(
         f"SELECT COUNT(*) AS c FROM mistakes m JOIN questions q ON q.id = m.question_id AND q.content_hash = m.content_hash WHERE m.student_id = ? AND {PUBLISHED_SQL}",
         (student_id,),
@@ -368,12 +445,19 @@ def get_stats(conn: sqlite3.Connection, student_id: str) -> dict[str, Any]:
     }
 
 
-def _streak_days(conn: sqlite3.Connection, student_id: str) -> int:
-    """连续学习天数：按本地日期去重，从今天往前数；今天还没练则从昨天往前数。"""
-    day_rows = conn.execute(
-        "SELECT DISTINCT date(created_at, 'localtime') AS d FROM attempts WHERE student_id = ?",
-        (student_id,),
-    ).fetchall()
+def _streak_days(conn: sqlite3.Connection, student_id: str, term: str | None = None) -> int:
+    """连续学习天数：按本地日期去重，从今天往前数；今天还没练则从昨天往前数。term 给定时只统计该册题目。"""
+    if term:
+        day_rows = conn.execute(
+            """SELECT DISTINCT date(a.created_at, 'localtime') AS d FROM attempts a JOIN questions q ON q.id = a.question_id
+               WHERE a.student_id = ? AND q.term = ?""",
+            (student_id, term),
+        ).fetchall()
+    else:
+        day_rows = conn.execute(
+            "SELECT DISTINCT date(created_at, 'localtime') AS d FROM attempts WHERE student_id = ?",
+            (student_id,),
+        ).fetchall()
     day_set = {r["d"] for r in day_rows if r["d"]}
     clock = conn.execute("SELECT date('now', 'localtime') AS today, date('now', 'localtime', '-1 day') AS yesterday").fetchone()
     streak_days = 0
@@ -388,40 +472,54 @@ def _streak_days(conn: sqlite3.Connection, student_id: str) -> int:
     return streak_days
 
 
-def get_overview(conn: sqlite3.Connection, student_id: str) -> dict[str, Any]:
-    """首页只读汇总。口径见 docs/UI-优化方案.md 2.5；totals / mistakeCount / favoriteCount 复用 get_stats。"""
-    stats = get_stats(conn, student_id)
-    t = conn.execute(
-        "SELECT COUNT(*) AS attempts, COALESCE(SUM(is_correct), 0) AS correct FROM attempts "
-        "WHERE student_id = ? AND date(created_at, 'localtime') = date('now', 'localtime')",
-        (student_id,),
-    ).fetchone()
+def get_overview(conn: sqlite3.Connection, student_id: str, term: str | None = None) -> dict[str, Any]:
+    """首页只读汇总。口径见 docs/UI-优化方案.md 2.5；totals / mistakeCount / favoriteCount 复用 get_stats。
+    term 给定时统计口径过滤到该册（attempts 关联题目的册别快照）。"""
+    stats = get_stats(conn, student_id, term)
+    if term:
+        t = conn.execute(
+            f"""SELECT COUNT(*) AS attempts, COALESCE(SUM(a.is_correct), 0) AS correct FROM attempts a
+                JOIN questions q ON q.id = a.question_id
+                WHERE a.student_id = ? AND q.term = ? AND date(a.created_at, 'localtime') = date('now', 'localtime')""",
+            (student_id, term),
+        ).fetchone()
+    else:
+        t = conn.execute(
+            "SELECT COUNT(*) AS attempts, COALESCE(SUM(is_correct), 0) AS correct FROM attempts "
+            "WHERE student_id = ? AND date(created_at, 'localtime') = date('now', 'localtime')",
+            (student_id,),
+        ).fetchone()
 
     # 只列已上架题目数 > 0 的年级+学科；attempted = 该生在这些已上架题里答过的不同题目数
-    subject_rows = conn.execute(
-        f"""SELECT q.grade, q.subject, COUNT(*) AS total,
+    # （保持响应字段精确为 grade/subject/total/attempted；成绩单的分学科正确率在 GET /api/report）
+    subj_sql = f"""SELECT q.grade, q.subject, COUNT(*) AS total,
                    COUNT(DISTINCT CASE WHEN a.question_id IS NOT NULL THEN a.question_id END) AS attempted
             FROM questions q
             LEFT JOIN (SELECT DISTINCT question_id FROM attempts WHERE student_id = ?) a ON a.question_id = q.id
-            WHERE {PUBLISHED_SQL}
-            GROUP BY q.grade, q.subject""",
-        (student_id,),
-    ).fetchall()
+            WHERE {PUBLISHED_SQL}"""
+    subj_args: list[Any] = [student_id]
+    if term:
+        subj_sql += " AND q.term = ?"
+        subj_args.append(term)
+    subj_sql += " GROUP BY q.grade, q.subject"
+    subject_rows = conn.execute(subj_sql, subj_args).fetchall()
     subjects = [
         {"grade": r["grade"], "subject": r["subject"], "total": r["total"], "attempted": r["attempted"]}
         for r in subject_rows
     ]
     subjects.sort(key=lambda s: (s["grade"], subject_rank(s["subject"]), s["subject"]))
 
-    streak_days = _streak_days(conn, student_id)
+    streak_days = _streak_days(conn, student_id, term)
 
     # 最近 5 条答题记录（题目已下架也返回）
-    recent_rows = conn.execute(
-        """SELECT a.question_id, a.is_correct, a.created_at, q.grade, q.subject, q.topic
-           FROM attempts a JOIN questions q ON q.id = a.question_id
-           WHERE a.student_id = ? ORDER BY a.created_at DESC, a.id DESC LIMIT 5""",
-        (student_id,),
-    ).fetchall()
+    recent_sql = ("SELECT a.question_id, a.is_correct, a.created_at, q.grade, q.subject, q.topic"
+                  " FROM attempts a JOIN questions q ON q.id = a.question_id WHERE a.student_id = ?")
+    recent_args: list[Any] = [student_id]
+    if term:
+        recent_sql += " AND q.term = ?"
+        recent_args.append(term)
+    recent_sql += " ORDER BY a.created_at DESC, a.id DESC LIMIT 5"
+    recent_rows = conn.execute(recent_sql, recent_args).fetchall()
     recent = [
         {"questionId": r["question_id"], "grade": r["grade"], "subject": r["subject"], "topic": r["topic"],
          "isCorrect": bool(r["is_correct"]), "createdAt": r["created_at"]}
@@ -436,6 +534,71 @@ def get_overview(conn: sqlite3.Connection, student_id: str) -> dict[str, Any]:
         "favoriteCount": stats["favoriteCount"],
         "subjects": subjects,
         "recent": recent,
+    }
+
+
+def get_report(conn: sqlite3.Connection, student_id: str, term: str | None = None) -> dict[str, Any]:
+    """成绩单页（P4-A §4.6）：按册统计卡 + 分学科正确率 + 最近 5 次练习；term 缺省 = 全部。"""
+    stats = get_stats(conn, student_id, term)
+    study_days = int(conn.execute(
+        """SELECT COUNT(DISTINCT date(a.created_at, 'localtime')) AS c FROM attempts a JOIN questions q ON q.id = a.question_id
+           WHERE a.student_id = ? AND q.term = ?""" if term else
+        "SELECT COUNT(DISTINCT date(created_at, 'localtime')) AS c FROM attempts WHERE student_id = ?",
+        (student_id, term) if term else (student_id,),
+    ).fetchone()["c"])
+    streak_days = _streak_days(conn, student_id, term)
+
+    subj_sql = f"""SELECT q.grade, q.subject,
+                   SUM(CASE WHEN a.id IS NOT NULL THEN 1 ELSE 0 END) AS attempts_count,
+                   COALESCE(SUM(CASE WHEN a.id IS NOT NULL AND a.is_correct = 1 THEN 1 ELSE 0 END), 0) AS correct_count
+            FROM questions q
+            LEFT JOIN (SELECT id, question_id, is_correct FROM attempts WHERE student_id = ?) a ON a.question_id = q.id
+            WHERE {PUBLISHED_SQL}"""
+    subj_args: list[Any] = [student_id]
+    if term:
+        subj_sql += " AND q.term = ?"
+        subj_args.append(term)
+    subj_sql += " GROUP BY q.grade, q.subject HAVING attempts_count > 0"
+    subjects = []
+    for r in conn.execute(subj_sql, subj_args).fetchall():
+        attempts_count = int(r["attempts_count"] or 0)
+        correct_count = int(r["correct_count"] or 0)
+        subjects.append({
+            "grade": r["grade"], "subject": r["subject"],
+            "attemptsCount": attempts_count, "correctCount": correct_count,
+            "accuracy": round(correct_count / attempts_count, 4) if attempts_count else 0.0,
+        })
+    subjects.sort(key=lambda s: (s["grade"], subject_rank(s["subject"]), s["subject"]))
+
+    sess_sql = """SELECT s.id, s.grade, s.subject, s.term, s.total, s.status, s.started_at, s.completed_at,
+                         SUM(CASE WHEN i.answered_at IS NOT NULL THEN 1 ELSE 0 END) AS answered,
+                         COALESCE(SUM(CASE WHEN i.answered_at IS NOT NULL AND i.is_correct = 1 THEN 1 ELSE 0 END), 0) AS correct
+                  FROM practice_sessions s LEFT JOIN practice_session_items i ON i.session_id = s.id
+                  WHERE s.student_id = ? AND s.status IN ('completed', 'abandoned')"""
+    sess_args: list[Any] = [student_id]
+    if term:
+        sess_sql += " AND s.term = ?"
+        sess_args.append(term)
+    sess_sql += " GROUP BY s.id ORDER BY s.created_at DESC LIMIT 5"
+    recent_sessions = []
+    for r in conn.execute(sess_sql, sess_args).fetchall():
+        answered = int(r["answered"] or 0)
+        correct = int(r["correct"] or 0)
+        recent_sessions.append({
+            "sessionId": r["id"], "grade": r["grade"], "subject": r["subject"],
+            "term": r["term"] if "term" in r.keys() else "up",
+            "total": int(r["total"]), "answered": answered, "correct": correct,
+            "accuracy": round(correct / answered, 4) if answered else 0.0,
+            "status": r["status"], "startedAt": r["started_at"], "completedAt": r["completed_at"],
+        })
+
+    return {
+        "term": term or "all",
+        "totals": {"attempts": stats["totalAttempts"], "correct": stats["correctAttempts"], "accuracy": stats["accuracy"]},
+        "studyDays": study_days,
+        "streakDays": streak_days,
+        "subjects": subjects,
+        "recentSessions": recent_sessions,
     }
 
 
@@ -525,61 +688,94 @@ def has_attempts(conn: sqlite3.Connection, student_id: str) -> bool:
 
 
 def resolve_prefs(conn: sqlite3.Connection, student_id: str) -> dict[str, Any]:
-    """当前生效的学习偏好。优先级：已保存 > 有记录的老账号沿用上次学科 > 首次设置（onboarding）。"""
+    """当前生效的学习偏好。优先级：已保存 > 有记录的老账号沿用上次学科 > 首次设置（onboarding）。
+    P4-A：term 随保存行返回；从未保存时为自动推荐（default_term）。"""
     row = conn.execute(
-        "SELECT grade, subject, updated_at FROM student_prefs WHERE student_id = ?", (student_id,)
+        "SELECT grade, subject, term, updated_at FROM student_prefs WHERE student_id = ?", (student_id,)
     ).fetchone()
-    saved = {"grade": row["grade"], "subject": row["subject"], "updatedAt": row["updated_at"]} if row is not None else None
+    row_term = None
+    if row is not None:
+        row_term = row["term"] if "term" in row.keys() else None
+        if row_term not in ("up", "down"):
+            row_term = "up"
+    saved = {"grade": row["grade"], "subject": row["subject"], "term": row_term, "updatedAt": row["updated_at"]} if row is not None else None
     if row is not None and _grade_subject_exists(conn, row["grade"], row["subject"]):
-        return {"step": "saved", "grade": int(row["grade"]), "subject": str(row["subject"]), "updatedAt": row["updated_at"]}
+        return {"step": "saved", "grade": int(row["grade"]), "subject": str(row["subject"]), "term": row_term, "updatedAt": row["updated_at"]}
     # 已保存但学科已全部下架，或从未保存：有真实答题记录的老账号沿用上次学科，不重复强制引导
     last = _last_attempt_target(conn, student_id)
     if last is not None:
-        return {"step": "derived", "grade": last[0], "subject": last[1], "updatedAt": None, "saved": saved}
+        return {"step": "derived", "grade": last[0], "subject": last[1], "term": row_term, "updatedAt": None, "saved": saved}
     if has_attempts(conn, student_id):
         default = _default_target(conn)
         if default is not None:
-            return {"step": "derived", "grade": default[0], "subject": default[1], "updatedAt": None, "saved": saved}
-    return {"step": "onboarding", "grade": None, "subject": None, "updatedAt": None, "saved": saved}
+            return {"step": "derived", "grade": default[0], "subject": default[1], "term": row_term, "updatedAt": None, "saved": saved}
+    return {"step": "onboarding", "grade": None, "subject": None, "term": default_term(), "updatedAt": None, "saved": saved}
 
 
 def get_prefs(conn: sqlite3.Connection, student_id: str) -> dict[str, Any]:
     r = resolve_prefs(conn, student_id)
     default = _default_target(conn)
+    saved = r.get("saved")
     return {
         "set": r["step"] == "saved",
         "step": r["step"],
         "needsOnboarding": r["step"] == "onboarding",
         "grade": r["grade"],
         "subject": r["subject"],
+        "term": r["term"] or default_term(),
+        "termAuto": r["step"] != "saved" and saved is None,
         "updatedAt": r["updatedAt"],
-        "saved": r.get("saved"),
+        "saved": saved,
         "hasRecords": has_attempts(conn, student_id),
         "suggested": {"grade": default[0], "subject": default[1]} if default else None,
     }
 
 
-def set_prefs(conn: sqlite3.Connection, student_id: str, grade: int, subject: str) -> dict[str, Any]:
+def set_prefs(conn: sqlite3.Connection, student_id: str, grade: int, subject: str | None = None,
+              term: str | None = None) -> dict[str, Any]:
     if grade not in (7, 8, 9):
         raise ApiError(422, "年级只能是七年级、八年级或九年级")
+    if term is not None and term not in ("up", "down"):
+        raise ApiError(422, "册别只能是上册或下册")
     subject = (subject or "").strip()
-    if not _grade_subject_exists(conn, grade, subject):
-        raise ApiError(422, "这个年级暂时没有该学科的已上架题目")
     now = now_iso()
     with transaction() as tx:
+        row = tx.execute("SELECT grade, subject, term FROM student_prefs WHERE student_id = ?", (student_id,)).fetchone()
+        if subject:
+            # 带学科保存（首次引导 / 换科）：学科必须有已上架题目
+            if not _grade_subject_exists(conn, grade, subject):
+                raise ApiError(422, "这个年级暂时没有该学科的已上架题目")
+        elif row is not None:
+            # 仅切换年级 / 册别：沿用已保存学科（不校验该册是否有题，题量为 0 时界面如实显示）
+            subject = str(row["subject"] or "")
+        else:
+            subject = next((s for s in expected_subjects(grade) if _published_count(conn, grade, s) > 0), "")
+            if not subject:
+                first = tx.execute(
+                    f"SELECT q.subject FROM questions q WHERE {PUBLISHED_SQL} AND q.grade = ? GROUP BY q.subject ORDER BY q.subject LIMIT 1",
+                    (grade,),
+                ).fetchone()
+                subject = str(first["subject"]) if first else ""
+            if not subject:
+                raise ApiError(422, "这个年级暂时没有可练的题目")
+        new_term = term or (str(row["term"]) if row is not None and row["term"] in ("up", "down") else default_term())
         tx.execute(
-            """INSERT INTO student_prefs (student_id, grade, subject, created_at, updated_at) VALUES (?,?,?,?,?)
-               ON CONFLICT(student_id) DO UPDATE SET grade = excluded.grade, subject = excluded.subject, updated_at = excluded.updated_at""",
-            (student_id, grade, subject, now, now),
+            """INSERT INTO student_prefs (student_id, grade, subject, term, created_at, updated_at) VALUES (?,?,?,?,?,?)
+               ON CONFLICT(student_id) DO UPDATE SET grade = excluded.grade, subject = excluded.subject,
+                 term = excluded.term, updated_at = excluded.updated_at""",
+            (student_id, grade, subject, new_term, now, now),
         )
-    return {"set": True, "grade": grade, "subject": subject, "updatedAt": now}
+    return {"set": True, "grade": grade, "subject": subject, "term": new_term, "updatedAt": now}
 
 
 # ---------------------------------------------------------------- 练习会话
 
-def _session_pool(conn: sqlite3.Connection, grade: int, subject: str, topics: list[str]) -> list[sqlite3.Row]:
+def _session_pool(conn: sqlite3.Connection, grade: int, subject: str, topics: list[str], term: str | None = None) -> list[sqlite3.Row]:
     sql = f"SELECT q.* FROM questions q WHERE {PUBLISHED_SQL} AND q.grade = ? AND q.subject = ?"
     args: list[Any] = [grade, subject]
+    if term:
+        sql += " AND q.term = ?"
+        args.append(term)
     if topics:
         sql += f" AND q.topic IN ({','.join('?' * len(topics))})"
         args += topics
@@ -587,15 +783,17 @@ def _session_pool(conn: sqlite3.Connection, grade: int, subject: str, topics: li
     return conn.execute(sql, args).fetchall()
 
 
-def _clean_topics(conn: sqlite3.Connection, grade: int, subject: str, topics: list[Any]) -> list[str]:
-    """校验知识点属于该年级学科（已上架）；去重保序。空列表 = 全部知识点。"""
+def _clean_topics(conn: sqlite3.Connection, grade: int, subject: str, topics: list[Any], term: str | None = None) -> list[str]:
+    """校验知识点属于该年级学科（已上架）；去重保序。空列表 = 全部知识点。term 给定时只认该册知识点。"""
     out: list[str] = []
     if not topics:
         return out
-    rows = conn.execute(
-        f"SELECT DISTINCT q.topic FROM questions q WHERE {PUBLISHED_SQL} AND q.grade = ? AND q.subject = ?",
-        (grade, subject),
-    ).fetchall()
+    sql = f"SELECT DISTINCT q.topic FROM questions q WHERE {PUBLISHED_SQL} AND q.grade = ? AND q.subject = ?"
+    args: list[Any] = [grade, subject]
+    if term:
+        sql += " AND q.term = ?"
+        args.append(term)
+    rows = conn.execute(sql, args).fetchall()
     valid = {r["topic"] for r in rows}
     for raw in topics:
         t = str(raw).strip()
@@ -608,18 +806,25 @@ def _clean_topics(conn: sqlite3.Connection, grade: int, subject: str, topics: li
 
 
 def create_session(conn: sqlite3.Connection, student_id: str, grade: int, subject: str,
-                   topics: list[Any] | None, count: int, order_mode: str) -> dict[str, Any]:
-    """学生点击「开始练习」后才创建会话：冻结题序到 practice_session_items，并替换该生之前的未完成会话。"""
+                   topics: list[Any] | None, count: int, order_mode: str, term: str | None = None) -> dict[str, Any]:
+    """学生点击「开始练习」后才创建会话：冻结题序到 practice_session_items，并替换该生之前的未完成会话。
+    P4-A：term 缺省取已保存偏好（从未保存过则不按册过滤，快照记 up）。"""
     require_consent(conn, int(student_id))
     if grade not in (7, 8, 9):
         raise ApiError(422, "年级只能是七年级、八年级或九年级")
     if order_mode not in ("random", "order"):
         raise ApiError(422, "出题顺序只能是随机或顺序")
+    if term is not None and term not in ("up", "down"):
+        raise ApiError(422, "册别只能是上册或下册")
     subject = (subject or "").strip()
     if not _grade_subject_exists(conn, grade, subject):
         raise ApiError(422, "这个年级暂时没有该学科的已上架题目")
-    clean = _clean_topics(conn, grade, subject, topics or [])
-    pool = _session_pool(conn, grade, subject, clean)
+    if term is None:
+        row = conn.execute("SELECT term FROM student_prefs WHERE student_id = ?", (student_id,)).fetchone()
+        saved_term = str(row["term"]) if row is not None and "term" in row.keys() and row["term"] in ("up", "down") else None
+        term = saved_term  # None = 旧客户端行为：不按册过滤
+    clean = _clean_topics(conn, grade, subject, topics or [], term)
+    pool = _session_pool(conn, grade, subject, clean, term)
     available = len(pool)
     if available == 0:
         raise ApiError(422, "所选知识点下没有可用题目，请调整知识点或换一个学科")
@@ -644,9 +849,9 @@ def create_session(conn: sqlite3.Connection, student_id: str, grade: int, subjec
         tx.execute("UPDATE practice_sessions SET status = 'abandoned' WHERE student_id = ? AND status = 'active'", (student_id,))
         tx.execute(
             """INSERT INTO practice_sessions (id, student_id, grade, subject, topics_json, order_mode, total, status,
-                   active_ms, started_at, last_activity_at, completed_at, created_at)
-               VALUES (?,?,?,?,?,?,?,'active',0,?,?,NULL,?)""",
-            (sid, student_id, grade, subject, json.dumps(clean, ensure_ascii=False), order_mode, count, now, now, now),
+                   active_ms, started_at, last_activity_at, completed_at, created_at, term)
+               VALUES (?,?,?,?,?,?,?,'active',0,?,?,NULL,?,?)""",
+            (sid, student_id, grade, subject, json.dumps(clean, ensure_ascii=False), order_mode, count, now, now, now, term or "up"),
         )
         for seq, row in enumerate(picked, 1):
             tx.execute(
@@ -674,7 +879,8 @@ def get_session(conn: sqlite3.Connection, student_id: str, session_id: str) -> d
     s = _session_row(conn, student_id, session_id)
     rows = conn.execute(
         """SELECT i.seq AS seq, i.question_id AS item_question_id, i.content_hash AS item_hash,
-                  i.answered_at AS item_answered_at, q.*
+                  i.answered_at AS item_answered_at, i.chosen_id AS item_chosen_id, i.is_correct AS item_correct,
+                  q.*
            FROM practice_session_items i JOIN questions q ON q.id = i.question_id
            WHERE i.session_id = ? ORDER BY i.seq""",
         (session_id,),
@@ -691,6 +897,10 @@ def get_session(conn: sqlite3.Connection, student_id: str, session_id: str) -> d
             current = int(r["seq"])
         pub["seq"] = int(r["seq"])
         pub["answered"] = is_answered
+        # 续练恢复后答题卡按对错着色（缺陷 ④）：已作答的题回传所选与判定
+        if is_answered:
+            pub["chosenOptionId"] = r["item_chosen_id"]
+            pub["isCorrect"] = bool(r["item_correct"])
         # 题目在会话开始后被下架或改版：前端据此提示无法继续
         pub["available"] = bool(r["published"] == 1 and r["review_status"] == "approved" and r["item_hash"] == r["content_hash"])
         questions.append(pub)
@@ -699,6 +909,7 @@ def get_session(conn: sqlite3.Connection, student_id: str, session_id: str) -> d
         "id": s["id"],
         "grade": s["grade"],
         "subject": s["subject"],
+        "term": s["term"] if "term" in s.keys() else "up",
         "topics": json.loads(s["topics_json"] or "[]"),
         "order": s["order_mode"],
         "status": s["status"],
@@ -726,6 +937,7 @@ def get_active_session(conn: sqlite3.Connection, student_id: str) -> dict[str, A
         "id": s["id"],
         "grade": s["grade"],
         "subject": s["subject"],
+        "term": s["term"] if "term" in s.keys() else "up",
         "topics": json.loads(s["topics_json"] or "[]"),
         "order": s["order_mode"],
         "total": total,
@@ -898,6 +1110,7 @@ def get_session_result(conn: sqlite3.Connection, student_id: str, session_id: st
         "status": s["status"],
         "grade": s["grade"],
         "subject": s["subject"],
+        "term": s["term"] if "term" in s.keys() else "up",
         "topics": json.loads(s["topics_json"] or "[]"),
         "order": s["order_mode"],
         "total": total,
@@ -926,7 +1139,12 @@ def _note_preview(conn: sqlite3.Connection, grade: int, subject: str) -> dict[st
 
 
 def get_home(conn: sqlite3.Connection, student_id: str) -> dict[str, Any]:
-    """学生首页只读汇总（不创建会话、不改学习数据）：偏好、题库口径、今日进度、未完成练习、新用户建议。"""
+    """学生首页只读汇总（不创建会话、不改学习数据）：偏好、册别矩阵、学科卡、今日目标、公告、未完成练习。
+
+    P4-A 新增字段：notice / termAuto / today / stats / termSummary / volumes / gradeSubjects；
+    原有字段（needsOnboarding / hasRecords / prefs / suggested / catalog / overview / activeSession /
+    notesTotal / suggestion）的名字与语义不变。
+    """
     prefs = resolve_prefs(conn, student_id)
     overview = get_overview(conn, student_id)
     catalog = get_catalog(conn)
@@ -937,6 +1155,13 @@ def get_home(conn: sqlite3.Connection, student_id: str) -> dict[str, Any]:
         "needsOnboarding": prefs["step"] == "onboarding",
         "hasRecords": has_records,
         "prefs": None,
+        "termAuto": True,
+        "notice": _get_setting(conn, "site_notice", ""),
+        "today": None,
+        "stats": None,
+        "termSummary": None,
+        "volumes": [],
+        "gradeSubjects": [],
         "suggested": None,
         "catalog": catalog,
         "overview": overview,
@@ -947,12 +1172,100 @@ def get_home(conn: sqlite3.Connection, student_id: str) -> dict[str, Any]:
     if prefs["step"] == "onboarding":
         default = _default_target(conn)
         saved = prefs.get("saved")
+        payload["termAuto"] = True
         payload["suggested"] = saved if saved and _grade_subject_exists(conn, saved["grade"], saved["subject"]) else (
             {"grade": default[0], "subject": default[1]} if default else None
         )
         return payload
-    g, sub = int(prefs["grade"]), str(prefs["subject"])
-    payload["prefs"] = {"grade": g, "subject": sub, "source": prefs["step"], "updatedAt": prefs["updatedAt"]}
+
+    # 展示口径：已保存行的年级 + 册别优先（保存过的册别不随学科可用性变化）
+    saved = prefs.get("saved")
+    if saved is not None:
+        g = int(saved["grade"])
+        term = str(saved["term"] or "up")
+        sub = str(saved["subject"])
+        updated = saved["updatedAt"]
+    else:
+        g = int(prefs["grade"])
+        term = str(prefs["term"] or default_term())
+        sub = str(prefs["subject"])
+        updated = prefs["updatedAt"]
+    payload["prefs"] = {"grade": g, "term": term, "subject": sub, "source": prefs["step"], "updatedAt": updated}
+    payload["termAuto"] = prefs["step"] != "saved" and saved is None
+
+    # 今日目标（按当前册口径）
+    done = int(conn.execute(
+        """SELECT COUNT(*) AS c FROM attempts a JOIN questions q ON q.id = a.question_id
+           WHERE a.student_id = ? AND q.term = ? AND date(a.created_at, 'localtime') = date('now', 'localtime')""",
+        (student_id, term),
+    ).fetchone()["c"])
+    payload["today"] = {"done": done, "goal": DAILY_GOAL, "remaining": max(0, DAILY_GOAL - done)}
+
+    # 学习数据三卡（按当前册口径）
+    stats = get_stats(conn, student_id, term)
+    study_days = int(conn.execute(
+        """SELECT COUNT(DISTINCT date(a.created_at, 'localtime')) AS c FROM attempts a JOIN questions q ON q.id = a.question_id
+           WHERE a.student_id = ? AND q.term = ?""",
+        (student_id, term),
+    ).fetchone()["c"])
+    payload["stats"] = {
+        "studyDays": study_days,
+        "streak": _streak_days(conn, student_id, term),
+        "totalAttempts": stats["totalAttempts"],
+        "accuracy": stats["accuracy"],
+    }
+
+    def subject_card(subject: str) -> dict[str, Any]:
+        cnt = conn.execute(
+            f"SELECT COUNT(*) AS c, COUNT(DISTINCT q.topic) AS topics FROM questions q WHERE {PUBLISHED_SQL} AND q.grade = ? AND q.subject = ? AND q.term = ?",
+            (g, subject, term),
+        ).fetchone()
+        att = int(conn.execute(
+            """SELECT COUNT(DISTINCT a.question_id) AS c FROM attempts a JOIN questions q ON q.id = a.question_id
+               WHERE a.student_id = ? AND q.grade = ? AND q.subject = ? AND q.term = ?""",
+            (student_id, g, subject, term),
+        ).fetchone()["c"])
+        return {"subject": subject, "questionCount": int(cnt["c"]), "topicCount": int(cnt["topics"]),
+                "attempted": att, "available": int(cnt["c"]) > 0}
+
+    # 年级应有学科（含 0 题的「即将上线」科目），白名单外存量学科如实附加在后
+    cards = [subject_card(s) for s in expected_subjects(g)]
+    for r in conn.execute(
+        f"SELECT DISTINCT q.subject FROM questions q WHERE {PUBLISHED_SQL} AND q.grade = ? AND q.term = ?", (g, term)
+    ).fetchall():
+        if r["subject"] not in expected_subjects(g):
+            cards.append(subject_card(r["subject"]))
+    cards.sort(key=lambda s: (subject_rank(s["subject"]), s["subject"]))
+    payload["gradeSubjects"] = cards
+    payload["termSummary"] = {
+        "grade": g,
+        "term": term,
+        "subjects": cards,
+        "subjectCount": sum(1 for s in cards if s["available"]),
+        "attempted": sum(s["attempted"] for s in cards),
+        "questionCount": sum(s["questionCount"] for s in cards),
+    }
+
+    # 六册矩阵
+    volumes = []
+    for gi in (7, 8, 9):
+        for ti in ("up", "down"):
+            cnt = conn.execute(
+                f"SELECT COUNT(*) AS c, COUNT(DISTINCT q.subject) AS sc FROM questions q WHERE {PUBLISHED_SQL} AND q.grade = ? AND q.term = ?",
+                (gi, ti),
+            ).fetchone()
+            att = int(conn.execute(
+                """SELECT COUNT(DISTINCT a.question_id) AS c FROM attempts a JOIN questions q ON q.id = a.question_id
+                   WHERE a.student_id = ? AND q.grade = ? AND q.term = ?""",
+                (student_id, gi, ti),
+            ).fetchone()["c"])
+            volumes.append({
+                "grade": gi, "term": ti, "label": GRADE_LABELS[gi] + ("上" if ti == "up" else "下"),
+                "questionCount": int(cnt["c"]), "subjectCount": int(cnt["sc"]),
+                "attempted": att, "available": int(cnt["c"]) > 0,
+            })
+    payload["volumes"] = volumes
+
     available = _published_count(conn, g, sub)
     payload["suggestion"] = {
         "grade": g,
@@ -970,6 +1283,7 @@ def get_home(conn: sqlite3.Connection, student_id: str) -> dict[str, Any]:
 # ---------------------------------------------------------------- 后台
 
 def _row_to_admin(row: sqlite3.Row) -> dict[str, Any]:
+    keys = row.keys()
     return {
         "id": row["id"], "grade": row["grade"], "subject": row["subject"], "topic": row["topic"],
         "prompt": row["prompt"], "choices": json.loads(row["choices_json"]), "answer": row["answer"],
@@ -977,6 +1291,8 @@ def _row_to_admin(row: sqlite3.Row) -> dict[str, Any]:
         "variant": row["variant"], "source": row["source"], "contentHash": row["content_hash"],
         "reviewStatus": row["review_status"], "reviewNote": row["review_note"], "reviewedAt": row["reviewed_at"],
         "published": bool(row["published"]), "updatedAt": row["updated_at"],
+        "term": row["term"] if "term" in keys else "up",
+        "retired": bool(row["retired"]) if "retired" in keys else False,
         "currentVersion": int(row["current_version"] or 1) if "current_version" in row.keys() else 1,
         "validationStatus": row["validation_status"] if "validation_status" in row.keys() else "",
         "quarantined": bool(row["quarantined"]) if "quarantined" in row.keys() else False,
@@ -1004,6 +1320,26 @@ def admin_summary(conn: sqlite3.Connection) -> dict[str, Any]:
     totals["pendingNote"] = conn.execute(
         "SELECT COUNT(*) AS c FROM questions WHERE review_status = 'pending' AND TRIM(COALESCE(review_note, '')) <> ''"
     ).fetchone()["c"]
+    # P4-A：在架口径（retired = 0）——默认列表与概览计数只统计在架题，语数英已下线题仅在「已下线」筛选里出现
+    live_totals = {"total": 0, "pending": 0, "approved": 0, "rejected": 0, "published": 0}
+    for r in conn.execute("SELECT review_status, published, COUNT(*) AS c FROM questions WHERE retired = 0 GROUP BY review_status, published").fetchall():
+        live_totals["total"] += r["c"]
+        live_totals[r["review_status"]] = live_totals.get(r["review_status"], 0) + r["c"]
+        if r["published"] and r["review_status"] == "approved":
+            live_totals["published"] += r["c"]
+    live_totals["pendingNote"] = conn.execute(
+        "SELECT COUNT(*) AS c FROM questions WHERE retired = 0 AND review_status = 'pending' AND TRIM(COALESCE(review_note, '')) <> ''"
+    ).fetchone()["c"]
+    live_groups = []
+    for r in conn.execute(
+        """SELECT grade, subject, COUNT(*) AS total,
+                  SUM(CASE WHEN published = 1 AND review_status = 'approved' THEN 1 ELSE 0 END) AS published,
+                  SUM(CASE WHEN review_status = 'pending' THEN 1 ELSE 0 END) AS pending,
+                  SUM(CASE WHEN review_status = 'rejected' THEN 1 ELSE 0 END) AS rejected
+           FROM questions WHERE retired = 0 GROUP BY grade, subject"""
+    ).fetchall():
+        live_groups.append(dict(r))
+    live_groups.sort(key=lambda g: (g["grade"], subject_rank(g["subject"]), g["subject"]))
     # 学习侧真实统计（仅管理员可见；口径与学生端 overview 一致，按本地日期）
     today = "date('now', 'localtime')"
     learning = {
@@ -1019,7 +1355,8 @@ def admin_summary(conn: sqlite3.Connection) -> dict[str, Any]:
     quarantine_open = conn.execute("SELECT COUNT(*) AS c FROM quarantine_items WHERE status = 'open'").fetchone()["c"]
     feedback_open = conn.execute("SELECT COUNT(*) AS c FROM feedback WHERE status = 'open'").fetchone()["c"]
     deletion_open = conn.execute("SELECT COUNT(*) AS c FROM account_deletion_requests WHERE status = 'pending'").fetchone()["c"]
-    return {"totals": totals, "groups": groups, "learning": learning, "settings": settings,
+    return {"totals": totals, "groups": groups, "liveTotals": live_totals, "liveGroups": live_groups,
+            "learning": learning, "settings": settings,
             "quarantineOpen": quarantine_open, "feedbackOpen": feedback_open, "deletionOpen": deletion_open}
 
 
@@ -1046,13 +1383,16 @@ def admin_batch_preview(conn: sqlite3.Connection, action: str, scope: dict[str, 
 
 
 def admin_list_questions(conn: sqlite3.Connection, *, grade: int | None, subject: str | None, review_status: str | None,
-                         published: bool | None, keyword: str | None, page: int, page_size: int) -> dict[str, Any]:
-    where = ["1=1"]
-    args: list[Any] = []
+                         published: bool | None, keyword: str | None, page: int, page_size: int,
+                         term: str | None = None, retired: bool = False) -> dict[str, Any]:
+    where = ["retired = ?", "1=1"]
+    args: list[Any] = [1 if retired else 0]
     if grade is not None:
         where.append("grade = ?"); args.append(grade)
     if subject:
         where.append("subject = ?"); args.append(subject)
+    if term:
+        where.append("term = ?"); args.append(term)
     if review_status:
         where.append("review_status = ?"); args.append(review_status)
     if published is not None:
@@ -1094,6 +1434,64 @@ def admin_list_questions(conn: sqlite3.Connection, *, grade: int | None, subject
                 if v else None
             )
     return {"total": total, "page": page, "pageSize": page_size, "items": items}
+
+
+def admin_subjects(conn: sqlite3.Connection) -> dict[str, Any]:
+    """学科与上架（P4-A）：按 年级 × 学科 × 册别 的题量、已发布、待审与已下线数。"""
+    rows = conn.execute(
+        """SELECT grade, subject, term, COUNT(*) AS total,
+                  SUM(CASE WHEN published = 1 AND review_status = 'approved' THEN 1 ELSE 0 END) AS published,
+                  SUM(CASE WHEN review_status = 'pending' THEN 1 ELSE 0 END) AS pending,
+                  SUM(CASE WHEN review_status = 'rejected' THEN 1 ELSE 0 END) AS rejected,
+                  SUM(CASE WHEN retired = 1 THEN 1 ELSE 0 END) AS retired
+           FROM questions GROUP BY grade, subject, term"""
+    ).fetchall()
+    items = []
+    for r in rows:
+        d = dict(r)
+        d["term"] = r["term"] if r["term"] in ("up", "down") else "up"
+        items.append(d)
+    items.sort(key=lambda r: (r["grade"], subject_rank(r["subject"]), r["subject"], 0 if r["term"] == "up" else 1))
+    return {"items": items, "total": len(items)}
+
+
+def admin_set_term(conn: sqlite3.Connection, body: dict[str, Any], actor: str = "admin") -> dict[str, Any]:
+    """批量设置题目册别：按勾选 ids（≤200）或 年级+学科（可选原册别）条件。"""
+    to_term = normalize_term(body.get("toTerm"))
+    if to_term is None:
+        raise ApiError(422, "册别只能是上册或下册")
+    ids = body.get("ids")
+    grade = body.get("grade")
+    subject = str(body.get("subject") or "").strip()
+    from_term = normalize_term(body.get("fromTerm"))
+    now = now_iso()
+    with transaction() as tx:
+        if ids is not None:
+            if not isinstance(ids, list) or not ids:
+                raise ApiError(422, "请先勾选要设置的题目")
+            if len(ids) > 200:
+                raise ApiError(422, "一次最多设置 200 道题")
+            clean_ids = [str(i) for i in ids]
+            marks = ",".join("?" * len(clean_ids))
+            cur = tx.execute(f"UPDATE questions SET term = ?, updated_at = ? WHERE id IN ({marks})",
+                             [to_term, now] + clean_ids)
+        else:
+            if grade not in (7, 8, 9):
+                raise ApiError(422, "年级只能是七年级、八年级或九年级")
+            if not subject:
+                raise ApiError(422, "请选择学科")
+            sql = "UPDATE questions SET term = ?, updated_at = ? WHERE grade = ? AND subject = ?"
+            args: list[Any] = [to_term, now, grade, subject]
+            if from_term:
+                sql += " AND term = ?"
+                args.append(from_term)
+            cur = tx.execute(sql, args)
+        updated = cur.rowcount if cur.rowcount and cur.rowcount > 0 else 0
+        _log(tx, None, "question_set_term", actor or "admin",
+             f"批量设置册别为{TERM_LABELS[to_term]}：{updated} 题",
+             json.dumps({"toTerm": to_term, "ids": ids if ids is not None else None,
+                         "grade": grade, "subject": subject, "fromTerm": from_term}, ensure_ascii=False))
+    return {"updated": updated, "toTerm": to_term}
 
 
 def admin_review(conn: sqlite3.Connection, question_id: str, action: str, note: str, actor: str = "admin") -> dict[str, Any]:
@@ -1335,11 +1733,11 @@ def admin_import_commit(conn: sqlite3.Connection, body: dict[str, Any], actor: s
                 tx.execute(
                     """INSERT INTO questions (id, grade, subject, topic, kind, prompt, choices_json, answer, explanation,
                            study_note, template, variant, source, content_hash, review_status, review_note, published,
-                           current_version, validation_status, quarantined, created_at, updated_at)
-                       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pending','',0,1,'',0,?,?)""",
+                           current_version, validation_status, quarantined, term, created_at, updated_at)
+                       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pending','',0,1,'',0,?,?,?)""",
                     (item["id"], item["grade"], item["subject"], item["topic"], item["kind"], item["prompt"],
                      choices_json, item["answer"], item["explanation"], item["studyNote"], item["template"],
-                     item["variant"], item["source"], content_hash, now, now),
+                     item["variant"], item["source"], content_hash, item["term"], now, now),
                 )
                 tx.execute(
                     """INSERT INTO question_versions (question_id, version, content_hash, grade, subject, topic, kind,
@@ -1389,7 +1787,8 @@ def admin_import_commit(conn: sqlite3.Connection, body: dict[str, Any], actor: s
 
 # ---------------------------------------------------------------- 知识点与速记
 
-def admin_topics(conn: sqlite3.Connection, grade: int | None = None, subject: str | None = None, q: str | None = None) -> dict[str, Any]:
+def admin_topics(conn: sqlite3.Connection, grade: int | None = None, subject: str | None = None, q: str | None = None,
+                 term: str | None = None) -> dict[str, Any]:
     where = ["1=1"]
     args: list[Any] = []
     if grade is not None:
@@ -1398,6 +1797,9 @@ def admin_topics(conn: sqlite3.Connection, grade: int | None = None, subject: st
     if subject:
         where.append("q.subject = ?")
         args.append(subject)
+    if term:
+        where.append("q.term = ?")
+        args.append(term)
     if q:
         where.append("q.topic LIKE ?")
         args.append(f"%{q}%")

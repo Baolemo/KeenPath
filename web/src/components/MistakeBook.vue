@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import * as api from '../api'
-import type { MetaResponse, MistakeQuestion, PublicQuestion } from '../api'
+import type { MistakeQuestion, PublicQuestion, Term } from '../api'
 import QuizSession from './QuizSession.vue'
 
 const props = defineProps<{
-  meta: MetaResponse | null
+  /** 当前册别（来自首页已保存偏好）；null 表示偏好未就绪 */
+  volume: { grade: number; term: Term } | null
   favoriteIds: string[]
 }>()
 
@@ -13,9 +14,10 @@ const emit = defineEmits<{
   (e: 'toggle-favorite', q: PublicQuestion): void
   (e: 'notify', text: string): void
   (e: 'changed'): void
+  (e: 'open-volume-sheet'): void
 }>()
 
-const grade = ref(7)
+const scope = ref<'current' | 'all'>('current')
 const items = ref<MistakeQuestion[]>([])
 const loading = ref(false)
 const loadError = ref('')
@@ -23,8 +25,7 @@ const subjectFilter = ref('')
 const sessionQuestions = ref<PublicQuestion[] | null>(null)
 let loadSeq = 0
 
-const gradeLabels = ['七', '八', '九']
-const grades = computed(() => props.meta?.grades ?? [])
+const volLabel = computed(() => (props.volume ? api.volumeLabel(props.volume.grade, props.volume.term) : ''))
 const subjectOptions = computed(() => {
   const list: { subject: string; count: number }[] = []
   for (const it of items.value) {
@@ -36,12 +37,17 @@ const subjectOptions = computed(() => {
 })
 const filtered = computed(() => (subjectFilter.value ? items.value.filter((x) => x.subject === subjectFilter.value) : items.value))
 
+function volOf(q: MistakeQuestion): string {
+  return api.volumeLabel(q.grade, q.term ?? 'up')
+}
+
 async function load() {
   const seq = ++loadSeq
   loading.value = true
   loadError.value = ''
   try {
-    const res = await api.getMistakes(grade.value)
+    const useVolume = scope.value === 'current' && props.volume
+    const res = await api.getMistakes(useVolume ? props.volume!.grade : undefined, useVolume ? props.volume!.term : undefined)
     if (seq !== loadSeq) return
     items.value = res.items
     if (subjectFilter.value && !res.items.some((x) => x.subject === subjectFilter.value)) subjectFilter.value = ''
@@ -53,25 +59,22 @@ async function load() {
 }
 
 watch(
-  () => props.meta,
-  (m) => {
-    if (!m) return
-    const avail = m.grades.map((g) => g.grade)
-    if (avail.length && !avail.includes(grade.value)) grade.value = avail.includes(7) ? 7 : avail[0]
+  () => [props.volume, scope.value] as const,
+  ([v]) => {
+    if (scope.value === 'current' && !v) return
+    subjectFilter.value = ''
     load()
   },
   { immediate: true },
 )
 
-function pickGrade(g: number) {
-  if (g === grade.value) return
-  grade.value = g
-  subjectFilter.value = ''
-  load()
-}
-
 function pickSubject(s: string) {
   subjectFilter.value = s
+}
+
+function setScope(s: 'current' | 'all') {
+  if (scope.value === s) return
+  scope.value = s
 }
 
 function startSession() {
@@ -139,18 +142,16 @@ async function removeOne(q: MistakeQuestion) {
         <p>答错的题会自动收进来；重练时答对就移出，也可以手动移除。</p>
       </div>
 
-      <div class="seg" role="tablist" aria-label="年级">
-        <button
-          v-for="g in [7, 8, 9]"
-          :key="g"
-          role="tab"
-          :aria-selected="grade === g"
-          :class="{ active: grade === g }"
-          :disabled="!grades.some((x) => x.grade === g)"
-          @click="pickGrade(g)"
-        >
-          {{ gradeLabels[g - 7] }}年级
+      <!-- 册别行：当前册胶囊 + 当前册 / 全部 切换（P4-A） -->
+      <div class="scope-row">
+        <button v-if="volLabel" class="vol-chip" type="button" :aria-label="'当前册别 ' + volLabel + '，点击切换'" @click="emit('open-volume-sheet')">
+          <i class="vc-badge" aria-hidden="true">{{ volLabel }}</i>
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
         </button>
+        <div class="seg scope-seg" role="tablist" aria-label="错题范围">
+          <button role="tab" :aria-selected="scope === 'current'" :class="{ active: scope === 'current' }" @click="setScope('current')">当前册</button>
+          <button role="tab" :aria-selected="scope === 'all'" :class="{ active: scope === 'all' }" @click="setScope('all')">全部</button>
+        </div>
       </div>
 
       <div v-if="subjectOptions.length" class="chips subject-chips" role="tablist" aria-label="按学科筛选">
@@ -179,8 +180,13 @@ async function removeOne(q: MistakeQuestion) {
         <div class="ico" aria-hidden="true">
           <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3h11A1.5 1.5 0 0 1 19 4.5V21l-7-4-7 4z" /><path d="m9 9 6 6M15 9l-6 6" /></svg>
         </div>
-        <h3>{{ items.length ? '这个学科没有错题' : '这个年级还没有错题' }}</h3>
-        <p>{{ items.length ? '切换学科看看，或者回到练习继续刷题。' : '练习时答错的题目会出现在这里，重练答对后自动移出。' }}</p>
+        <h3>{{ items.length ? '这个学科没有错题' : scope === 'current' ? '本册暂无错题' : '还没有错题' }}</h3>
+        <p>
+          {{ items.length ? '切换学科看看，或者回到练习继续刷题。' : scope === 'current' ? '本册的错题会出现在这里；也可以切到「全部」查看其它册的错题。' : '练习时答错的题目会出现在这里，重练答对后自动移出。' }}
+        </p>
+        <div v-if="scope === 'current' && !items.length" class="actions">
+          <button class="btn-secondary" type="button" @click="setScope('all')">查看全部错题</button>
+        </div>
       </section>
 
       <template v-else>
@@ -189,6 +195,7 @@ async function removeOne(q: MistakeQuestion) {
             <div class="mi-tags">
               <span class="tag">{{ q.topic }}</span>
               <span class="tag gray">{{ q.subject }}</span>
+              <span class="tag vol">{{ volOf(q) }}</span>
               <span v-if="q.wrongCount > 1" class="wrong-times">错过 {{ q.wrongCount }} 次</span>
             </div>
             <p class="mi-prompt">{{ q.prompt }}</p>
@@ -210,10 +217,24 @@ async function removeOne(q: MistakeQuestion) {
 .page-head { margin: 2px 2px 14px; }
 .page-head h2 { font-size: 22px; font-weight: 800; letter-spacing: 0.2px; }
 .page-head p { margin-top: 4px; font-size: 14px; color: var(--muted); }
+
+.scope-row { display: flex; align-items: center; gap: 9px; }
+.vol-chip {
+  display: inline-flex; align-items: center; gap: 5px; min-height: 42px; padding: 4px 10px 4px 5px;
+  border-radius: 14px; background: #fff; border: 1px solid var(--line); flex: none;
+}
+.vc-badge {
+  font-style: normal; min-width: 32px; min-height: 32px; padding: 0 6px; border-radius: 11px;
+  display: grid; place-items: center; background: #0b5c46; color: #fff; font-size: 12.5px; font-weight: 800;
+}
+.vol-chip svg { color: var(--muted); }
+.scope-seg { flex: 1; min-width: 0; }
+
 .subject-chips { margin-top: 12px; }
 .mistake-list { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
 .mistake-item { padding: 15px 16px 8px; }
 .mi-tags { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.tag.vol { background: #fdeeda; color: #b3660a; }
 .wrong-times { margin-left: auto; font-size: 12.5px; font-weight: 600; color: var(--red-600); background: var(--red-50); padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
 .mi-prompt { margin-top: 9px; font-size: 16px; line-height: 1.6; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .mi-foot { display: flex; justify-content: flex-end; margin-top: 2px; }

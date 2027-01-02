@@ -3,6 +3,23 @@ export interface Choice {
   text: string
 }
 
+/** 册别（P4-A）：上 / 下学期 */
+export type Term = 'up' | 'down'
+
+const GRADE_CHAR: Record<number, string> = { 7: '七', 8: '八', 9: '九' }
+
+/** 册别简称：七上 / 七下 / 八上… */
+export function volumeLabel(grade: number, term: Term | string | null | undefined): string {
+  if (grade !== 7 && grade !== 8 && grade !== 9) return ''
+  return GRADE_CHAR[grade] + (term === 'down' ? '下' : '上')
+}
+
+/** 册别全称：七年级上册 */
+export function volumeFullName(grade: number, term: Term | string | null | undefined): string {
+  if (grade !== 7 && grade !== 8 && grade !== 9) return ''
+  return GRADE_CHAR[grade] + '年级' + (term === 'down' ? '下册' : '上册')
+}
+
 export interface PublicQuestion {
   id: string
   grade: number
@@ -62,6 +79,8 @@ export interface Stats {
 
 export interface MistakeQuestion extends PublicQuestion {
   wrongCount: number
+  /** 题目所属册别（P4-A 起返回） */
+  term?: Term
 }
 
 export interface User {
@@ -210,11 +229,15 @@ export const updateUsername = (username: string) =>
 
 // ---------------------------------------------------------------- 学习数据
 
-export const getMeta = () => request<MetaResponse>('/meta')
+export const getMeta = (term?: Term) => {
+  const qs = term ? '?term=' + term : ''
+  return request<MetaResponse>('/meta' + qs)
+}
 
-export const getQuestions = (grade: number, subject: string, topic: string) => {
+export const getQuestions = (grade: number, subject: string, topic: string, term?: Term) => {
   const params = new URLSearchParams({ grade: String(grade), subject })
   if (topic) params.set('topic', topic)
+  if (term) params.set('term', term)
   return request<{ items: PublicQuestion[]; total: number }>('/questions?' + params.toString())
 }
 
@@ -225,9 +248,10 @@ export const submitAttempt = (payload: {
   clientAttemptId: string
 }) => request<AttemptResult>('/attempts', { method: 'POST', body: JSON.stringify(payload) })
 
-export const getMistakes = (grade?: number) => {
+export const getMistakes = (grade?: number, term?: Term) => {
   const params = new URLSearchParams()
   if (grade) params.set('grade', String(grade))
+  if (term) params.set('term', term)
   const qs = params.toString()
   return request<{ items: MistakeQuestion[]; total: number }>('/mistakes' + (qs ? '?' + qs : ''))
 }
@@ -235,7 +259,10 @@ export const getMistakes = (grade?: number) => {
 export const removeMistake = (questionId: string) =>
   request<{ ok: boolean }>('/mistakes/' + encodeURIComponent(questionId), { method: 'DELETE' })
 
-export const getFavorites = () => request<{ items: PublicQuestion[]; total: number }>('/favorites')
+export const getFavorites = (term?: Term) => {
+  const qs = term ? '?term=' + term : ''
+  return request<{ items: PublicQuestion[]; total: number }>('/favorites' + qs)
+}
 
 export const addFavorite = (questionId: string) =>
   request<{ ok: boolean; favorited: boolean }>('/favorites/' + encodeURIComponent(questionId), { method: 'PUT' })
@@ -243,15 +270,19 @@ export const addFavorite = (questionId: string) =>
 export const removeFavorite = (questionId: string) =>
   request<{ ok: boolean; favorited: boolean }>('/favorites/' + encodeURIComponent(questionId), { method: 'DELETE' })
 
-export const getNotes = (grade?: number, subject?: string) => {
+export const getNotes = (grade?: number, subject?: string, term?: Term) => {
   const params = new URLSearchParams()
   if (grade) params.set('grade', String(grade))
   if (subject) params.set('subject', subject)
+  if (term) params.set('term', term)
   const qs = params.toString()
   return request<{ items: NoteItem[]; total: number }>('/notes' + (qs ? '?' + qs : ''))
 }
 
-export const getStats = () => request<Stats>('/stats')
+export const getStats = (term?: Term) => {
+  const qs = term ? '?term=' + term : ''
+  return request<Stats>('/stats' + qs)
+}
 
 /** 首页只读汇总（GET /api/overview） */
 export interface OverviewSubject {
@@ -280,7 +311,49 @@ export interface Overview {
   recent: OverviewRecent[]
 }
 
-export const getOverview = () => request<Overview>('/overview')
+export const getOverview = (term?: Term) => {
+  const qs = term ? '?term=' + term : ''
+  return request<Overview>('/overview' + qs)
+}
+
+// ---------------------------------------------------------------- P4-A：成绩单（GET /api/report）
+
+export interface ReportSubject {
+  grade: number
+  subject: string
+  attemptsCount: number
+  correctCount: number
+  accuracy: number
+}
+
+export interface ReportSession {
+  sessionId: string
+  grade: number
+  subject: string
+  term: Term
+  total: number
+  answered: number
+  correct: number
+  accuracy: number
+  status: 'completed' | 'abandoned'
+  startedAt: string
+  completedAt: string | null
+}
+
+/** GET /api/report：按册统计卡 + 分学科正确率 + 最近 5 次练习；term 缺省 = 全部 */
+export interface ReportData {
+  term: Term | 'all'
+  totals: { attempts: number; correct: number; accuracy: number }
+  studyDays: number
+  streakDays: number
+  subjects: ReportSubject[]
+  recentSessions: ReportSession[]
+}
+
+export const getReport = (term?: Term) => {
+  const qs = term ? '?term=' + term : ''
+  return request<ReportData>('/report' + qs)
+}
 
 
 // ---------------------------------------------------------------- P0：学习偏好 / 练习会话 / 首页摘要
@@ -316,8 +389,11 @@ export interface PrefsState {
   needsOnboarding: boolean
   grade: number | null
   subject: string | null
+  /** 册别（P4-A）：已保存行带保存值；从未保存时为按月份的自动推荐 */
+  term: Term
+  termAuto: boolean
   updatedAt: string | null
-  saved: { grade: number; subject: string; updatedAt: string } | null
+  saved: { grade: number; subject: string; term?: Term; updatedAt: string } | null
   hasRecords: boolean
   suggested: SuggestedTarget | null
 }
@@ -327,6 +403,7 @@ export interface HomePrefs {
   subject: string
   source: 'saved' | 'derived'
   updatedAt: string | null
+  term: Term
 }
 
 export interface HomeNote {
@@ -344,11 +421,41 @@ export interface HomeSuggestion {
   topicCount: number
 }
 
+/** P4-A：当前册的学科卡（gradeSubjects / termSummary.subjects 同口径，含 0 题的「即将上线」科目） */
+export interface TermSubject {
+  subject: string
+  questionCount: number
+  topicCount: number
+  attempted: number
+  available: boolean
+}
+
+export interface TermSummary {
+  grade: number
+  term: Term
+  subjects: TermSubject[]
+  subjectCount: number
+  attempted: number
+  questionCount: number
+}
+
+/** 六册矩阵的一格 */
+export interface VolumeSummary {
+  grade: number
+  term: Term
+  label: string
+  questionCount: number
+  subjectCount: number
+  attempted: number
+  available: boolean
+}
+
 /** 未完成练习的摘要（只读，来自 GET /api/home 或 /api/practice/sessions/active） */
 export interface ActiveSessionSummary {
   id: string
   grade: number
   subject: string
+  term: Term
   topics: string[]
   order: 'random' | 'order'
   total: number
@@ -364,6 +471,15 @@ export interface HomeData {
   needsOnboarding: boolean
   hasRecords: boolean
   prefs: HomePrefs | null
+  /** 展示的册别是否为按月份的自动推荐（学生从未保存过册别时为 true） */
+  termAuto: boolean
+  /** 站点公告（后台系统设置 site_notice；空字符串 = 无公告） */
+  notice: string
+  today: { done: number; goal: number; remaining: number } | null
+  stats: { studyDays: number; streak: number; totalAttempts: number; accuracy: number } | null
+  termSummary: TermSummary | null
+  volumes: VolumeSummary[]
+  gradeSubjects: TermSubject[]
   suggested: { grade: number; subject: string; updatedAt?: string | null } | null
   catalog: Catalog
   overview: Overview
@@ -376,6 +492,9 @@ export interface SessionQuestion extends PublicQuestion {
   /** 在本次练习中的序号（从 1 开始） */
   seq: number
   answered: boolean
+  /** 续练恢复时，已作答题回传所选与判定（答题卡按对错着色，缺陷 ④） */
+  chosenOptionId?: string
+  isCorrect?: boolean
   /** 题目在会话开始后被下架或改版时为 false（此时不能提交） */
   available: boolean
 }
@@ -385,6 +504,8 @@ export interface PracticeSession {
   id: string
   grade: number
   subject: string
+  /** 创建时的册别快照（P4-A） */
+  term: Term
   topics: string[]
   order: 'random' | 'order'
   status: 'active' | 'completed' | 'abandoned'
@@ -431,6 +552,7 @@ export interface SessionResult {
   status: 'active' | 'completed' | 'abandoned'
   grade: number
   subject: string
+  term: Term
   topics: string[]
   order: 'random' | 'order'
   total: number
@@ -448,10 +570,10 @@ export interface SessionResult {
 
 export const getPrefs = () => request<PrefsState>('/prefs')
 
-export const putPrefs = (grade: number, subject: string) =>
-  request<{ set: boolean; grade: number; subject: string; updatedAt: string }>('/prefs', {
+export const putPrefs = (payload: { grade: number; subject?: string; term?: Term }) =>
+  request<{ set: boolean; grade: number; subject: string; term: Term; updatedAt: string }>('/prefs', {
     method: 'PUT',
-    body: JSON.stringify({ grade, subject }),
+    body: JSON.stringify(payload),
   })
 
 export const getHome = () => request<HomeData>('/home')
@@ -462,6 +584,7 @@ export const createPracticeSession = (payload: {
   topics: string[]
   count: number
   order: 'random' | 'order'
+  term?: Term
 }) => request<PracticeSession>('/practice/sessions', { method: 'POST', body: JSON.stringify(payload) })
 
 export const getPracticeSession = (sessionId: string) =>
