@@ -1,0 +1,735 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>小橘练习 · 用户端「上下册选择」设计稿 v1</title>
+<style>
+:root{
+  --ink:#12211d; --ink2:#3c4f49; --muted:#6f8079; --line:#e4ece8;
+  --bg:#f4f8f5; --card:#ffffff;
+  --green:#136f53; --green-d:#0e3f36; --green-m:#1c9a72; --green-l:#e8f3ee; --green-s:#d7ece2;
+  --orange:#f08a12; --orange2:#ff9f2e; --orange-l:#fff3e4; --orange-s:#ffe2bd;
+  --blue:#2a7fb8; --blue-l:#e6f2fa; --red:#d9534f;
+  --sh:0 6px 18px rgba(15,60,45,.07), 0 1px 2px rgba(15,60,45,.05);
+  --sh2:0 12px 28px rgba(15,60,45,.13);
+  --font:"Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-font-smoothing:antialiased}
+body{font-family:var(--font);color:var(--ink);background:#dfe9e4}
+svg{display:block}
+
+/* ============ 设计总览板 ============ */
+.board{width:2216px;padding:46px 48px 50px;background:
+  radial-gradient(520px 300px at 0% 0%, rgba(255,159,46,.14), transparent 70%),
+  radial-gradient(620px 340px at 100% 0%, rgba(19,111,83,.12), transparent 70%),
+  #edf4f0;}
+.b-head{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:34px}
+.b-title{display:flex;align-items:center;gap:16px}
+.b-logo{width:56px;height:56px;border-radius:18px;background:linear-gradient(145deg,#ffb347,#f08a12);position:relative;box-shadow:0 8px 18px rgba(240,138,18,.3)}
+.b-logo::after{content:"";position:absolute;width:22px;height:12px;border-radius:12px 2px 12px 2px;background:#1c9a72;top:-5px;right:6px;transform:rotate(-24deg)}
+.b-title h1{font-size:34px;font-weight:800;letter-spacing:.5px}
+.b-title p{font-size:15px;color:var(--muted);margin-top:6px}
+.b-meta{display:flex;gap:10px;align-items:center}
+.b-meta span{font-size:13px;padding:8px 14px;border-radius:999px;background:#fff;color:var(--ink2);box-shadow:var(--sh);font-weight:600}
+.b-meta span.hl{background:var(--green-d);color:#dff2e9}
+.b-row{display:flex;gap:24px;align-items:flex-start}
+.b-item{display:flex;flex-direction:column;align-items:center;gap:14px}
+.b-cap{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:800;color:var(--ink)}
+.b-cap i{width:26px;height:26px;border-radius:9px;background:var(--green-d);color:#fff;font-style:normal;font-size:13px;display:flex;align-items:center;justify-content:center;font-weight:800}
+.b-cap em{font-style:normal;font-weight:500;font-size:12.5px;color:var(--muted)}
+.b-notes{margin-top:40px;display:grid;grid-template-columns: 1.25fr 1fr 1fr;gap:20px}
+.n-card{background:#fff;border-radius:20px;padding:24px 26px;box-shadow:var(--sh);border:1px solid rgba(19,111,83,.06)}
+.n-card h3{font-size:17px;font-weight:800;display:flex;align-items:center;gap:9px;margin-bottom:14px}
+.n-card h3 b{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:28px;padding:0 8px;border-radius:9px;font-size:12.5px;background:var(--green-l);color:var(--green)}
+.n-card.orange h3 b{background:var(--orange-l);color:#b85f00}
+.n-card ul{list-style:none;display:flex;flex-direction:column;gap:11px}
+.n-card li{font-size:13.5px;line-height:1.65;color:var(--ink2);padding-left:16px;position:relative}
+.n-card li::before{content:"";position:absolute;left:0;top:8px;width:7px;height:7px;border-radius:50%;background:var(--green-m)}
+.n-card.orange li::before{background:var(--orange)}
+.n-card li strong{color:var(--ink);font-weight:800}
+.n-card li code{font-family:Consolas,monospace;font-size:12.5px;background:#f0f5f2;padding:1px 6px;border-radius:6px;color:var(--green-d)}
+.n-swatches{display:flex;gap:10px;margin-top:4px;flex-wrap:wrap}
+.sw{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink2);background:#f6faf8;border-radius:999px;padding:5px 12px 5px 6px;border:1px solid var(--line)}
+.sw i{width:18px;height:18px;border-radius:50%}
+.n-tagrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.ntag{font-size:12px;font-weight:700;padding:5px 11px;border-radius:8px;background:var(--green-l);color:var(--green)}
+.ntag.o{background:var(--orange-l);color:#b85f00}
+.ntag.g{background:#eef1f0;color:var(--ink2)}
+
+/* ============ 手机屏 ============ */
+.phone{width:390px;height:844px;border-radius:46px;overflow:hidden;position:relative;background:var(--bg);
+  box-shadow:0 0 0 9px #17231f, 0 0 0 11px #2a3a35, 0 30px 60px rgba(10,40,30,.28);
+  display:flex;flex-direction:column;flex:none}
+.sb{height:46px;padding:0 26px 0 30px;display:flex;align-items:center;justify-content:space-between;flex:none;font-weight:800;font-size:15px;letter-spacing:.3px;position:relative;z-index:3}
+.sb .sig{display:flex;align-items:center;gap:6px}
+.sb svg{width:17px;height:12px;fill:currentColor;opacity:.92}
+.notch{position:absolute;left:50%;top:11px;width:104px;height:26px;border-radius:20px;background:#111a17;transform:translateX(-50%);z-index:4}
+
+.hd{position:relative;z-index:2;padding:2px 16px 6px;background:
+  radial-gradient(230px 150px at -4% -10%, rgba(255,159,46,.22), transparent 72%),
+  linear-gradient(180deg,#e3f1ea 0%, rgba(244,248,245,0) 100%)}
+.hd-top{display:flex;align-items:center;justify-content:space-between;height:34px}
+.brand{display:flex;align-items:center;gap:9px}
+.mini-logo{width:30px;height:30px;border-radius:10px;background:linear-gradient(145deg,#ffb347,#f08a12);position:relative;box-shadow:0 4px 10px rgba(240,138,18,.32);flex:none}
+.mini-logo::after{content:"";position:absolute;width:13px;height:7px;border-radius:7px 2px 7px 2px;background:#1c9a72;top:-3px;right:2px;transform:rotate(-24deg)}
+.brand b{font-size:17px;font-weight:800;letter-spacing:.4px}
+.brand span{font-size:10.5px;color:var(--muted);background:#fff;border-radius:7px;padding:2px 7px;font-weight:700;border:1px solid var(--line)}
+.avatar{width:32px;height:32px;border-radius:50%;background:linear-gradient(145deg,#1c9a72,#0e3f36);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;border:2px solid #fff;box-shadow:0 3px 8px rgba(14,63,54,.25)}
+.hello{padding:8px 2px 10px}
+.hello h1{font-size:22px;font-weight:800;letter-spacing:.2px;line-height:1.25}
+.hello p{font-size:12.5px;color:var(--muted);margin-top:4px;font-weight:500}
+.hello p b{color:#c96e00;font-weight:800}
+
+/* 册别选择器（核心组件） */
+.volbar{display:flex;gap:8px;margin:0 16px 11px;position:relative;z-index:2}
+.grade-pill{height:46px;padding:0 13px 0 10px;border-radius:16px;background:#fff;box-shadow:var(--sh);display:flex;align-items:center;gap:7px;flex:none;border:1px solid rgba(19,111,83,.07)}
+.g-pin{width:26px;height:26px;border-radius:8px;background:var(--green-d);color:#fff;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;letter-spacing:-.5px}
+.grade-pill b{font-size:16.5px;font-weight:800}
+.grade-pill svg{width:12px;height:12px;stroke:var(--muted);stroke-width:2.4;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.term-seg{flex:1;height:46px;border-radius:16px;background:#e1ebe6;padding:4px;display:flex;position:relative;box-shadow:inset 0 1px 2px rgba(15,60,45,.06)}
+.seg-thumb{position:absolute;top:4px;bottom:4px;width:calc(50% - 4px);border-radius:12px;background:#fff;box-shadow:0 3px 10px rgba(15,60,45,.14);transition:.25s}
+.term-seg[data-term="up"] .seg-thumb{left:4px}
+.term-seg[data-term="down"] .seg-thumb{left:50%}
+.seg-opt{flex:1;position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:5px;font-size:14.5px;font-weight:700;color:#68796f}
+.seg-opt small{font-size:10px;font-weight:700;opacity:.75}
+.seg-opt .dot{width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.55}
+.term-seg[data-term="up"] .seg-opt[data-k="up"]{color:#c96e00}
+.term-seg[data-term="up"] .seg-opt[data-k="up"] .dot{background:var(--orange);opacity:1}
+.term-seg[data-term="down"] .seg-opt[data-k="down"]{color:var(--green)}
+.term-seg[data-term="down"] .seg-opt[data-k="down"] .dot{background:var(--green-m);opacity:1}
+
+/* 数据条 */
+.stats{margin:0 16px 10px;background:#fff;border-radius:18px;box-shadow:var(--sh);display:flex;padding:13px 6px;position:relative;z-index:2}
+.stat{flex:1;text-align:center;position:relative}
+.stat + .stat::before{content:"";position:absolute;left:0;top:6px;bottom:6px;width:1px;background:var(--line)}
+.stat .v{font-size:21px;font-weight:800;letter-spacing:-.3px}
+.stat .v small{font-size:11px;font-weight:700;color:var(--muted);margin-left:2px}
+.stat .l{display:flex;align-items:center;justify-content:center;gap:5px;font-size:11.5px;color:var(--muted);margin-bottom:4px;font-weight:600}
+.stat .l i{width:6px;height:6px;border-radius:50%}
+
+/* 今日目标 */
+.goal{margin:0 16px 12px;background:linear-gradient(100deg,#0e3f36,#136f53 62%,#1b7f60);border-radius:16px;padding:10px 12px 10px 15px;display:flex;align-items:center;gap:10px;color:#eaf6f1;position:relative;overflow:hidden}
+.goal::after{content:"";position:absolute;right:-28px;top:-34px;width:110px;height:110px;border-radius:50%;background:rgba(255,159,46,.22)}
+.goal .gt{flex:none;position:relative;z-index:1}
+.goal .gt b{font-size:13px;font-weight:800;display:block}
+.goal .gt span{font-size:10.5px;opacity:.8;display:block;margin-top:2px}
+.goal .gbar{flex:1;height:6px;border-radius:6px;background:rgba(255,255,255,.2);overflow:hidden;position:relative;z-index:1}
+.goal .gbar i{display:block;height:100%;width:80%;border-radius:6px;background:linear-gradient(90deg,#ffd08a,#ff9f2e)}
+.goal .gbtn{flex:none;height:30px;padding:0 12px;border-radius:10px;background:#ff9f2e;color:#3a2000;font-size:12px;font-weight:800;display:flex;align-items:center;gap:3px;position:relative;z-index:1}
+.goal .gbtn svg{width:11px;height:11px;stroke:#3a2000;stroke-width:2.6;fill:none;stroke-linecap:round;stroke-linejoin:round}
+
+/* 区块头 */
+.sec{margin:0 18px 8px;display:flex;align-items:baseline;justify-content:space-between}
+.sec b{font-size:15px;font-weight:800;display:flex;align-items:center;gap:7px}
+.sec b i{width:4px;height:14px;border-radius:3px;background:var(--orange);display:inline-block}
+.sec[data-accent="down"] b i{background:var(--green-m)}
+.sec span{font-size:11.5px;color:var(--muted);font-weight:600}
+
+/* 学科卡 */
+.subs{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:0 16px 11px}
+.sub{background:#fff;border-radius:17px;box-shadow:var(--sh);padding:11px 11px 10px;position:relative;overflow:hidden}
+.sub-top{display:flex;align-items:center;gap:9px}
+.sq{width:38px;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:800;flex:none}
+.sub.n1 .sq{background:#fff1e2;color:#d06a00}
+.sub.n2 .sq{background:#f6ecdf;color:#96581f}
+.sub.n3 .sq{background:#e4f1fa;color:#1f6fa8}
+.sub.n4 .sq{background:#e2f3e9;color:#1b7f55}
+.sub .nm{font-size:14.5px;font-weight:800;line-height:1.2}
+.sub .mt{font-size:10.5px;color:var(--muted);margin-top:3px;font-weight:600}
+.sub-foot{display:flex;align-items:center;justify-content:space-between;margin-top:9px;gap:8px;min-height:22px}
+.pbar{flex:1;height:5px;border-radius:5px;background:#eaf1ed;overflow:hidden}
+.pbar i{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,#ffb347,#f08a12)}
+.sub[data-accent="down"] .pbar i{background:linear-gradient(90deg,#37b68b,#136f53)}
+.sub .pn{font-size:10.5px;color:#b06200;font-weight:800;flex:none}
+.sub[data-accent="down"] .pn{color:var(--green)}
+.sub .go{font-size:11.5px;font-weight:800;color:var(--green);background:var(--green-l);border-radius:8px;padding:4px 9px;flex:none;display:flex;align-items:center;gap:2px}
+.sub .go svg{width:9px;height:9px;stroke:var(--green);stroke-width:2.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.sub .corner{position:absolute;right:-22px;top:-22px;width:56px;height:56px;border-radius:50%;background:rgba(240,138,18,.07)}
+.sub[data-accent="down"] .corner{background:rgba(28,154,114,.08)}
+
+/* 快捷四宫格 */
+.quick{margin:0 16px 10px;background:#fff;border-radius:18px;box-shadow:var(--sh);display:flex;padding:11px 4px 10px}
+.q{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;position:relative}
+.q + .q::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:1px;background:var(--line)}
+.q .qi{width:34px;height:34px;border-radius:11px;display:flex;align-items:center;justify-content:center}
+.q .qi svg{width:18px;height:18px;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.q span{font-size:11.5px;font-weight:700;color:var(--ink2)}
+.q em{font-style:normal;position:absolute;top:-2px;right:22px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:#ff5b45;color:#fff;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;border:2px solid #fff}
+
+/* 会员条 */
+.vip{margin:0 16px;border-radius:16px;padding:10px 13px;background:linear-gradient(100deg,#fff4e0,#ffe9c7);display:flex;align-items:center;gap:9px;border:1px solid #ffe0b3}
+.vip .vi{width:28px;height:28px;border-radius:9px;background:linear-gradient(145deg,#ffb347,#f08a12);display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px;font-weight:800;flex:none}
+.vip b{font-size:12.5px;font-weight:800;color:#7a4100;display:block}
+.vip span{font-size:10.5px;color:#9a6121;display:block;margin-top:1px}
+.vip .arr{margin-left:auto;font-size:11.5px;font-weight:800;color:#b85f00;display:flex;align-items:center;gap:2px}
+.vip .arr svg{width:10px;height:10px;stroke:#b85f00;stroke-width:2.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+
+/* 底栏 */
+.tabbar{margin-top:auto;height:70px;padding:8px 6px 16px;background:rgba(255,255,255,.96);border-top:1px solid var(--line);display:flex;position:relative;z-index:3}
+.tb{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:10.5px;font-weight:700;color:#93a49c}
+.tb svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.tb.on{color:var(--green)}
+.tb .pill{position:absolute;top:8px;height:34px;width:48px;border-radius:12px;background:var(--green-l);z-index:-1}
+
+/* toast */
+.toast{position:absolute;left:50%;bottom:73px;transform:translateX(-50%);height:38px;padding:0 16px;border-radius:999px;background:rgba(14,63,54,.92);color:#eafaf2;font-size:12.5px;font-weight:700;display:flex;align-items:center;gap:7px;box-shadow:0 8px 20px rgba(10,40,30,.25);z-index:9;white-space:nowrap}
+.toast i{width:16px;height:16px;border-radius:50%;background:#2fd39c;display:flex;align-items:center;justify-content:center}
+.toast i svg{width:9px;height:9px;stroke:#06382a;stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round}
+
+/* 遮罩 + 底部面板 */
+.dim{position:absolute;inset:0;background:rgba(9,26,21,.55);backdrop-filter:blur(1.5px);z-index:8}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:30px 30px 0 0;padding:10px 18px 24px;z-index:10;box-shadow:0 -18px 40px rgba(9,26,21,.22)}
+.handle{width:42px;height:5px;border-radius:5px;background:#dbe6e0;margin:0 auto 14px}
+.sheet-h{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:14px}
+.sheet-h h2{font-size:19px;font-weight:800;letter-spacing:.2px}
+.sheet-h p{font-size:11.5px;color:var(--muted);margin-top:5px;font-weight:500}
+.sheet-x{width:30px;height:30px;border-radius:50%;background:#f1f5f3;display:flex;align-items:center;justify-content:center;flex:none}
+.sheet-x svg{width:13px;height:13px;stroke:#5a6b64;stroke-width:2.4;fill:none;stroke-linecap:round}
+
+/* 六册书架矩阵 */
+.matrix{display:grid;grid-template-columns:52px 1fr 1fr 1fr;gap:8px;align-items:stretch}
+.mx-corner{display:flex;align-items:flex-end;justify-content:center;padding-bottom:9px;font-size:10.5px;color:#9aaba4;font-weight:700}
+.mx-col{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 0 8px}
+.mx-col b{font-size:14px;font-weight:800}
+.mx-col span{font-size:10px;color:var(--muted);font-weight:600}
+.mx-rowl{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:13px;background:#f4f8f6;color:var(--ink2);font-weight:800;font-size:12.5px;writing-mode:vertical-rl;letter-spacing:3px;min-height:92px}
+.mx-rowl.up{background:linear-gradient(180deg,#fff3e4,#ffead0);color:#b85f00}
+.mx-rowl.down{background:linear-gradient(180deg,#e3f4ec,#d5eee3);color:var(--green)}
+.cell{position:relative;border-radius:14px;border:1.6px solid var(--line);background:#fbfdfc;padding:8px 8px 7px;min-height:92px;display:flex;flex-direction:column}
+.cell .cn{font-size:17px;font-weight:800;letter-spacing:.5px;line-height:1.1}
+.cell .cn small{font-size:10.5px;font-weight:700;color:var(--muted);margin-left:3px;letter-spacing:0}
+.cell .cm{font-size:10px;color:var(--muted);margin-top:3px;font-weight:600}
+.cell .cb{margin-top:auto;height:4px;border-radius:4px;background:#e9f0ec;overflow:hidden}
+.cell .cb i{display:block;height:100%;border-radius:4px;background:var(--orange)}
+.cell.down .cb i{background:var(--green-m)}
+.cell .cp{font-size:9.5px;margin-top:3px;font-weight:700;color:#b06200}
+.cell.down .cp{color:var(--green)}
+.cell.sel{border-color:var(--orange);background:linear-gradient(170deg,#fff8ee,#fff);box-shadow:0 6px 14px rgba(240,138,18,.16)}
+.cell.down.sel{border-color:var(--green-m);background:linear-gradient(170deg,#f0fbf5,#fff);box-shadow:0 6px 14px rgba(28,154,114,.16)}
+.cell .tick{position:absolute;right:-6px;top:-7px;width:22px;height:22px;border-radius:50%;background:var(--orange);border:2.5px solid #fff;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 8px rgba(240,138,18,.35)}
+.cell.down .tick{background:var(--green-m);box-shadow:0 3px 8px rgba(28,154,114,.35)}
+.cell .tick svg{width:10px;height:10px;stroke:#fff;stroke-width:3.2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.cell .rec{position:absolute;left:7px;top:-8px;font-size:9px;font-weight:800;color:#fff;background:#f08a12;border-radius:6px;padding:2px 6px;white-space:nowrap;box-shadow:0 3px 8px rgba(240,138,18,.3)}
+.cell.down .rec{background:var(--green-m);box-shadow:0 3px 8px rgba(28,154,114,.3)}
+.cell .soon{position:absolute;right:7px;top:7px;font-size:9px;font-weight:800;color:#8c9a94;background:#eef2f0;border-radius:6px;padding:2px 5px}
+.cell.soon-c{border-style:dashed;background:#f8faf9}
+.cell.soon-c .cn{color:#8ea098}
+.mx-note{display:flex;align-items:center;gap:6px;margin-top:11px;font-size:10.5px;color:var(--muted);font-weight:600;line-height:1.5;background:#f6faf8;border-radius:10px;padding:7px 10px}
+.mx-note i{width:15px;height:15px;border-radius:50%;background:#fff3e4;color:#c96e00;font-style:normal;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none}
+.cta{margin-top:14px;height:50px;border-radius:16px;background:linear-gradient(100deg,#0e3f36,#136f53);color:#fff;display:flex;align-items:center;justify-content:center;gap:6px;font-size:15.5px;font-weight:800;box-shadow:0 10px 22px rgba(14,63,54,.28)}
+.cta svg{width:15px;height:15px;stroke:#ffb347;stroke-width:2.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.sheet-foot{text-align:center;font-size:10.5px;color:var(--muted);margin-top:9px;font-weight:600}
+
+/* 子页面头部 */
+.subhd{display:flex;align-items:center;gap:10px;padding:2px 16px 10px;position:relative;z-index:2}
+.icobtn{width:36px;height:36px;border-radius:12px;background:#fff;box-shadow:var(--sh);display:flex;align-items:center;justify-content:center;flex:none}
+.icobtn svg{width:16px;height:16px;stroke:var(--ink);stroke-width:2.4;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.subhd h1{font-size:19px;font-weight:800;letter-spacing:.3px}
+.subhd .sp{flex:1}
+
+/* 册别短胶囊（子页通用） */
+.vol-chip{height:34px;border-radius:11px;padding:0 10px 0 4px;display:flex;align-items:center;gap:6px;background:#fff;box-shadow:var(--sh);font-size:13px;font-weight:800;border:1px solid rgba(19,111,83,.07)}
+.vol-chip i{height:24px;padding:0 7px;border-radius:8px;display:flex;align-items:center;font-style:normal;font-size:11px;font-weight:800;letter-spacing:.2px}
+.vol-chip.up i{background:var(--orange-l);color:#c26600}
+.vol-chip.down i{background:var(--green-l);color:var(--green)}
+.vol-chip svg{width:11px;height:11px;stroke:var(--muted);stroke-width:2.6;fill:none;stroke-linecap:round;stroke-linejoin:round}
+
+/* 章节页 hero */
+.hero{margin:0 16px 12px;border-radius:22px;padding:16px 16px 14px;color:#effaf5;position:relative;overflow:hidden;background:linear-gradient(125deg,#0b332c 0%,#0e4a3c 46%,#136f53 100%)}
+.hero::before{content:"";position:absolute;right:-46px;top:-56px;width:170px;height:170px;border-radius:50%;background:rgba(255,159,46,.2)}
+.hero::after{content:"";position:absolute;right:34px;bottom:-64px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.06)}
+.hero .htag{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 9px;border-radius:8px;background:rgba(255,159,46,.22);color:#ffcf90;font-size:11px;font-weight:800;letter-spacing:.3px}
+.hero h2{font-size:23px;font-weight:800;margin-top:9px;letter-spacing:.3px;position:relative;z-index:1}
+.hero .hrow{display:flex;gap:0;margin-top:12px;position:relative;z-index:1}
+.hero .hst{flex:1}
+.hero .hst b{font-size:18px;font-weight:800;display:block}
+.hero .hst b small{font-size:11px;font-weight:700;opacity:.75;margin-left:2px}
+.hero .hst span{font-size:10.5px;opacity:.72;font-weight:600}
+.hero .hbtns{display:flex;gap:8px;margin-top:14px;position:relative;z-index:1}
+.hero .hbtn{height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:5px;font-size:13px;font-weight:800;padding:0 14px}
+.hero .hbtn.p{background:#ff9f2e;color:#3a2000;flex:1}
+.hero .hbtn.g{background:rgba(255,255,255,.13);color:#eafaf3;border:1px solid rgba(255,255,255,.16)}
+.hero .hbtn svg{width:12px;height:12px;stroke:currentColor;stroke-width:2.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+
+/* 章节列表 */
+.chap{margin:0 16px 10px;background:#fff;border-radius:18px;box-shadow:var(--sh);padding:0 13px;overflow:hidden}
+.chap-h{display:flex;align-items:center;gap:8px;padding:12px 0 10px}
+.chap-h .u{width:22px;height:22px;border-radius:7px;background:var(--green-d);color:#fff;font-size:10.5px;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none}
+.chap-h b{font-size:14px;font-weight:800}
+.chap-h span{margin-left:auto;font-size:10.5px;color:var(--muted);font-weight:700}
+.sec-item{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px dashed var(--line)}
+.sec-item .no{width:34px;height:34px;border-radius:10px;background:var(--green-l);color:var(--green);font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none}
+.sec-item.on .no{background:var(--orange-l);color:#c26600}
+.sec-item .tx{flex:1;min-width:0}
+.sec-item .tx b{display:block;font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sec-item .tx span{display:block;font-size:10.5px;color:var(--muted);margin-top:3px;font-weight:600}
+.sec-item .act{flex:none;height:28px;padding:0 10px;border-radius:9px;font-size:11px;font-weight:800;display:flex;align-items:center;gap:3px;background:var(--green-l);color:var(--green)}
+.sec-item.on .act{background:var(--orange-l);color:#b85f00}
+.sec-item .act svg{width:9px;height:9px;stroke:currentColor;stroke-width:2.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.chap-fold{display:flex;align-items:center;gap:8px;padding:12px 0}
+.chap-fold .u{width:22px;height:22px;border-radius:7px;background:#eef3f1;color:var(--muted);font-size:10.5px;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none}
+.chap-fold b{font-size:12.5px;font-weight:700;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.chap-fold span{margin-left:auto;font-size:10.5px;color:var(--muted);font-weight:700}
+.chap-fold svg{width:11px;height:11px;stroke:var(--muted);stroke-width:2.6;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.sticky{margin-top:auto;padding:9px 16px 18px;background:rgba(255,255,255,.97);border-top:1px solid var(--line);display:flex;align-items:center;gap:11px;position:relative;z-index:3}
+.sticky .stx b{font-size:12.5px;font-weight:800;display:block}
+.sticky .stx span{font-size:10.5px;color:var(--muted);font-weight:600}
+.sticky .sbtn{margin-left:auto;height:44px;padding:0 20px;border-radius:14px;background:linear-gradient(100deg,#0e3f36,#136f53);color:#fff;font-size:14px;font-weight:800;display:flex;align-items:center;gap:6px;box-shadow:0 8px 18px rgba(14,63,54,.26)}
+.sticky .sbtn svg{width:13px;height:13px;stroke:#ffb347;stroke-width:2.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+
+/* 速记页 */
+.nstats{margin:0 16px 12px;background:#fff;border-radius:18px;box-shadow:var(--sh);display:flex;padding:12px 6px}
+.nstat{flex:1;text-align:center}
+.nstat .v{font-size:22px;font-weight:800;letter-spacing:-.3px}
+.nstat .v small{font-size:11px;color:var(--muted);font-weight:700;margin-left:2px}
+.nstat .l{display:flex;align-items:center;justify-content:center;gap:5px;font-size:11.5px;color:var(--muted);font-weight:600;margin-bottom:3px}
+.nstat .l i{width:6px;height:6px;border-radius:50%}
+.books{display:flex;flex-direction:column;gap:9px;margin:0 16px}
+.book{background:#fff;border-radius:18px;box-shadow:var(--sh);display:flex;align-items:stretch;overflow:hidden;min-height:84px}
+.book .spine{width:56px;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:#fff;position:relative}
+.book .spine::after{content:"";position:absolute;right:0;top:0;bottom:0;width:5px;background:rgba(0,0,0,.1)}
+.book .spine b{font-size:20px;font-weight:800}
+.book .spine span{font-size:8.5px;font-weight:700;opacity:.92;letter-spacing:.5px;writing-mode:horizontal-tb;background:rgba(255,255,255,.22);border-radius:4px;padding:0 4px}
+.book .bk{flex:1;padding:11px 12px 10px;display:flex;flex-direction:column;justify-content:center;min-width:0}
+.book .bk-t{display:flex;align-items:center;gap:6px}
+.book .bk-t b{font-size:14.5px;font-weight:800}
+.book .bk-t em{font-style:normal;font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:6px;background:var(--green-l);color:var(--green)}
+.book .bk-t em.o{background:var(--orange-l);color:#b85f00}
+.book .bk-t em.g{background:#eef2f0;color:#7c8d86}
+.book .bk-m{font-size:10.5px;color:var(--muted);margin-top:3px;font-weight:600}
+.book .bk-b{display:flex;align-items:center;gap:8px;margin-top:8px}
+.book .bk-b .pbar{height:5px}
+.book .bk-b .pn{font-size:10.5px;font-weight:800;color:var(--green);flex:none}
+.book .bk-b .pn.o{color:#b85f00}
+.book .bk-go{width:44px;flex:none;display:flex;align-items:center;justify-content:center;border-left:1px solid var(--line)}
+.book .bk-go svg{width:14px;height:14px;stroke:var(--green);stroke-width:2.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.book.off .bk-go svg{stroke:#b3c1bb}
+.book.off .bk-t b{color:var(--ink2)}
+.sp-orange{background:linear-gradient(160deg,#f7a23c,#e07a12)}
+.sp-brown{background:linear-gradient(160deg,#b97a45,#8e5626)}
+.sp-blue{background:linear-gradient(160deg,#4a9bd1,#2374ac)}
+.sp-green{background:linear-gradient(160deg,#3fae80,#177c55)}
+
+/* 子页背景（子页顶部浅绿渐变） */
+.page-bg{background:radial-gradient(260px 180px at 100% -6%, rgba(255,159,46,.16), transparent 70%), linear-gradient(180deg,#e6f2ec 0%, rgba(244,248,245,0) 30%)}
+</style>
+</head>
+<body>
+
+<div class="board" id="board">
+  <div class="b-head">
+    <div class="b-title">
+      <div class="b-logo"></div>
+      <div>
+        <h1>小橘练习 · 用户端「上下册选择」设计稿 v1</h1>
+        <p>参考小四门「年级 / 学期」切换思路后重新设计 —— 首屏直选上下册 · 六册书架矩阵 · 上册秋橙 / 下册春绿 · 全站册别联动</p>
+      </div>
+    </div>
+    <div class="b-meta">
+      <span class="hl">原创设计 · 不照搬</span>
+      <span>品牌：绿 #136f53 + 橙 #f08a12</span>
+      <span>画布 390 × 844</span>
+    </div>
+  </div>
+
+  <div class="b-row">
+    <!-- ================= 01 首页·上册 ================= -->
+    <div class="b-item">
+      <div class="b-cap"><i>01</i>首页 · 七年级上册 <em>「上册 / 下册」常驻首屏 · 一次点击直切</em></div>
+      <div class="phone" data-shot="01-home-up" data-term="up">
+        <div class="notch"></div>
+        <div class="sb"><span>9:41</span><span class="sig"><svg viewBox="0 0 17 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="4.5" y="5.5" width="3" height="6.5" rx="1"/><rect x="9" y="3" width="3" height="9" rx="1"/><rect x="13.5" y="0" width="3" height="12" rx="1"/></svg><svg viewBox="0 0 17 12"><path d="M8.5 11.2 1 3.6a10.6 10.6 0 0 1 15 0Z"/></svg><svg viewBox="0 0 25 12"><rect x="0.6" y="0.6" width="20" height="10.8" rx="3.2" fill="none" stroke="currentColor" stroke-width="1.2"/><rect x="2.4" y="2.4" width="14.5" height="7.2" rx="1.8"/><rect x="22.2" y="3.8" width="2" height="4.4" rx="1"/></svg></span></div>
+        <div class="hd">
+          <div class="hd-top">
+            <div class="brand"><div class="mini-logo"></div><b>小橘练习</b><span>初中 · 四选一</span></div>
+            <div class="avatar">橘</div>
+          </div>
+          <div class="hello">
+            <h1>下午好，小橘同学</h1>
+            <p>今天也要加油呀 · 已连续学习 <b>12 天</b></p>
+          </div>
+        </div>
+        <!-- 册别选择器 -->
+        <div class="volbar">
+          <div class="grade-pill"><span class="g-pin">七上</span><b>七年级</b><svg viewBox="0 0 12 12"><path d="M2.5 4.2 6 7.8l3.5-3.6"/></svg></div>
+          <div class="term-seg" data-term="up">
+            <div class="seg-thumb"></div>
+            <div class="seg-opt" data-k="up"><span class="dot"></span>上册<small>9–1月</small></div>
+            <div class="seg-opt" data-k="down"><span class="dot"></span>下册<small>2–7月</small></div>
+          </div>
+        </div>
+        <!-- 数据 -->
+        <div class="stats">
+          <div class="stat"><div class="l"><i style="background:#f08a12"></i>学习天数</div><div class="v">12<small>天</small></div></div>
+          <div class="stat"><div class="l"><i style="background:#1c9a72"></i>做题数量</div><div class="v">156<small>道</small></div></div>
+          <div class="stat"><div class="l"><i style="background:#2a7fb8"></i>正确率</div><div class="v">82<small>%</small></div></div>
+        </div>
+        <!-- 今日目标 -->
+        <div class="goal">
+          <div class="gt"><b>今日目标 12/15 题</b><span>七上 · 还剩 3 题</span></div>
+          <div class="gbar"><i></i></div>
+          <div class="gbtn">继续<svg viewBox="0 0 12 12"><path d="M4 2.5 8 6l-4 3.5"/></svg></div>
+        </div>
+        <!-- 学科 -->
+        <div class="sec" data-accent="up"><b><i></i>上册 · 学科</b><span>4 科 · 已练 12 题</span></div>
+        <div class="subs">
+          <div class="sub n1" data-accent="up"><div class="corner"></div><div class="sub-top"><div class="sq">道</div><div><div class="nm">道德与法治</div><div class="mt">104 题 · 8 章</div></div></div><div class="sub-foot"><div class="pbar"><i style="width:12%"></i></div><span class="pn">12/104</span></div></div>
+          <div class="sub n2" data-accent="up"><div class="corner"></div><div class="sub-top"><div class="sq">史</div><div><div class="nm">历史</div><div class="mt">96 题 · 7 章</div></div></div><div class="sub-foot"><div class="pbar"><i style="width:0%"></i></div><span class="go">去练习<svg viewBox="0 0 12 12"><path d="M4 2.5 8 6l-4 3.5"/></svg></span></div></div>
+          <div class="sub n3" data-accent="up"><div class="corner"></div><div class="sub-top"><div class="sq">地</div><div><div class="nm">地理</div><div class="mt">92 题 · 6 章</div></div></div><div class="sub-foot"><div class="pbar"><i style="width:0%"></i></div><span class="go">去练习<svg viewBox="0 0 12 12"><path d="M4 2.5 8 6l-4 3.5"/></svg></span></div></div>
+          <div class="sub n4" data-accent="up"><div class="corner"></div><div class="sub-top"><div class="sq">生</div><div><div class="nm">生物学</div><div class="mt">88 题 · 6 章</div></div></div><div class="sub-foot"><div class="pbar"><i style="width:0%"></i></div><span class="go">去练习<svg viewBox="0 0 12 12"><path d="M4 2.5 8 6l-4 3.5"/></svg></span></div></div>
+        </div>
+        <!-- 四宫格 -->
+        <div class="quick">
+          <div class="q"><span class="qi" style="background:#fff1e2"><svg viewBox="0 0 24 24" stroke="#d06a00"><path d="M5 5h14v14H5z"/><path d="m8.5 8.5 7 7m0-7-7 7"/></svg></span><span>错题重练</span><em>6</em></div>
+          <div class="q"><span class="qi" style="background:#f6ecdf"><svg viewBox="0 0 24 24" stroke="#96581f"><path d="m12 4 2.5 5.2 5.7.8-4.1 4 1 5.7L12 17l-5.1 2.7 1-5.7-4.1-4 5.7-.8Z"/></svg></span><span>我的收藏</span><em>1</em></div>
+          <div class="q"><span class="qi" style="background:#e4f1fa"><svg viewBox="0 0 24 24" stroke="#1f6fa8"><path d="M5 19V9m5 10V5m5 14v-7m5 7V8"/></svg></span><span>成绩单</span></div>
+          <div class="q"><span class="qi" style="background:#e2f3e9"><svg viewBox="0 0 24 24" stroke="#1b7f55"><path d="M5 5.5A2.5 2.5 0 0 1 7.5 3H19v15H7.5A2.5 2.5 0 0 0 5 20.5Z"/><path d="M5 20.5A2.5 2.5 0 0 1 7.5 18H19v3H7.5"/><path d="M9.5 8h5m-5 3.5h3.5"/></svg></span><span>考点速记</span></div>
+        </div>
+        <div class="vip">
+          <span class="vi">会</span>
+          <div><b>开通会员</b><span>解锁全部学科题库与学习报告</span></div>
+          <span class="arr">去看看<svg viewBox="0 0 12 12"><path d="M4 2.5 8 6l-4 3.5"/></svg></span>
+        </div>
+        <div class="tabbar">
+          <div class="tb on"><span class="pill"></span><svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1Z"/></svg><span>首页</span></div>
+          <div class="tb"><svg viewBox="0 0 24 24"><path d="M6 4h9l4 4v12H6z"/><path d="M9 12h6m-6 3.5h4"/></svg><span>练习</span></div>
+          <div class="tb"><svg viewBox="0 0 24 24"><path d="M5 5h14v14H5z"/><path d="m8.5 8.5 7 7m0-7-7 7"/></svg><span>错题本</span></div>
+          <div class="tb"><svg viewBox="0 0 24 24"><path d="M6 4h9l4 4v12H6z"/><path d="M9 11.5h6m-6 3.5h4"/></svg><span>速记</span></div>
+          <div class="tb"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.6"/><path d="M5 20c1-3.8 3.7-5.5 7-5.5s6 1.7 7 5.5"/></svg><span>我的</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= 02 首页·下册（切换后） ================= -->
+    <div class="b-item">
+      <div class="b-cap"><i>02</i>首页 · 切到下册 <em>绿=下册 · 200ms 滑块 + toast 反馈</em></div>
+      <div class="phone" data-shot="02-home-down" data-term="down">
+        <div class="notch"></div>
+        <div class="sb"><span>9:41</span><span class="sig"><svg viewBox="0 0 17 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="4.5" y="5.5" width="3" height="6.5" rx="1"/><rect x="9" y="3" width="3" height="9" rx="1"/><rect x="13.5" y="0" width="3" height="12" rx="1"/></svg><svg viewBox="0 0 17 12"><path d="M8.5 11.2 1 3.6a10.6 10.6 0 0 1 15 0Z"/></svg><svg viewBox="0 0 25 12"><rect x="0.6" y="0.6" width="20" height="10.8" rx="3.2" fill="none" stroke="currentColor" stroke-width="1.2"/><rect x="2.4" y="2.4" width="14.5" height="7.2" rx="1.8"/><rect x="22.2" y="3.8" width="2" height="4.4" rx="1"/></svg></span></div>
+        <div class="toast"><i><svg viewBox="0 0 12 12"><path d="m2.5 6.2 2.3 2.3 4.7-5"/></svg></i>已切换到 七年级下册</div>
+        <div class="hd">
+          <div class="hd-top">
+            <div class="brand"><div class="mini-logo"></div><b>小橘练习</b><span>初中 · 四选一</span></div>
+            <div class="avatar">橘</div>
+          </div>
+          <div class="hello">
+            <h1>下午好，小橘同学</h1>
+            <p>今天也要加油呀 · 已连续学习 <b>12 天</b></p>
+          </div>
+        </div>
+        <div class="volbar">
+          <div class="grade-pill"><span class="g-pin" style="background:var(--green)">七下</span><b>七年级</b><svg viewBox="0 0 12 12"><path d="M2.5 4.2 6 7.8l3.5-3.6"/></svg></div>
+          <div class="term-seg" data-term="down">
+            <div class="seg-thumb"></div>
+            <div class="seg-opt" data-k="up"><span class="dot"></span>上册<small>9–1月</small></div>
+            <div class="seg-opt" data-k="down"><span class="dot"></span>下册<small>2–7月</small></div>
+          </div>
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="l"><i style="background:#f08a12"></i>学习天数</div><div class="v">12<small>天</small></div></div>
+          <div class="stat"><div class="l"><i style="background:#1c9a72"></i>做题数量</div><div class="v">156<small>道</small></div></div>
+          <div class="stat"><div class="l"><i style="background:#2a7fb8"></i>正确率</div><div class="v">82<small>%</small></div></div>
+        </div>
+        <div class="goal" style="background:linear-gradient(100deg,#0c4a3a,#15795b 62%,#1c9a72)">
+          <div class="gt"><b>今日目标 0/15 题</b><span>七下 · 新册从第 1 题开始</span></div>
+          <div class="gbar"><i style="width:0%"></i></div>
+          <div class="gbtn">开始<svg viewBox="0 0 12 12"><path d="M4 2.5 8 6l-4 3.5"/></svg></div>
+        </div>
+        <div class="sec" data-accent="down"><b><i></i>下册 · 学科</b><span>4 科 · 已练 0 题</span></div>
+        <div class="subs">
+          <div class="sub n1" data-accent="down"><div class="corner"></div><div class="sub-top"><div class="sq">道</div><div><div class="nm">道德与法治</div><div class="mt">98 题 · 7 章</div></div></div><div class="sub-foot"><div class="pbar"><i style="width:0%"></i></div><span class="go">去练习<svg viewBox="0 0 12 12"><path d="M4 2.5 8 6l-4 3.5"/></svg></span></div></div>
+          <div class="sub n2" data-accent="down"><div class="corner"></div><div class="sub-top"><div class="sq">史</div><div><div class="nm">历史</div><div class="mt">90 题 · 7 章</div></div></div><div class="sub-foot"><div class="pbar"><i style="width:0%"></i></div><span class="go">去练习<svg viewBox="0 0 12 12"><path d="M4 2.5 8 6l-4 3.5"/></svg></span></div></div>
+          <div class="sub n3" data-accent="down"><div class="corner"></div><div class="sub-top"><div class="sq">地</div><div><div class="nm">地理</div><div class="mt">86 题 · 6 章</div></div></div><div class="sub-foot"><div class="pbar"><i style="width:0%"></i></div><span class="go">去练习<svg viewBox="0 0 12 12"><path d="M4 2.5 8 6l-4 3.5"/></svg></span></div></div>
+          <div class="sub n4" data-accent="down"><div class="corner"></div><div class="sub-top"><div class="sq">生</div><div><div class="nm">生物学</div><div class="mt">84 题 · 6 章</div></div></div><div class="sub-foot"><div class="pbar"><i style="width:0%"></i></div><span class="go">去练习<svg viewBox="0 0 12 12"><path d="M4 2.5 8 6l-4 3.5"/></svg></span></div></div>
+        </div>
+        <div class="quick">
+          <div class="q"><span class="qi" style="background:#fff1e2"><svg viewBox="0 0 24 24" stroke="#d06a00"><path d="M5 5h14v14H5z"/><path d="m8.5 8.5 7 7m0-7-7 7"/></svg></span><span>错题重练</span><em>6</em></div>
+          <div class="q"><span class="qi" style="background:#f6ecdf"><svg viewBox="0 0 24 24" stroke="#96581f"><path d="m12 4 2.5 5.2 5.7.8-4.1 4 1 5.7L12 17l-5.1 2.7 1-5.7-4.1-4 5.7-.8Z"/></svg></span><span>我的收藏</span><em>1</em></div>
+          <div class="q"><span class="qi" style="background:#e4f1fa"><svg viewBox="0 0 24 24" stroke="#1f6fa8"><path d="M5 19V9m5 10V5m5 14v-7m5 7V8"/></svg></span><span>成绩单</span></div>
+          <div class="q"><span class="qi" style="background:#e2f3e9"><svg viewBox="0 0 24 24" stroke="#1b7f55"><path d="M5 5.5A2.5 2.5 0 0 1 7.5 3H19v15H7.5A2.5 2.5 0 0 0 5 20.5Z"/><path d="M5 20.5A2.5 2.5 0 0 1 7.5 18H19v3H7.5"/><path d="M9.5 8h5m-5 3.5h3.5"/></svg></span><span>考点速记</span></div>
+        </div>
+        <div class="vip">
+          <span class="vi">会</span>
+          <div><b>开通会员</b><span>解锁全部学科题库与学习报告</span></div>
+          <span class="arr">去看看<svg viewBox="0 0 12 12"><path d="M4 2.5 8 6l-4 3.5"/></svg></span>
+        </div>
+        <div class="tabbar">
+          <div class="tb on"><span class="pill"></span><svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1Z"/></svg><span>首页</span></div>
+          <div class="tb"><svg viewBox="0 0 24 24"><path d="M6 4h9l4 4v12H6z"/><path d="M9 12h6m-6 3.5h4"/></svg><span>练习</span></div>
+          <div class="tb"><svg viewBox="0 0 24 24"><path d="M5 5h14v14H5z"/><path d="m8.5 8.5 7 7m0-7-7 7"/></svg><span>错题本</span></div>
+          <div class="tb"><svg viewBox="0 0 24 24"><path d="M6 4h9l4 4v12H6z"/><path d="M9 11.5h6m-6 3.5h4"/></svg><span>速记</span></div>
+          <div class="tb"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.6"/><path d="M5 20c1-3.8 3.7-5.5 7-5.5s6 1.7 7 5.5"/></svg><span>我的</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= 03 册别选择面板（六册书架矩阵） ================= -->
+    <div class="b-item">
+      <div class="b-cap"><i>03</i>册别选择面板 <em>点「七年级」弹出 · 六册进度一屏可比较</em></div>
+      <div class="phone" data-shot="03-volume-sheet">
+        <div class="notch"></div>
+        <div class="sb"><span>9:41</span><span class="sig"><svg viewBox="0 0 17 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="4.5" y="5.5" width="3" height="6.5" rx="1"/><rect x="9" y="3" width="3" height="9" rx="1"/><rect x="13.5" y="0" width="3" height="12" rx="1"/></svg><svg viewBox="0 0 17 12"><path d="M8.5 11.2 1 3.6a10.6 10.6 0 0 1 15 0Z"/></svg><svg viewBox="0 0 25 12"><rect x="0.6" y="0.6" width="20" height="10.8" rx="3.2" fill="none" stroke="currentColor" stroke-width="1.2"/><rect x="2.4" y="2.4" width="14.5" height="7.2" rx="1.8"/><rect x="22.2" y="3.8" width="2" height="4.4" rx="1"/></svg></span></div>
+        <!-- 背景首页（被遮罩） -->
+        <div class="hd" style="filter:saturate(.9)">
+          <div class="hd-top"><div class="brand"><div class="mini-logo"></div><b>小橘练习</b><span>初中 · 四选一</span></div><div class="avatar">橘</div></div>
+          <div class="hello"><h1>下午好，小橘同学</h1><p>今天也要加油呀 · 已连续学习 <b>12 天</b></p></div>
+        </div>
+        <div class="volbar">
+          <div class="grade-pill"><span class="g-pin">七上</span><b>七年级</b><svg viewBox="0 0 12 12"><path d="M2.5 4.2 6 7.8l3.5-3.6"/></svg></div>
+          <div class="term-seg" data-term="up"><div class="seg-thumb"></div><div class="seg-opt" data-k="up"><span class="dot"></span>上册<small>9–1月</small></div><div class="seg-opt" data-k="down"><span class="dot"></span>下册<small>2–7月</small></div></div>
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="l"><i style="background:#f08a12"></i>学习天数</div><div class="v">12<small>天</small></div></div>
+          <div class="stat"><div class="l"><i style="background:#1c9a72"></i>做题数量</div><div class="v">156<small>道</small></div></div>
+          <div class="stat"><div class="l"><i style="background:#2a7fb8"></i>正确率</div><div class="v">82<small>%</small></div></div>
+        </div>
+        <div class="sec" data-accent="up"><b><i></i>上册 · 学科</b><span>4 科 · 已练 12 题</span></div>
+        <div class="subs">
+          <div class="sub n1" data-accent="up"><div class="sub-top"><div class="sq">道</div><div><div class="nm">道德与法治</div><div class="mt">104 题 · 8 章</div></div></div></div>
+          <div class="sub n2" data-accent="up"><div class="sub-top"><div class="sq">史</div><div><div class="nm">历史</div><div class="mt">96 题 · 7 章</div></div></div></div>
+          <div class="sub n3" data-accent="up"><div class="sub-top"><div class="sq">地</div><div><div class="nm">地理</div><div class="mt">92 题 · 6 章</div></div></div></div>
+          <div class="sub n4" data-accent="up"><div class="sub-top"><div class="sq">生</div><div><div class="nm">生物学</div><div class="mt">88 题 · 6 章</div></div></div></div>
+        </div>
+        <div class="dim"></div>
+        <!-- 底部面板 -->
+        <div class="sheet">
+          <div class="handle"></div>
+          <div class="sheet-h">
+            <div><h2>选择学习册别</h2><p>切换后，首页、练习、速记都会同步到这一册</p></div>
+            <div class="sheet-x"><svg viewBox="0 0 12 12"><path d="m2 2 8 8M10 2l-8 8"/></svg></div>
+          </div>
+          <div class="matrix">
+            <div class="mx-corner">册别</div>
+            <div class="mx-col"><b>七年级</b><span>4 科</span></div>
+            <div class="mx-col"><b>八年级</b><span>5 科</span></div>
+            <div class="mx-col"><b>九年级</b><span>6 科</span></div>
+
+            <div class="mx-rowl up">上册</div>
+            <!-- 七上：选中 + 推荐 -->
+            <div class="cell up sel">
+              <span class="rec">推荐 · 期末冲刺</span>
+              <span class="tick"><svg viewBox="0 0 12 12"><path d="m2.5 6.2 2.3 2.3 4.7-5"/></svg></span>
+              <div class="cn">七上</div>
+              <div class="cm">408 题 · 27 章</div>
+              <div class="cb"><i style="width:6%"></i></div>
+              <div class="cp">已练 24 题</div>
+            </div>
+            <!-- 八上 -->
+            <div class="cell up">
+              <div class="cn">八上</div>
+              <div class="cm">即将上线</div>
+              <div class="cb"><i style="width:0%"></i></div>
+              <div class="cp" style="color:#9aaba4">敬请期待</div>
+            </div>
+            <!-- 九上 -->
+            <div class="cell up soon-c">
+              <span class="soon">筹备中</span>
+              <div class="cn">九上</div>
+              <div class="cm">含物理 · 化学</div>
+              <div class="cb"><i style="width:0%"></i></div>
+              <div class="cp" style="color:#9aaba4">敬请期待</div>
+            </div>
+
+            <div class="mx-rowl down">下册</div>
+            <!-- 七下 -->
+            <div class="cell down">
+              <div class="cn">七下</div>
+              <div class="cm">354 题 · 24 章</div>
+              <div class="cb"><i style="width:0%"></i></div>
+              <div class="cp">已练 0 题</div>
+            </div>
+            <!-- 八下 -->
+            <div class="cell down soon-c">
+              <span class="soon">即将上线</span>
+              <div class="cn">八下</div>
+              <div class="cm">含物理 · 化学</div>
+              <div class="cb"><i style="width:0%"></i></div>
+              <div class="cp" style="color:#9aaba4">敬请期待</div>
+            </div>
+            <!-- 九下 -->
+            <div class="cell down soon-c">
+              <span class="soon">即将上线</span>
+              <div class="cn">九下</div>
+              <div class="cm">中考冲刺</div>
+              <div class="cb"><i style="width:0%"></i></div>
+              <div class="cp" style="color:#9aaba4">敬请期待</div>
+            </div>
+          </div>
+          <div class="mx-note"><i>!</i>9 月–次年 1 月默认「上册」，2–7 月默认「下册」；灰底虚线册别暂未上线，点击会提示「即将上线」</div>
+          <div class="cta">进入 七年级上册<svg viewBox="0 0 16 16"><path d="M3 8h10m-4-4 4 4-4 4"/></svg></div>
+          <div class="sheet-foot">选择会被记住，下次打开仍是这一册</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= 04 章节页（按册） ================= -->
+    <div class="b-item">
+      <div class="b-cap"><i>04</i>学科章节页 · 七上历史 <em>册别胶囊常驻右上 · 切册后章节/进度随之变化</em></div>
+      <div class="phone page-bg" data-shot="04-chapter">
+        <div class="notch"></div>
+        <div class="sb"><span>9:41</span><span class="sig"><svg viewBox="0 0 17 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="4.5" y="5.5" width="3" height="6.5" rx="1"/><rect x="9" y="3" width="3" height="9" rx="1"/><rect x="13.5" y="0" width="3" height="12" rx="1"/></svg><svg viewBox="0 0 17 12"><path d="M8.5 11.2 1 3.6a10.6 10.6 0 0 1 15 0Z"/></svg><svg viewBox="0 0 25 12"><rect x="0.6" y="0.6" width="20" height="10.8" rx="3.2" fill="none" stroke="currentColor" stroke-width="1.2"/><rect x="2.4" y="2.4" width="14.5" height="7.2" rx="1.8"/><rect x="22.2" y="3.8" width="2" height="4.4" rx="1"/></svg></span></div>
+        <div class="subhd">
+          <div class="icobtn"><svg viewBox="0 0 16 16"><path d="M10 3 5 8l5 5"/></svg></div>
+          <h1>历史</h1>
+          <div class="sp"></div>
+          <div class="vol-chip up"><i>七上</i>上册<svg viewBox="0 0 12 12"><path d="M2.5 4.2 6 7.8l3.5-3.6"/></svg></div>
+        </div>
+        <div class="hero">
+          <span class="htag">七年级上册 · 历史</span>
+          <h2>七上历史 · 章节练习</h2>
+          <div class="hrow">
+            <div class="hst"><b>96<small>题</small></b><span>本册总题量</span></div>
+            <div class="hst"><b>7<small>章</small></b><span>单元 / 课</span></div>
+            <div class="hst"><b>12<small>题</small></b><span>已练</span></div>
+            <div class="hst"><b>75<small>%</small></b><span>正确率</span></div>
+          </div>
+          <div class="hbtns">
+            <div class="hbtn p">继续练习 · 1.2 原始农耕生活<svg viewBox="0 0 12 12"><path d="M4 2.5 8 6l-4 3.5"/></svg></div>
+            <div class="hbtn g">整册抽题</div>
+          </div>
+        </div>
+        <div class="chap">
+          <div class="chap-h"><span class="u">一</span><b>史前时期：中国境内早期人类</b><span>3 课 · 34 题</span></div>
+          <div class="sec-item">
+            <span class="no">1.1</span>
+            <div class="tx"><b>中国境内早期人类的代表——北京人</b><span>已练 4/12 · 正确 3 题</span></div>
+            <span class="act">去练习<svg viewBox="0 0 12 12"><path d="M4 2.5 8 6l-4 3.5"/></svg></span>
+          </div>
+          <div class="sec-item on">
+            <span class="no">1.2</span>
+            <div class="tx"><b>原始农耕生活</b><span>已练 8/12 · 上次停在这里</span></div>
+            <span class="act">继续<svg viewBox="0 0 12 12"><path d="M4 2.5 8 6l-4 3.5"/></svg></span>
+          </div>
+          <div class="sec-item">
+            <span class="no">1.3</span>
+            <div class="tx"><b>远古的传说</b><span>已练 0/10 · 未开始</span></div>
+            <span class="act">去练习<svg viewBox="0 0 12 12"><path d="M4 2.5 8 6l-4 3.5"/></svg></span>
+          </div>
+        </div>
+        <div class="chap">
+          <div class="chap-fold"><span class="u">二</span><b>夏商周时期：早期国家与社会变革</b><span>4 课 · 30 题</span><svg viewBox="0 0 12 12"><path d="M2.5 4.2 6 7.8l3.5-3.6"/></svg></div>
+          <div class="chap-fold" style="border-top:1px dashed var(--line)"><span class="u">三</span><b>秦汉时期：统一多民族国家的建立</b><span>4 课 · 32 题</span><svg viewBox="0 0 12 12"><path d="M2.5 4.2 6 7.8l3.5-3.6"/></svg></div>
+          <div class="chap-fold" style="border-top:1px dashed var(--line)"><span class="u">四</span><b>三国两晋南北朝：政权分立与民族交融</b><span>4 课 · 20 题</span><svg viewBox="0 0 12 12"><path d="M2.5 4.2 6 7.8l3.5-3.6"/></svg></div>
+          <div class="chap-fold" style="border-top:1px dashed var(--line)"><span class="u">五</span><b>期末 · 七上综合复习</b><span>综合 · 10 题</span><svg viewBox="0 0 12 12"><path d="M2.5 4.2 6 7.8l3.5-3.6"/></svg></div>
+        </div>
+        <div class="sticky">
+          <div class="stx"><b>已选 1.2 原始农耕生活</b><span>抽 5 题 · 约 3 分钟</span></div>
+          <div class="sbtn">开始练习<svg viewBox="0 0 12 12"><path d="M4 2.5 8 6l-4 3.5"/></svg></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= 05 考点速记（按册） ================= -->
+    <div class="b-item">
+      <div class="b-cap"><i>05</i>考点速记 · 按册 <em>「书脊」式学科速记卡 · 只显示当前册</em></div>
+      <div class="phone page-bg" data-shot="05-notes">
+        <div class="notch"></div>
+        <div class="sb"><span>9:41</span><span class="sig"><svg viewBox="0 0 17 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="4.5" y="5.5" width="3" height="6.5" rx="1"/><rect x="9" y="3" width="3" height="9" rx="1"/><rect x="13.5" y="0" width="3" height="12" rx="1"/></svg><svg viewBox="0 0 17 12"><path d="M8.5 11.2 1 3.6a10.6 10.6 0 0 1 15 0Z"/></svg><svg viewBox="0 0 25 12"><rect x="0.6" y="0.6" width="20" height="10.8" rx="3.2" fill="none" stroke="currentColor" stroke-width="1.2"/><rect x="2.4" y="2.4" width="14.5" height="7.2" rx="1.8"/><rect x="22.2" y="3.8" width="2" height="4.4" rx="1"/></svg></span></div>
+        <div class="subhd">
+          <div class="icobtn"><svg viewBox="0 0 16 16"><path d="M10 3 5 8l5 5"/></svg></div>
+          <h1>考点速记</h1>
+          <div class="sp"></div>
+          <div class="vol-chip up"><i>七上</i>上册<svg viewBox="0 0 12 12"><path d="M2.5 4.2 6 7.8l3.5-3.6"/></svg></div>
+        </div>
+        <div class="nstats">
+          <div class="nstat"><div class="l"><i style="background:#f08a12"></i>待学习</div><div class="v">33<small>条</small></div></div>
+          <div class="nstat"><div class="l"><i style="background:#1c9a72"></i>已掌握</div><div class="v">9<small>条</small></div></div>
+          <div class="nstat"><div class="l"><i style="background:#2a7fb8"></i>未掌握</div><div class="v">2<small>条</small></div></div>
+        </div>
+        <div class="sec" data-accent="up" style="margin-bottom:10px"><b><i></i>上册 · 我的速记书</b><span>4 科 · 共 42 条</span></div>
+        <div class="books">
+          <div class="book">
+            <div class="spine sp-orange"><b>道</b><span>七上</span></div>
+            <div class="bk">
+              <div class="bk-t"><b>道德与法治</b><em>必修</em></div>
+              <div class="bk-m">8 章 · 12 条高频考点</div>
+              <div class="bk-b"><div class="pbar"><i style="width:0%"></i></div><span class="pn o">已学 0/12</span></div>
+            </div>
+            <div class="bk-go"><svg viewBox="0 0 12 12"><path d="M4 2.5 8 6l-4 3.5"/></svg></div>
+          </div>
+          <div class="book">
+            <div class="spine sp-brown"><b>史</b><span>七上</span></div>
+            <div class="bk">
+              <div class="bk-t"><b>历史</b><em class="o">学习中</em></div>
+              <div class="bk-m">7 章 · 12 条高频考点</div>
+              <div class="bk-b"><div class="pbar"><i style="width:75%"></i></div><span class="pn o">已学 9/12</span></div>
+            </div>
+            <div class="bk-go"><svg viewBox="0 0 12 12"><path d="M4 2.5 8 6l-4 3.5"/></svg></div>
+          </div>
+          <div class="book">
+            <div class="spine sp-blue"><b>地</b><span>七上</span></div>
+            <div class="bk">
+              <div class="bk-t"><b>地理</b><em class="g">未开始</em></div>
+              <div class="bk-m">6 章 · 9 条高频考点</div>
+              <div class="bk-b"><div class="pbar"><i style="width:0%"></i></div><span class="pn" style="color:#9aaba4">已学 0/9</span></div>
+            </div>
+            <div class="bk-go"><svg viewBox="0 0 12 12"><path d="M4 2.5 8 6l-4 3.5"/></svg></div>
+          </div>
+          <div class="book off">
+            <div class="spine sp-green"><b>生</b><span>七上</span></div>
+            <div class="bk">
+              <div class="bk-t"><b>生物学</b><em class="g">未开始</em></div>
+              <div class="bk-m">6 章 · 9 条高频考点</div>
+              <div class="bk-b"><div class="pbar"><i style="width:0%"></i></div><span class="pn" style="color:#9aaba4">已学 0/9</span></div>
+            </div>
+            <div class="bk-go"><svg viewBox="0 0 12 12"><path d="M4 2.5 8 6l-4 3.5"/></svg></div>
+          </div>
+        </div>
+        <div class="tabbar">
+          <div class="tb"><svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1Z"/></svg><span>首页</span></div>
+          <div class="tb"><svg viewBox="0 0 24 24"><path d="M6 4h9l4 4v12H6z"/><path d="M9 12h6m-6 3.5h4"/></svg><span>练习</span></div>
+          <div class="tb"><svg viewBox="0 0 24 24"><path d="M5 5h14v14H5z"/><path d="m8.5 8.5 7 7m0-7-7 7"/></svg><span>错题本</span></div>
+          <div class="tb on"><span class="pill"></span><svg viewBox="0 0 24 24"><path d="M6 4h9l4 4v12H6z"/><path d="M9 11.5h6m-6 3.5h4"/></svg><span>速记</span></div>
+          <div class="tb"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.6"/><path d="M5 20c1-3.8 3.7-5.5 7-5.5s6 1.7 7 5.5"/></svg><span>我的</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 设计说明 -->
+  <div class="b-notes">
+    <div class="n-card">
+      <h3><b>01</b>设计思路 · 和小四门哪里不一样</h3>
+      <ul>
+        <li><strong>首屏直选上下册：</strong>小四门是顶部一行「七年级下学期」文字 + 弹窗里两步选；本稿把 <strong>「上册｜下册」分段胶囊常驻首屏</strong>，一点即切、零层跳转，年级入口再打开面板。</li>
+        <li><strong>六册书架矩阵：</strong>面板用「七年级 / 八年级 / 九年级」三列 × 「上册 / 下册」两行，一屏看到 6 册的题量、学科数与已练进度，并能标出「推荐 · 期末冲刺」。</li>
+        <li><strong>双色册别语汇：</strong>上册 = 秋橙（#f08a12），下册 = 春绿（#1c9a72）；胶囊、滑块、进度条、章节底色随之切换，孩子一眼知道「现在学的是哪一册」。</li>
+        <li><strong>全站册别联动：</strong>首页、学科章节页、考点速记、练习设置右上都有同一颗册别胶囊，任何一页切换都同步；未上线册别显示「即将上线 · 敬请期待」，不隐藏也不误导。</li>
+        <li><strong>记住 + 智能默认：</strong>9 月–次年 1 月默认上册，2–7 月默认下册；手动选择后记住，下次打开仍是这一册；切换时 200ms 滑块 + 顶部 toast「已切换到 七年级下册」。</li>
+      </ul>
+    </div>
+    <div class="n-card orange">
+      <h3><b>02</b>色彩与组件 Token</h3>
+      <div class="n-swatches">
+        <span class="sw"><i style="background:#136f53"></i>主绿 #136f53</span>
+        <span class="sw"><i style="background:#0e3f36"></i>深绿 #0e3f36</span>
+        <span class="sw"><i style="background:#f08a12"></i>上册橙 #f08a12</span>
+        <span class="sw"><i style="background:#1c9a72"></i>下册绿 #1c9a72</span>
+        <span class="sw"><i style="background:#f4f8f5"></i>背景 #f4f8f5</span>
+      </div>
+      <div class="n-tagrow">
+        <span class="ntag">册别胶囊 46px · r16</span>
+        <span class="ntag o">六册格 92px · r14</span>
+        <span class="ntag g">学科卡 17px 圆角</span>
+        <span class="ntag">速记书脊 56px</span>
+      </div>
+      <ul style="margin-top:14px">
+        <li><code>vol = 七上 / 七下 … 九下</code>，存 <code>grade(7-9)</code> + <code>term(up/down)</code></li>
+        <li>组件：<code>VolBar</code>（册别胶囊+分段）、<code>VolSheet</code>（六册矩阵）、<code>VolChip</code>（子页短胶囊）</li>
+      </ul>
+    </div>
+    <div class="n-card">
+      <h3><b>03</b>页面状态与落点</h3>
+      <ul>
+        <li><strong>首页：</strong>顶栏下新增 VolBar，数据条下「今日目标」随册显示「七上 · 还剩 3 题 / 七下 · 从第 1 题开始」。</li>
+        <li><strong>学科卡：</strong>显示当前册的题量/章数/已练；0 题册别点「去练习」弹「本册即将上线」。</li>
+        <li><strong>章节页：</strong>按 <code>grade + term + subject</code> 取章节与题目，1.2 显示「上次停在这里」并置底「抽 5 题」。</li>
+        <li><strong>速记页：</strong>三数据（待学习/已掌握/未掌握）与书单均按当前册过滤，进度条按学科独立计算。</li>
+        <li><strong>兼容：</strong>练习设置页 / 错题本 / 成绩单沿用 VolChip，老用户首次打开按日期推荐册别并可在面板中改。</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>
